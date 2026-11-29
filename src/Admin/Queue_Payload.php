@@ -316,7 +316,7 @@ final class Queue_Payload {
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only screen state.
 		$result = null !== $result_filter ? $result_filter : ( isset( $_GET['uresult'] ) ? sanitize_key( wp_unslash( (string) $_GET['uresult'] ) ) : 'all' );
 		$page   = null !== $page ? $page : ( isset( $_GET['upaged'] ) ? max( 1, absint( wp_unslash( $_GET['upaged'] ) ) ) : 1 );
-		$size   = null !== $per_page ? $per_page : 25;
+		$size   = null !== $per_page ? $per_page : ( isset( $_GET['uper_page'] ) ? absint( wp_unslash( $_GET['uper_page'] ) ) : 25 );
 		$q      = null !== $search ? $search : ( isset( $_GET['uq'] ) ? sanitize_text_field( wp_unslash( (string) $_GET['uq'] ) ) : '' );
 		$t      = null !== $type ? $type : ( isset( $_GET['utype'] ) ? sanitize_key( wp_unslash( (string) $_GET['utype'] ) ) : '' );
 		$d      = null !== $days ? $days : ( isset( $_GET['udays'] ) ? absint( wp_unslash( $_GET['udays'] ) ) : 0 );

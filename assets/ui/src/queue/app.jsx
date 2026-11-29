@@ -204,8 +204,31 @@ export default function App( { boot } ) {
 			url.searchParams.set( 'paged', String( page ) );
 		}
 
+		/*
+		 * Upload filters live in the URL too. They are a different slice of the
+		 * same screen, so they get their own prefixed keys and are dropped when
+		 * they sit at their default: a shared link should stay clean.
+		 */
+		const activity = upload.activity || {};
+		const urlParams = [
+			[ 'uresult', activity.filter && 'all' !== activity.filter ? activity.filter : '' ],
+			[ 'uq', activity.q || '' ],
+			[ 'utype', activity.type || '' ],
+			[ 'udays', activity.days ? String( activity.days ) : '' ],
+			[ 'upage', ( activity.page || 1 ) > 1 ? String( activity.page ) : '' ],
+			[ 'uper_page', ( activity.per_page || 25 ) !== 25 ? String( activity.per_page ) : '' ],
+		];
+
+		urlParams.forEach( ( [ key, value ] ) => {
+			if ( value ) {
+				url.searchParams.set( key, String( value ) );
+			} else {
+				url.searchParams.delete( key );
+			}
+		} );
+
 		window.history.replaceState( window.history.state, '', url.toString() );
-	}, [ state, page ] );
+	}, [ state, page, upload ] );
 
 	const changeState = ( next ) => {
 		if ( next === state ) {

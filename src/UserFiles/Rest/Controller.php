@@ -1576,7 +1576,9 @@ final class Controller {
 			max( 1, (int) $request->get_param( 'page' ) ),
 			(int) ( $request->get_param( 'per_page' ) ?: 50 ),
 			sanitize_text_field( (string) $request->get_param( 'search' ) ),
-			absint( $request->get_param( 'owner_id' ) )
+			absint( $request->get_param( 'owner_id' ) ),
+			sanitize_key( (string) $request->get_param( 'sort' ) ),
+			sanitize_key( (string) $request->get_param( 'range' ) )
 		);
 
 		return rest_ensure_response( $payload );
@@ -1756,8 +1758,10 @@ final class Controller {
 		$page     = max( 1, absint( $request->get_param( 'page' ) ?: 1 ) );
 		$per_page  = min( 50, max( 1, absint( $request->get_param( 'per_page' ) ?: 20 ) ) );
 		$unbatched = rest_sanitize_boolean( $request->get_param( 'unbatched' ) );
+		$sort      = sanitize_key( (string) $request->get_param( 'sort' ) );
+		$dir       = 'asc' === strtolower( (string) $request->get_param( 'dir' ) ) ? 'asc' : 'desc';
 
-		$result        = $this->requests->admin_queue( $status, $search, $page, $per_page, $unbatched );
+		$result        = $this->requests->admin_queue( $status, $search, $page, $per_page, $unbatched, $sort, $dir );
 		$request_ids   = array_map(
 			static function ( $row ): int {
 				return (int) $row->id;
@@ -2206,25 +2210,59 @@ final class Controller {
 	 * @return WP_REST_Response
 	 */
 	public function admin_users( WP_REST_Request $request ): WP_REST_Response {
+		global $wpdb;
+
 		$search = sanitize_text_field( (string) $request->get_param( 'search' ) );
 		$page   = max( 1, absint( $request->get_param( 'page' ) ?: 1 ) );
 		$per    = min( 100, max( 5, absint( $request->get_param( 'per_page' ) ?: 25 ) ) );
+		$sort   = sanitize_key( (string) $request->get_param( 'sort' ) );
+		$sort   = in_array( $sort, array( 'used', 'files' ), true ) ? $sort : '';
+		$dir    = 'asc' === strtolower( (string) $request->get_param( 'dir' ) ) ? 'ASC' : 'DESC';
 
 		$can_sanction = current_user_can( Capabilities::SANCTION_USERS );
 
-		$query = new \WP_User_Query(
-			array(
-				'search'         => '' === $search ? '' : '*' . esc_attr( $search ) . '*',
-				'search_columns' => array( 'user_login', 'user_email', 'display_name' ),
-				'number'         => $per,
-				'paged'          => $page,
-				'orderby'        => 'ID',
-				'order'          => 'ASC',
-			)
+		$args = array(
+			'search'         => '' === $search ? '' : '*' . esc_attr( $search ) . '*',
+			'search_columns' => array( 'user_login', 'user_email', 'display_name' ),
+			'orderby'        => 'ID',
+			'order'          => 'ASC',
 		);
 
-		$users = $query->get_results();
-		$ids   = array();
+		if ( '' === $sort ) {
+			$query = new \WP_User_Query( array_merge( $args, array( 'number' => $per, 'paged' => $page ) ) );
+			$users = $query->get_results();
+			$total = (int) $query->get_total();
+		} else {
+			// Sorting by an aggregate cannot use WP_User_Query paging: collect
+			// the matching ids, sort with SQL, then page the resulting ids.
+			$all     = new \WP_User_Query( array_merge( $args, array( 'number' => -1, 'fields' => 'ID' ) ) );
+			$all_ids = array_values( array_filter( array_map( 'intval', (array) $all->get_results() ) ) );
+			$total   = count( $all_ids );
+			$users   = array();
+
+			if ( $all_ids ) {
+				$usage_table = Schema::table( 'usage' );
+				$files_table = Schema::table( 'files' );
+				$marks       = implode( ',', array_fill( 0, count( $all_ids ), '%d' ) );
+				$order       = 'used' === $sort ? "COALESCE(q.used_bytes,0) {$dir}" : "COALESCE(f.files,0) {$dir}";
+				$offset      = max( 0, ( $page - 1 ) * $per );
+				$sql         = "SELECT u.ID FROM {$wpdb->users} u"
+					. " LEFT JOIN {$usage_table} q ON q.owner_id=u.ID"
+					. " LEFT JOIN (SELECT owner_id, COUNT(*) AS files FROM {$files_table} WHERE lifecycle='active' GROUP BY owner_id) f ON f.owner_id=u.ID"
+					. " WHERE u.ID IN ({$marks}) ORDER BY {$order}, u.ID ASC LIMIT %d OFFSET %d";
+				$page_ids = $wpdb->get_col( $wpdb->prepare( $sql, array_merge( $all_ids, array( $per, $offset ) ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names and whitelisted order only.
+
+				foreach ( (array) $page_ids as $id ) {
+					$user = get_userdata( (int) $id );
+
+					if ( $user ) {
+						$users[] = $user;
+					}
+				}
+			}
+		}
+
+		$ids = array();
 
 		foreach ( $users as $user ) {
 			$ids[] = (int) $user->ID;
@@ -2275,7 +2313,7 @@ final class Controller {
 		return rest_ensure_response(
 			array(
 				'rows'     => $rows,
-				'total'    => (int) $query->get_total(),
+				'total'    => $total,
 				'page'     => $page,
 				'per_page' => $per,
 			)

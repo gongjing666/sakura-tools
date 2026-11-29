@@ -606,7 +606,69 @@ final class ObjectStoreTest extends TestCase {
 	}
 
 	/**
-	 * COS providers for the data provider.
+	 * A part whose ETag is not the MD5 of the body aborts the multipart upload.
+	 */
+	public function test_multipart_part_etag_mismatch_aborts(): void {
+		list( $store, $file, $client ) = $this->multipart_store( 'minio', '"unused"', true );
+
+		try {
+			$result = $store->upload_file( '2026/10/large.bin', $file, false );
+			$this->assertInstanceOf( WP_Error::class, $result );
+			$this->assertTrue( $client->aborted );
+		} finally {
+			@unlink( $file );
+		}
+	}
+
+	/**
+	 * `custom` providers skip both ETag checks and log once.
+	 */
+	public function test_multipart_custom_provider_skips_both_checks(): void {
+		list( $store, $file, $client ) = $this->multipart_store( 'cloudflare', '"vendor-custom-3"', true );
+
+		try {
+			$this->assertTrue( $store->upload_file( '2026/10/large.bin', $file, false ) );
+			$this->assertNotEmpty( $client->logs );
+			$this->assertStringContainsString( 'cloudflare', (string) $client->logs[0] );
+			$this->assertStringContainsString( 'Content-Length', (string) $client->logs[0] );
+		} finally {
+			@unlink( $file );
+		}
+	}
+
+	/**
+	 * Unknown provider ids fall back to `custom` instead of failing.
+	 */
+	public function test_multipart_unknown_provider_defaults_to_custom(): void {
+		list( $store, $file, $client ) = $this->multipart_store( 'mystery', '"vendor-custom-3"', true );
+
+		try {
+			$this->assertTrue( $store->upload_file( '2026/10/large.bin', $file, false ) );
+			$this->assertNotEmpty( $client->logs );
+			$this->assertStringContainsString( 'mystery', (string) $client->logs[0] );
+		} finally {
+			@unlink( $file );
+		}
+	}
+
+	/**
+	 * md5-part skips the final ETag but still checks Content-Length.
+	 */
+	public function test_multipart_md5_part_still_checks_content_length(): void {
+		list( $store, $file ) = $this->multipart_store( 'tencent', '"vendor-custom-3"', false, 17 * 1024 * 1024 - 1 );
+
+		try {
+			$result = $store->upload_file( '2026/10/large.bin', $file, false );
+			$this->assertInstanceOf( WP_Error::class, $result );
+			$this->assertSame( 'sio_upload_verify_failed', $result->get_error_code() );
+			$this->assertStringContainsString( 'Content-Length', $result->get_error_message() );
+		} finally {
+			@unlink( $file );
+		}
+	}
+
+	/**
+	 * Providers whose final multipart ETag is not the AWS form.
 	 *
 	 * @return array<string,array{0:string}>
 	 */
@@ -614,6 +676,7 @@ final class ObjectStoreTest extends TestCase {
 		return array(
 			'dogecloud' => array( 'dogecloud' ),
 			'tencent'   => array( 'tencent' ),
+			'bitiful'   => array( 'bitiful' ),
 		);
 	}
 
@@ -622,20 +685,36 @@ final class ObjectStoreTest extends TestCase {
 	 *
 	 * @param string $provider   Provider id.
 	 * @param string $remote_etag Final ETag returned by HEAD.
-	 * @return array{0:Object_Store,1:string}
+	 * @param bool   $bad_part   Return a non-MD5 ETag from UploadPart.
+	 * @param int    $remote_size ContentLength returned by HEAD.
+	 * @return array{0:Object_Store,1:string,2:object{logs: array<int,string>, aborted: bool}}
 	 */
-	private function multipart_store( string $provider, string $remote_etag ): array {
+	private function multipart_store( string $provider, string $remote_etag, bool $bad_part = false, int $remote_size = 17825792 ): array {
 		$file   = sys_get_temp_dir() . '/sakura-multipart-etag-' . uniqid( '', true ) . '.bin';
 		$handle = fopen( $file, 'wb' );
 		ftruncate( $handle, 17 * 1024 * 1024 );
 		fclose( $handle );
 
-		$client = new class( $remote_etag ) {
+		$client = new class( $remote_etag, $bad_part, $remote_size ) {
 			/** @var string */
 			private string $etag;
 
-			public function __construct( string $etag ) {
-				$this->etag = $etag;
+			/** @var bool */
+			private bool $bad_part;
+
+			/** @var int */
+			private int $remote_size;
+
+			/** @var string[] */
+			public array $logs = array();
+
+			/** @var bool */
+			public bool $aborted = false;
+
+			public function __construct( string $etag, bool $bad_part, int $remote_size ) {
+				$this->etag        = $etag;
+				$this->bad_part    = $bad_part;
+				$this->remote_size = $remote_size;
 			}
 
 			public function createMultipartUpload( $args ) {
@@ -643,7 +722,11 @@ final class ObjectStoreTest extends TestCase {
 			}
 
 			public function uploadPart( $args ) {
-				return array( 'ETag' => '"etag-' . $args['PartNumber'] . '"' );
+				$etag = md5( $args['Body'] );
+				if ( $this->bad_part ) {
+					$etag = md5( 'wrong-' . $args['Body'] );
+				}
+				return array( 'ETag' => '"' . $etag . '"' );
 			}
 
 			public function completeMultipartUpload( $args ) {
@@ -652,12 +735,13 @@ final class ObjectStoreTest extends TestCase {
 
 			public function headObject( $args ) {
 				return array(
-					'ContentLength' => 17 * 1024 * 1024,
+					'ContentLength' => $this->remote_size,
 					'ETag'          => $this->etag,
 				);
 			}
 
 			public function abortMultipartUpload( $args ) {
+				$this->aborted = true;
 				return array();
 			}
 		};
@@ -675,11 +759,11 @@ final class ObjectStoreTest extends TestCase {
 			static function () {
 				return 'private';
 			},
-			static function () {
-				return;
+			function ( $message ) use ( $client ) {
+				$client->logs[] = $message;
 			}
 		);
 
-		return array( $store, $file );
+		return array( $store, $file, $client );
 	}
 }

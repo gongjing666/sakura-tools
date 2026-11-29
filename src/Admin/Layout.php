@@ -166,14 +166,14 @@ final class Layout {
 			),
 		),
 		'files-queue' => array(
-			'order' => array( 'queue', 'execute', 'users', 'capability-matrix' ),
-			// Review/execute stay two-up; the quota and permission cards
-			// need the full 12 columns for their tables.
+			'order' => array( 'capability-matrix', 'queue', 'execute', 'users' ),
+			// One full-width column: permissions first, then request review,
+			// execution and user management.
 			'cards' => array(
-				'queue'             => array( 1, 1, 6 ),
-				'execute'           => array( 1, 7, 6 ),
-				'users'             => array( 2, 1, 12 ),
-				'capability-matrix' => array( 3, 1, 12 ),
+				'capability-matrix' => array( 1, 1, 12 ),
+				'queue'             => array( 2, 1, 12 ),
+				'execute'           => array( 3, 1, 12 ),
+				'users'             => array( 4, 1, 12 ),
 			),
 		),
 		'files-space' => array(

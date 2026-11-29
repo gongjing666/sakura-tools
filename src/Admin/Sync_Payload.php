@@ -971,6 +971,12 @@ final class Sync_Payload {
 			'reconcile' => array(
 				'scanAgain'   => __( '重新核对（本地 + 云端）', 'sakura-imgopt' ),
 				'export'      => __( '导出当前筛选', 'sakura-imgopt' ),
+				'sortLabel'   => __( '排序', 'sakura-imgopt' ),
+				'sortDefault' => __( '默认顺序', 'sakura-imgopt' ),
+				'sortBy'      => __( '按列排序', 'sakura-imgopt' ),
+				'sortAscending'  => __( '升序', 'sakura-imgopt' ),
+				'sortDescending' => __( '降序', 'sakura-imgopt' ),
+				'sortDirection'  => __( '排序方向', 'sakura-imgopt' ),
 				/* translators: %d: attachments missing a media library record. */
 				'adopt'       => __( '补建媒体库记录（%d）', 'sakura-imgopt' ),
 				'searchLabel' => __( '搜索文件', 'sakura-imgopt' ),

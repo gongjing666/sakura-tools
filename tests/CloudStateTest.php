@@ -8,6 +8,7 @@
 declare( strict_types=1 );
 
 use Nboke\UserFiles\Media\Cloud_State;
+use Nboke\UserFiles\Media\Media_Hooks;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -103,5 +104,49 @@ final class CloudStateTest extends TestCase {
 
 		$this->assertSame( 1, $state['total'] );
 		$this->assertSame( Cloud_State::SYNCED, $state['state'] );
+	}
+
+	/**
+	 * 切桶后旧扫描留下的 synced 行不算数，必须等完整核对。
+	 */
+	public function test_a_bucket_switch_waits_for_a_full_reconcile(): void {
+		$state = Cloud_State::classify( array( 'a.webp' ), array( 'a.webp' => true ), null, true, true );
+
+		$this->assertSame( Cloud_State::STALE, $state['state'] );
+		$this->assertSame( 1, $state['total'] );
+	}
+
+	/**
+	 * 删除队列比切桶待核对更紧急：文件正在离开，不该显示成等待核对。
+	 */
+	public function test_a_stale_row_does_not_hide_a_delete_queue(): void {
+		$state = Cloud_State::classify( array( 'a.webp' ), array( 'a.webp' => true ), array( 'state' => 'queued', 'count' => 1 ), true, true );
+
+		$this->assertSame( Cloud_State::DELETING, $state['state'] );
+	}
+
+	/**
+	 * 没有对象记录仍是仅本地，切桶不能把它变成待核对。
+	 */
+	public function test_a_stale_row_without_objects_stays_local(): void {
+		$state = Cloud_State::classify( array(), array(), null, true, true );
+
+		$this->assertSame( Cloud_State::LOCAL, $state['state'] );
+	}
+
+	/**
+	 * 索引不可用时「未知」优先于「待核对」：此时跑核对也回答不了。
+	 */
+	public function test_stale_with_an_unavailable_index_stays_unknown(): void {
+		$state = Cloud_State::classify( array( 'a.webp' ), array( 'a.webp' => true ), null, false, true );
+
+		$this->assertSame( Cloud_State::UNKNOWN, $state['state'] );
+	}
+
+	/**
+	 * 列上的文案必须明确告诉操作者去同步中心核对。
+	 */
+	public function test_stale_label_tells_the_operator_to_reconcile(): void {
+		$this->assertSame( '待核对', Media_Hooks::cloud_label( Cloud_State::STALE ) );
 	}
 }

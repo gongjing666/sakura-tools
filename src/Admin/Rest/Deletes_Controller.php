@@ -99,7 +99,15 @@ final class Deletes_Controller {
 	public static function read( WP_REST_Request $request ): WP_REST_Response {
 		$payload = new Deletes_Payload();
 
-		return rest_ensure_response( $payload->snapshot( self::state( $request ), self::page( $request ), self::per_page( $request ) ) );
+		return rest_ensure_response(
+			$payload->snapshot(
+				self::state( $request ),
+				self::page( $request ),
+				self::per_page( $request ),
+				self::sort( $request ),
+				self::dir( $request )
+			)
+		);
 	}
 
 	/**
@@ -148,7 +156,7 @@ final class Deletes_Controller {
 		$jobs     = new Delete_Jobs();
 		$affected = 'retry' === $action ? $jobs->retry_ids( $ids ) : $jobs->drop_ids( $ids );
 		$payload  = new Deletes_Payload( $jobs );
-		$snapshot = $payload->snapshot( self::state( $request ), self::page( $request ), self::per_page( $request ) );
+		$snapshot = $payload->snapshot( self::state( $request ), self::page( $request ), self::per_page( $request ), self::sort( $request ), self::dir( $request ) );
 
 		if ( 'retry' === $action ) {
 			$message = $affected > 0
@@ -193,6 +201,16 @@ final class Deletes_Controller {
 				'default' => Deletes_Payload::PER_PAGE,
 				'enum'    => array( 25, 50, 100 ),
 			),
+			'sort'     => array(
+				'type'    => 'string',
+				'default' => '',
+				'enum'    => array( '', 'id', 'created', 'ended' ),
+			),
+			'dir'      => array(
+				'type'    => 'string',
+				'default' => 'desc',
+				'enum'    => array( 'asc', 'desc' ),
+			),
 		);
 	}
 
@@ -225,6 +243,26 @@ final class Deletes_Controller {
 		$per_page = (int) $request->get_param( 'per_page' );
 
 		return in_array( $per_page, array( 25, 50, 100 ), true ) ? $per_page : Deletes_Payload::PER_PAGE;
+	}
+
+	/**
+	 * Sortable column from a request.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 */
+	private static function sort( WP_REST_Request $request ): string {
+		$sort = sanitize_key( (string) $request->get_param( 'sort' ) );
+
+		return in_array( $sort, array( 'id', 'created', 'ended' ), true ) ? $sort : '';
+	}
+
+	/**
+	 * Sort direction from a request.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 */
+	private static function dir( WP_REST_Request $request ): string {
+		return 'asc' === strtolower( (string) $request->get_param( 'dir' ) ) ? 'asc' : 'desc';
 	}
 
 	/**

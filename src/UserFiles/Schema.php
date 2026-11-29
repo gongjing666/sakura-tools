@@ -26,7 +26,7 @@ final class Schema {
 	/**
 	 * Current schema version.
 	 */
-	public const VERSION = '1.7.0';
+	public const VERSION = '1.9.0';
 
 	/**
 	 * Option holding the installed schema version.
@@ -129,6 +129,10 @@ final class Schema {
 			delete_option( 'sufm_tokens_pending' );
 		}
 
+		// Last upload timestamps (1.8.0) drive the media cabinet's activity sort.
+		self::backfill_last_upload();
+		self::backfill_counters();
+
 		update_option( self::VERSION_OPTION, self::VERSION, false );
 	}
 
@@ -183,6 +187,57 @@ final class Schema {
 
 		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$files} WHERE id > %d", $after ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	}
+
+	/**
+	 * Fill last_upload_at for usage rows that predate the column.
+	 *
+	 * MAX(created_at) per owner is the closest honest answer for history: a
+	 * file that was uploaded and later deleted still marks the account as
+	 * active, which is exactly what the cabinet's recency sort means. The
+	 * zero-datetime guard keeps a later upload from being overwritten when
+	 * this runs again after another upgrade.
+	 *
+	 * @return void
+	 */
+	private static function backfill_last_upload(): void {
+		global $wpdb;
+
+		$usage = self::table( 'usage' );
+		$files = self::table( 'files' );
+
+		$wpdb->query( "UPDATE {$usage} u INNER JOIN (SELECT owner_id, MAX(created_at) AS t FROM {$files} WHERE lifecycle <> 'purged' GROUP BY owner_id) f ON f.owner_id = u.owner_id SET u.last_upload_at = f.t WHERE u.last_upload_at = '0000-00-00 00:00:00'" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	}
+
+	/**
+	 * Fill the maintained counters for usage rows that predate the columns.
+	 *
+	 * Same semantics as the cabinet: rolling 7/30/365 UTC days, and only files
+	 * whose attachment is still a live post. pending_requests is written first
+	 * because the counters statement flips counters_at and closes the zero-guard.
+	 *
+	 * @return void
+	 */
+	private static function backfill_counters(): void {
+		global $wpdb;
+
+		$usage    = self::table( 'usage' );
+		$files    = self::table( 'files' );
+		$requests = self::table( 'delete_requests' );
+		$fresh    = "u.counters_at = '0000-00-00 00:00:00'";
+
+		$pending = \Nboke\UserFiles\Repositories\Requests::PENDING;
+		$wpdb->query( $wpdb->prepare( "UPDATE {$usage} u LEFT JOIN (SELECT owner_id, COUNT(*) AS c FROM {$requests} WHERE status = %s GROUP BY owner_id) r ON r.owner_id = u.owner_id SET u.pending_requests = COALESCE(r.c, 0) WHERE {$fresh}", $pending ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$wpdb->query(
+			$wpdb->prepare(
+				"UPDATE {$usage} u LEFT JOIN (SELECT f.owner_id, COUNT(*) AS total, SUM(f.created_at >= %s) AS r7, SUM(f.created_at >= %s) AS r30, SUM(f.created_at >= %s) AS r365 FROM {$files} f INNER JOIN {$wpdb->posts} p ON p.ID = f.attachment_id AND p.post_type = 'attachment' AND p.post_status NOT IN ('trash','auto-draft') WHERE f.lifecycle <> 'purged' GROUP BY f.owner_id) c ON c.owner_id = u.owner_id SET u.files_total = COALESCE(c.total, 0), u.recent_7d = COALESCE(c.r7, 0), u.recent_30d = COALESCE(c.r30, 0), u.recent_365d = COALESCE(c.r365, 0), u.counters_at = %s WHERE {$fresh}", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				gmdate( 'Y-m-d H:i:s', time() - 7 * 86400 ),
+				gmdate( 'Y-m-d H:i:s', time() - 30 * 86400 ),
+				gmdate( 'Y-m-d H:i:s', time() - 365 * 86400 ),
+				gmdate( 'Y-m-d H:i:s' )
+			)
+		);
+	}
+
 
 	/**
 	 * Every CREATE TABLE statement, one per table.
@@ -274,9 +329,18 @@ final class Schema {
 				owner_id bigint(20) unsigned NOT NULL,
 				used_bytes bigint(20) unsigned NOT NULL DEFAULT 0,
 				reserved_bytes bigint(20) unsigned NOT NULL DEFAULT 0,
+				last_upload_at datetime NOT NULL DEFAULT '0000-00-00 00:00:00',
+				recent_7d int(10) unsigned NOT NULL DEFAULT 0,
+				recent_30d int(10) unsigned NOT NULL DEFAULT 0,
+				recent_365d int(10) unsigned NOT NULL DEFAULT 0,
+				files_total int(10) unsigned NOT NULL DEFAULT 0,
+				pending_requests int(10) unsigned NOT NULL DEFAULT 0,
+				counters_at datetime NOT NULL DEFAULT '0000-00-00 00:00:00',
 				revision bigint(20) unsigned NOT NULL DEFAULT 0,
 				updated_at datetime NOT NULL DEFAULT '0000-00-00 00:00:00',
-				PRIMARY KEY  (owner_id)
+				PRIMARY KEY  (owner_id),
+				KEY last_upload_at (last_upload_at),
+				KEY recent_30d (recent_30d)
 			) {$charset};",
 			"CREATE TABLE {$reservations} (
 				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,

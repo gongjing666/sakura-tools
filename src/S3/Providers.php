@@ -8,6 +8,15 @@ if ( ! defined( 'ABSPATH' ) ) {
 /** Supported S3-compatible providers. */
 final class Providers {
 
+	/** Final multipart ETag is the AWS md5-of-part-md5s form. */
+	public const MULTIPART_AWS = 'aws';
+
+	/** UploadPart returns the part MD5; the final ETag is provider specific. */
+	public const MULTIPART_MD5_PART = 'md5-part';
+
+	/** Part ETags are not a known MD5; only Content-Length can be checked. */
+	public const MULTIPART_CUSTOM = 'custom';
+
 	/**
 	 * Provider key => label.
 	 *
@@ -58,6 +67,40 @@ final class Providers {
 	 */
 	public static function hidden(): array {
 		return array( 'qiniu', 'baidu', 'upyun' );
+	}
+
+	/**
+	 * Multipart ETag capability for one provider.
+	 *
+	 * `aws`      - the final ETag is md5(concat(binary part MD5s)) . '-N'.
+	 * `md5-part` - UploadPart returns md5(part); the final ETag is vendor
+	 *              specific, so every part is verified and the final compare
+	 *              is skipped.
+	 * `custom`   - part ETags are not a known MD5; skip both comparisons and
+	 *              keep the Content-Length check.
+	 *
+	 * Unknown providers fall back to `custom`: a new S3 gateway must not turn
+	 * its vendor-specific ETag into an upload failure.
+	 *
+	 * @param string $provider Provider id.
+	 * @return string One of the MULTIPART_* constants.
+	 */
+	public static function multipart_etag( string $provider ): string {
+		$provider = strtolower( trim( $provider ) );
+		$map      = array(
+			'minio'      => self::MULTIPART_AWS,
+			'aliyun'     => self::MULTIPART_MD5_PART,
+			'tencent'    => self::MULTIPART_MD5_PART,
+			'dogecloud'  => self::MULTIPART_MD5_PART,
+			'upyun'      => self::MULTIPART_MD5_PART,
+			'bitiful'    => self::MULTIPART_MD5_PART,
+			'cloudflare' => self::MULTIPART_CUSTOM,
+			'backblaze'  => self::MULTIPART_CUSTOM,
+			'qiniu'      => self::MULTIPART_CUSTOM,
+			'baidu'      => self::MULTIPART_CUSTOM,
+		);
+
+		return $map[ $provider ] ?? self::MULTIPART_CUSTOM;
 	}
 
 	/**

@@ -1050,6 +1050,103 @@
 	min-width: 0;
 }
 
+/* Sortable table headers. The neutral ↕ says the column is sortable; the
+ * active ▲/▼ uses the accent colour. Shared by image-stats and storage-sync. */
+.sakura-admin .table__sort {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	letter-spacing: inherit;
+	text-transform: inherit;
+	cursor: pointer;
+	text-align: left;
+}
+
+.sakura-admin .table__sort:disabled {
+	cursor: default;
+	opacity: .6;
+}
+
+.sakura-admin .table__sort:not(:disabled):hover {
+	color: var(--g-ink);
+}
+
+.sakura-admin .table__sort:focus-visible {
+	outline: 2px solid var(--g-select);
+	outline-offset: 2px;
+	border-radius: 2px;
+}
+
+.sakura-admin .table__sort-arrow {
+	min-width: 1em;
+	color: var(--g-muted);
+	font-size: 11px;
+	font-weight: 700;
+	line-height: 1;
+	letter-spacing: 0;
+	text-align: center;
+}
+
+.sakura-admin .table__sort-arrow.is-active {
+	color: var(--g-accent);
+}
+
+/* Below 782px the responsive table hides <thead>; this bar is the only sort
+ * control there, so it carries the same state and resets to page one. */
+.sakura-admin .table-sort {
+	display: none;
+}
+
+@media (max-width: 782px) {
+	.sakura-admin .table-sort {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+		margin: 0 0 12px;
+	}
+
+	.sakura-admin .table-sort__label {
+		color: var(--g-faint);
+		font-size: 11.5px;
+		font-weight: 600;
+		letter-spacing: .04em;
+		text-transform: uppercase;
+	}
+
+	.sakura-admin .table-sort__select {
+		width: auto;
+		min-width: 104px;
+		max-width: 100%;
+	}
+
+	.sakura-admin .table-sort__direction {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		min-height: 30px;
+		padding: 0 10px;
+		border: 1px solid var(--g-line-strong);
+		border-radius: var(--g-radius-sm);
+		background: var(--g-paper);
+		color: var(--g-ink);
+		font: inherit;
+		font-size: 12px;
+		cursor: pointer;
+	}
+
+	.sakura-admin .table-sort__direction:disabled {
+		cursor: default;
+		opacity: .6;
+	}
+}
+
 /* ============================================================
  * Badges, alerts, notices, empty states
  * ============================================================ */
@@ -1957,6 +2054,62 @@
 	height: 5px;
 	border-radius: 50%;
 	background: var(--g-accent);
+}
+
+/* Switch notice: ordered consequences. The number sits in its own 26px
+ * column so the text never touches the badge or the card edge (the card
+ * already keeps 26px padding); 12px is the badge-to-text gap. */
+.sakura-admin .sakura-modal__card .dialog__list--steps {
+	counter-reset: dialog-step;
+	margin: 16px 0 0;
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	background: transparent;
+	box-shadow: none;
+	list-style: none;
+	display: grid;
+	gap: 10px;
+}
+
+.sakura-admin .sakura-modal__card .dialog__list--steps li {
+	counter-increment: dialog-step;
+	display: grid;
+	grid-template-columns: 26px minmax(0, 1fr);
+	align-items: start;
+	gap: 12px;
+	margin: 0;
+	padding: 0;
+	color: var(--g-ink);
+	font-size: var(--g-fs-body);
+	line-height: var(--g-lh-body);
+	border-bottom: 0;
+}
+
+.sakura-admin .sakura-modal__card .dialog__list--steps li + li {
+	margin-top: 0;
+}
+
+.sakura-admin .sakura-modal__card .dialog__list--steps li > span {
+	min-width: 0;
+}
+
+.sakura-admin .sakura-modal__card .dialog__list--steps li::before {
+	content: counter(dialog-step);
+	position: static;
+	display: grid;
+	place-items: center;
+	width: 26px;
+	height: 26px;
+	margin-top: 1px;
+	border: 1px solid var(--g-line-strong);
+	border-radius: 50%;
+	background: var(--g-card);
+	color: var(--g-accent);
+	font-size: 12px;
+	font-weight: 700;
+	line-height: 1;
+	font-variant-numeric: tabular-nums;
 }
 
 .sakura-admin .sakura-modal__card .switch-host {

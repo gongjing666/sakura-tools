@@ -12,6 +12,9 @@ import { post, errorText, toast } from './transport.js';
 
 const MAX_SELECT = 100;
 
+// Table column index to the server sort key. The other columns are display-only.
+const RECONCILE_SORT = { 0: 'name', 2: 'size', 6: 'mtime' };
+
 const STATUS_TONES = { synced: 'ok', pending: 'warn', failed: 'bad', remote: 'neutral', mismatch: 'warn' };
 
 function pad2( value ) {
@@ -84,6 +87,7 @@ export default function ReconcileCard( { card, view, rows, rest, data, strings, 
 	const [ type, setType ] = useState( 'all' );
 	const [ days, setDays ] = useState( 'all' );
 	const [ pageSize, setPageSize ] = useState( Number( data.pageSize || 25 ) );
+	const [ sort, setSort ] = useState( { key: '', dir: 'asc' } );
 	const [ cursor, setCursor ] = useState( view.page_cursor || '' );
 	const [ history, setHistory ] = useState( [ '' ] );
 	const [ page, setPage ] = useState( 1 );
@@ -108,6 +112,7 @@ export default function ReconcileCard( { card, view, rows, rest, data, strings, 
 		setSearch( '' );
 		setType( 'all' );
 		setDays( 'all' );
+		setSort( { key: '', dir: 'asc' } );
 		setPage( 1 );
 		setCursor( view.page_cursor || '' );
 		setHistory( [ '' ] );
@@ -118,6 +123,7 @@ export default function ReconcileCard( { card, view, rows, rest, data, strings, 
 	}
 
 	const filtered = 'all' !== filter || search.trim() || 'all' !== type || 'all' !== days;
+	const sorted = '' !== sort.key;
 	const base = filtered ? matched : total;
 	const start = rows.length ? ( page - 1 ) * pageSize + 1 : 0;
 	const end = Math.min( ( page - 1 ) * pageSize + rows.length, base );
@@ -207,6 +213,9 @@ export default function ReconcileCard( { card, view, rows, rest, data, strings, 
 	const loadPage = ( nextCursor, nextPage, overrides ) => {
 		const seq = ++requestRef.current;
 		const state = overrides || {};
+		const activeSort = state.sort != null ? state.sort : sort;
+		const isSorted = '' !== activeSort.key;
+		const offset = isSorted ? Math.max( 0, ( Math.max( 1, Number( nextPage ) || 1 ) - 1 ) * pageSize ) : 0;
 		const params = {
 			status: state.filter != null ? state.filter : filter,
 			search: state.search != null ? state.search : search.trim(),
@@ -214,6 +223,9 @@ export default function ReconcileCard( { card, view, rows, rest, data, strings, 
 			days: state.days != null ? state.days : days,
 			cursor: nextCursor || '',
 			limit: pageSize,
+			sort: activeSort.key,
+			dir: activeSort.dir,
+			offset,
 		};
 
 		const fallback = () =>
@@ -224,10 +236,15 @@ export default function ReconcileCard( { card, view, rows, rest, data, strings, 
 				days: params.days,
 				cursor: params.cursor,
 				limit: params.limit,
+					sort: params.sort,
+					dir: params.dir,
+					offset: params.offset,
 			}, strings );
 
 		const run = async () => {
-			if ( data.searchUrl && data.searchToken ) {
+			// A sorted page is offset-based and always comes from the index endpoint;
+			// the fast-search route only knows the default keyset order.
+			if ( ! isSorted && data.searchUrl && data.searchToken ) {
 				try {
 					const query = new URLSearchParams( {
 						u: String( data.searchToken.u ),
@@ -281,6 +298,29 @@ export default function ReconcileCard( { card, view, rows, rest, data, strings, 
 
 				onError( errorText( error, uiText.pageError || '加载文件列表失败。' ) );
 			} );
+	};
+
+	const applySort = ( next ) => {
+		setSort( next );
+		setPage( 1 );
+		setHistory( [ '' ] );
+		setCursor( '' );
+		loadPage( '', 1, { sort: next } );
+	};
+
+	const changeSort = ( key ) => {
+		applySort( {
+			key,
+			dir: sort.key === key && 'asc' === sort.dir ? 'desc' : 'asc',
+		} );
+	};
+
+	const changeSortDirection = () => {
+		if ( ! sort.key ) {
+			return;
+		}
+
+		applySort( { ...sort, dir: 'asc' === sort.dir ? 'desc' : 'asc' } );
 	};
 
 	/** Search debounce, same 280ms window the classic controller used. */
@@ -676,6 +716,38 @@ export default function ReconcileCard( { card, view, rows, rest, data, strings, 
 					</div>
 				</div>
 			) : null }
+			<div className="table-sort">
+				<label className="table-sort__label" htmlFor="sakura-sync-sort">{ s.sortLabel || '排序' }</label>
+				<select
+					id="sakura-sync-sort"
+					className="table-sort__select"
+					value={ sort.key }
+					onChange={ ( event ) => {
+						const key = event.target.value;
+						if ( key !== sort.key ) {
+							applySort( { key, dir: 'asc' } );
+						}
+					} }
+					disabled={ busy }
+				>
+					<option value="">{ s.sortDefault || '默认顺序' }</option>
+					{ Object.keys( RECONCILE_SORT ).map( ( index ) => (
+						<option key={ RECONCILE_SORT[ index ] } value={ RECONCILE_SORT[ index ] }>
+							{ ( s.columns || [] )[ Number( index ) ] || RECONCILE_SORT[ index ] }
+						</option>
+					) ) }
+				</select>
+				<button
+					type="button"
+					className="table-sort__direction"
+					onClick={ changeSortDirection }
+					disabled={ busy || ! sort.key }
+					aria-label={ s.sortDirection || '排序方向' }
+				>
+					<span aria-hidden="true">{ sort.key ? ( 'asc' === sort.dir ? '↑' : '↓' ) : '↕' }</span>
+					{ sort.key ? ( 'asc' === sort.dir ? s.sortAscending : s.sortDescending ) : s.sortDefault }
+				</button>
+			</div>
 			<div className="table-scroll" aria-busy={ busy ? 'true' : undefined }>
 				<table className="table table--responsive" aria-label={ ui.tableAria || '本地与云端文件核对' }>
 					<thead>
@@ -693,9 +765,34 @@ export default function ReconcileCard( { card, view, rows, rest, data, strings, 
 									onChange={ toggleAll }
 								/>
 							</th>
-							{ ( s.columns || [] ).map( ( label ) => (
-								<th key={ label }>{ label }</th>
-							) ) }
+							{ ( s.columns || [] ).map( ( label, index ) => {
+								const key = RECONCILE_SORT[ index ];
+								if ( ! key ) {
+									return <th key={ label }>{ label }</th>;
+								}
+
+								const active = sort.key === key;
+								const ariaSort = active ? ( 'asc' === sort.dir ? 'ascending' : 'descending' ) : 'none';
+								const sortLabel = `${ s.sortBy || '按列排序' }：${ label }`;
+
+								return (
+									<th key={ label } aria-sort={ ariaSort }>
+										<button
+											type="button"
+											className="table__sort"
+											onClick={ () => changeSort( key ) }
+											disabled={ busy }
+											aria-label={ sortLabel }
+											title={ sortLabel }
+										>
+											<span>{ label }</span>
+											<span className={ 'table__sort-arrow' + ( active ? ' is-active' : '' ) } aria-hidden="true">
+												{ active ? ( 'asc' === sort.dir ? '▲' : '▼' ) : '↕' }
+											</span>
+										</button>
+									</th>
+								);
+							} ) }
 						</tr>
 					</thead>
 					<tbody>
@@ -794,6 +891,10 @@ export default function ReconcileCard( { card, view, rows, rest, data, strings, 
 						className="pagination__link"
 						disabled={ page <= 1 }
 						onClick={ () => {
+							if ( sorted ) {
+								loadPage( '', page - 1 );
+								return;
+							}
 							if ( history.length <= 1 ) {
 								return;
 							}
@@ -810,6 +911,10 @@ export default function ReconcileCard( { card, view, rows, rest, data, strings, 
 						className="pagination__link"
 						disabled={ ! hasMore }
 						onClick={ () => {
+							if ( sorted ) {
+								loadPage( '', page + 1 );
+								return;
+							}
 							const next = cursor === history[ history.length - 1 ] ? history : [ ...history, cursor ];
 							setHistory( next );
 							loadPage( cursor, page + 1 );

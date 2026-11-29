@@ -28,6 +28,12 @@ final class Route {
 	 * @return string
 	 */
 	public static function page_id( string $module, string $tab ): string {
+		// The review tab keeps the established files-queue page id so the
+		// existing admin CSS and asset whitelist do not need a second copy.
+		if ( 'files' === $module && 'review' === $tab ) {
+			return 'files-queue';
+		}
+
 		return '' === $module || '' === $tab ? '' : $module . '-' . $tab;
 	}
 

@@ -37,6 +37,9 @@ final class Delete_Batch {
 			'max_wait'    => 300,
 			'batch_time'  => 20,
 			'batch_bytes' => 500,
+			'max_attempts' => 8,
+			'retry_base'   => 60,
+			'retry_max'    => 3600,
 		);
 	}
 
@@ -76,13 +79,20 @@ final class Delete_Batch {
 	public static function sanitize( array $input ): array {
 		$defaults = self::defaults();
 
-		return array(
-			'enabled'     => ! isset( $input['enabled'] ) || ! in_array( (string) $input['enabled'], array( '0', 'false', '' ), true ),
-			'batch_size'  => self::clamp( $input['batch_size'] ?? $defaults['batch_size'], 1, 200, (int) $defaults['batch_size'] ),
-			'max_wait'    => self::clamp( $input['max_wait'] ?? $defaults['max_wait'], 0, 86400, (int) $defaults['max_wait'] ),
-			'batch_time'  => self::clamp( $input['batch_time'] ?? $defaults['batch_time'], 10, 60, (int) $defaults['batch_time'] ),
-			'batch_bytes' => self::clamp( $input['batch_bytes'] ?? $defaults['batch_bytes'], 0, 10240, (int) $defaults['batch_bytes'] ),
+		$clean = array(
+			'enabled'      => ! isset( $input['enabled'] ) || ! in_array( (string) $input['enabled'], array( '0', 'false', '' ), true ),
+			'batch_size'   => self::clamp( $input['batch_size'] ?? $defaults['batch_size'], 1, 200, (int) $defaults['batch_size'] ),
+			'max_wait'     => self::clamp( $input['max_wait'] ?? $defaults['max_wait'], 0, 86400, (int) $defaults['max_wait'] ),
+			'batch_time'   => self::clamp( $input['batch_time'] ?? $defaults['batch_time'], 10, 60, (int) $defaults['batch_time'] ),
+			'batch_bytes'  => self::clamp( $input['batch_bytes'] ?? $defaults['batch_bytes'], 0, 10240, (int) $defaults['batch_bytes'] ),
+			'max_attempts' => self::clamp( $input['max_attempts'] ?? $defaults['max_attempts'], 1, 20, (int) $defaults['max_attempts'] ),
+			'retry_base'   => self::clamp( $input['retry_base'] ?? $defaults['retry_base'], 10, 3600, (int) $defaults['retry_base'] ),
+			'retry_max'    => self::clamp( $input['retry_max'] ?? $defaults['retry_max'], 60, 86400, (int) $defaults['retry_max'] ),
 		);
+
+		$clean['retry_max'] = max( $clean['retry_base'], $clean['retry_max'] );
+
+		return $clean;
 	}
 
 	/**

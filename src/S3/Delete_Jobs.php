@@ -79,9 +79,22 @@ final class Delete_Jobs {
 		return hash( 'sha256', (string) wp_json_encode( $identity ) );
 	}
 
-	/** Backoff: 60, 120, 240 ... capped at one hour. */
+	/**
+	 * Configured attempt ceiling, falling back to the historical default.
+	 */
+	public static function max_attempts(): int {
+		$policy = class_exists( Delete_Batch::class ) ? Delete_Batch::read() : array();
+
+		return max( 1, min( 20, (int) ( $policy['max_attempts'] ?? self::MAX_ATTEMPTS ) ) );
+	}
+
+	/** Backoff: base, 2x, 4x ... capped by the configured ceiling. */
 	public static function backoff( int $attempt ): int {
-		return (int) min( HOUR_IN_SECONDS, 60 * ( 2 ** min( 6, max( 0, $attempt - 1 ) ) ) );
+		$policy = class_exists( Delete_Batch::class ) ? Delete_Batch::read() : array();
+		$base   = max( 10, min( 3600, (int) ( $policy['retry_base'] ?? 60 ) ) );
+		$cap    = max( $base, min( 86400, (int) ( $policy['retry_max'] ?? HOUR_IN_SECONDS ) ) );
+
+		return (int) min( $cap, $base * ( 2 ** min( 20, max( 0, $attempt - 1 ) ) ) );
 	}
 
 	/**
@@ -600,7 +613,7 @@ final class Delete_Jobs {
 		$now      = gmdate( 'Y-m-d H:i:s' );
 		$attempts = $this->attempts( $id ) + 1;
 		$next     = gmdate( 'Y-m-d H:i:s', time() + self::backoff( $attempts ) );
-		$max      = self::MAX_ATTEMPTS;
+		$max      = self::max_attempts();
 		$error    = mb_substr( wp_strip_all_tags( $error ), 0, 500 );
 		$updated  = $wpdb->query(
 			$wpdb->prepare(
@@ -831,17 +844,31 @@ final class Delete_Jobs {
 	 * @param int    $per_page Rows per page.
 	 * @return array<int,array<string,mixed>>
 	 */
-	public function page_rows( string $state = 'all', int $page = 1, int $per_page = 50 ): array {
+	public function page_rows( string $state = 'all', int $page = 1, int $per_page = 50, string $sort = '', string $dir = 'desc' ): array {
 		global $wpdb;
 
 		$per_page = max( 1, min( 100, $per_page ) );
 		$offset   = ( max( 1, $page ) - 1 ) * $per_page;
 		$where    = $this->state_where( $state );
+		$sort  = in_array( $sort, array( 'id', 'created', 'ended' ), true ) ? $sort : '';
+		$dir   = 'asc' === strtolower( $dir ) ? 'ASC' : 'DESC';
+		$ended = "COALESCE(completed_at, IF(attempts > 0 OR state IN ('done', 'dead'), updated_at, NULL))";
+
+		if ( 'id' === $sort ) {
+			$order = "id {$dir}";
+		} elseif ( 'created' === $sort ) {
+			$order = "created_at {$dir}, id DESC";
+		} elseif ( 'ended' === $sort ) {
+			$order = "({$ended} IS NULL) ASC, {$ended} {$dir}, id DESC";
+		} else {
+			$order = "CASE state WHEN 'running' THEN 0 WHEN 'queued' THEN 1 WHEN 'failed' THEN 2 WHEN 'dead' THEN 3 WHEN 'done' THEN 4 ELSE 5 END, id DESC";
+		}
+
 		$sql      = $wpdb->prepare(
 			"SELECT id, attachment_id, profile_id, state, attempts, object_key, last_error, next_at, created_at, updated_at, completed_at, resolution
 			FROM {$this->table} {$where}
-			ORDER BY CASE state WHEN 'running' THEN 0 WHEN 'queued' THEN 1 WHEN 'failed' THEN 2 WHEN 'dead' THEN 3 WHEN 'done' THEN 4 ELSE 5 END, id DESC
-			LIMIT %d OFFSET %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $where is built from a whitelisted state.
+			ORDER BY {$order}
+			LIMIT %d OFFSET %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $where and $order are whitelisted.
 			$per_page,
 			$offset
 		);

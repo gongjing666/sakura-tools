@@ -239,7 +239,7 @@ final class Menu implements Module {
 
 		// The users list moved onto the review workspace; keep old bookmarks working.
 		if ( 'sakura-tools-files' === $slug && 'users' === $tab ) {
-			wp_safe_redirect( Registry::url( 'files', 'queue', array( 'view' => 'users' ) ) );
+			wp_safe_redirect( Registry::url( 'files', 'review', array( 'view' => 'users' ) ) );
 			exit;
 		}
 

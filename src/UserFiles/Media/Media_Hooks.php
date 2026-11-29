@@ -30,6 +30,8 @@ use Nboke\UserFiles\Schema;
 use Nboke\UserFiles\Settings;
 use Sakura\ImageOptimizer\S3\Bucket_Confirmation;
 use Sakura\ImageOptimizer\S3\Delete_Jobs;
+use Sakura\ImageOptimizer\S3\Options;
+use Sakura\ImageOptimizer\S3\Synchronous_Uploader;
 use Sakura\ImageOptimizer\S3\Sync_Status;
 use Sakura\ImageOptimizer\Support\Hook_Loader;
 use WP_Error;
@@ -1353,6 +1355,12 @@ final class Media_Hooks {
 					'loading' => __( '正在加载…', 'sakura-imgopt' ),
 					'noUsers' => __( '没有匹配的用户。', 'sakura-imgopt' ),
 					'loadMore' => __( '加载更多用户', 'sakura-imgopt' ),
+				/* translators: %d: number of files uploaded inside the selected window */
+				'recentBadge' => __( '该时间窗内新增 %d 个文件', 'sakura-imgopt' ),
+				/* translators: %d: number of pending delete requests */
+				'pendingBadge' => __( '%d 条待审申请，点击查看', 'sakura-imgopt' ),
+				'scopeEmpty' => __( '这段时间没有用户上传。', 'sakura-imgopt' ),
+				'showAll' => __( '查看全部', 'sakura-imgopt' ),
 					'includingChildren' => __( '含子文件夹', 'sakura-imgopt' ),
 					'open' => __( '打开', 'sakura-imgopt' ),
 					'newSubfolder' => __( '新建子文件夹', 'sakura-imgopt' ),
@@ -1457,6 +1465,20 @@ final class Media_Hooks {
 		echo '<button type="button" class="button" id="sufm-tree-delete" disabled>' . esc_html__( '删除', 'sakura-imgopt' ) . '</button>';
 		echo '<button type="button" class="button" id="sufm-tree-subfolder" disabled>' . esc_html__( '子文件夹', 'sakura-imgopt' ) . '</button></div>';
 		echo '<label class="sufm-tree-search"><span class="screen-reader-text">' . esc_html__( '搜索用户', 'sakura-imgopt' ) . '</span><input type="search" id="sufm-tree-search" placeholder="' . esc_attr__( '搜索用户昵称、登录名或 ID', 'sakura-imgopt' ) . '"></label>';
+		echo '<div class="sufm-tree-sort">';
+		echo '<select id="sufm-tree-sort" aria-label="' . esc_attr__( '排序方式', 'sakura-imgopt' ) . '">';
+		echo '<option value="id">' . esc_html__( '按用户 ID', 'sakura-imgopt' ) . '</option>';
+		echo '<option value="recent_desc" selected>' . esc_html__( '新增（多→少）', 'sakura-imgopt' ) . '</option>';
+		echo '<option value="recent_asc">' . esc_html__( '新增（少→多）', 'sakura-imgopt' ) . '</option>';
+		echo '<option value="pending_desc">' . esc_html__( '申请删除（多→少）', 'sakura-imgopt' ) . '</option>';
+		echo '<option value="pending_asc">' . esc_html__( '申请删除（少→多）', 'sakura-imgopt' ) . '</option>';
+		echo '</select>';
+		echo '<select id="sufm-tree-range" aria-label="' . esc_attr__( '时间范围', 'sakura-imgopt' ) . '">';
+		echo '<option value="7d">' . esc_html__( '近 7 天', 'sakura-imgopt' ) . '</option>';
+		echo '<option value="30d" selected>' . esc_html__( '近 30 天', 'sakura-imgopt' ) . '</option>';
+		echo '<option value="365d">' . esc_html__( '近一年', 'sakura-imgopt' ) . '</option>';
+		echo '<option value="all">' . esc_html__( '全部', 'sakura-imgopt' ) . '</option>';
+		echo '</select></div>';
 		echo '<div class="sufm-tree-path" id="sufm-tree-path"></div>';
 		echo '<ul class="sufm-tree-list" id="sufm-tree-list" role="tree" aria-label="' . esc_attr__( '用户与文件夹', 'sakura-imgopt' ) . '"></ul>';
 		echo '</aside>';
@@ -1929,6 +1951,10 @@ final class Media_Hooks {
 
 		update_meta_cache( 'post', $pending );
 
+		$options   = new Options();
+		$reconcile = $options->reconcile_pending();
+		$gate      = null !== $reconcile && ( '' === (string) ( $reconcile['profile_id'] ?? '' ) || (string) $reconcile['profile_id'] === $options->active_profile_id() );
+
 		$objects = array();
 		$all     = array();
 
@@ -1961,7 +1987,10 @@ final class Media_Hooks {
 
 		foreach ( $pending as $id ) {
 			$delete                     = isset( $deletes[ $id ] ) && is_array( $deletes[ $id ] ) ? $deletes[ $id ] : null;
-			$this->cloud_states[ $id ] = Cloud_State::classify( $objects[ $id ], $confirmed, $delete, $can_confirm );
+			$stale  = $gate && ! Synchronous_Uploader::target_matches( $this->sync_status()->target_hash( $id ), $options );
+
+
+			$this->cloud_states[ $id ] = Cloud_State::classify( $objects[ $id ], $confirmed, $delete, $can_confirm, $stale );
 		}
 	}
 
@@ -2010,6 +2039,8 @@ final class Media_Hooks {
 					$confirmed,
 					$total
 				);
+			case Cloud_State::STALE:
+				return __( '待核对', 'sakura-imgopt' );
 			case Cloud_State::PENDING:
 				return __( '待上传', 'sakura-imgopt' );
 			case Cloud_State::DELETING:
@@ -2049,6 +2080,10 @@ final class Media_Hooks {
 
 		if ( Cloud_State::LOCAL === $state ) {
 			return __( '没有云端对象记录，只存在于本站', 'sakura-imgopt' );
+		}
+
+		if ( Cloud_State::STALE === $state ) {
+			return __( '切换存储桶后尚未完成完整核对；到同步中心点「开始完整核对」后再看。', 'sakura-imgopt' );
 		}
 
 		if ( Cloud_State::UNKNOWN === $state ) {

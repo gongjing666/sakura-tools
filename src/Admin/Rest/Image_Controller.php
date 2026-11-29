@@ -16,6 +16,7 @@ use Sakura\ImageOptimizer\Admin\Image_Payload;
 use Sakura\ImageOptimizer\Admin\Image_Report;
 use Sakura\ImageOptimizer\Admin\Image_Settings;
 use Sakura\ImageOptimizer\Admin\Stats_Payload;
+use Sakura\ImageOptimizer\Admin\History_Sort;
 use Sakura\ImageOptimizer\Backup\Backup_Repository;
 use Sakura\ImageOptimizer\Backup\Exposure_Probe;
 use Sakura\ImageOptimizer\Admin\Thumb_Payload;
@@ -161,14 +162,24 @@ final class Image_Controller {
 						'default' => 1,
 						'minimum' => 1,
 					),
-					'per_page' => array(
-						'type'    => 'integer',
-						'default' => 25,
-						'enum'    => Stats_Payload::PER_PAGE,
+						'per_page' => array(
+							'type'    => 'integer',
+							'default' => 25,
+							'enum'    => Stats_Payload::PER_PAGE,
+						),
+						'sort'     => array(
+							'type'    => 'string',
+							'default' => 'time',
+							'enum'    => History_Sort::KEYS,
+						),
+						'dir'      => array(
+							'type'    => 'string',
+							'default' => 'desc',
+							'enum'    => History_Sort::DIRECTIONS,
+						),
 					),
-				),
-			)
-		);
+				)
+			);
 
 		register_rest_route(
 			self::NS,
@@ -446,10 +457,12 @@ final class Image_Controller {
 	 * @return WP_REST_Response
 	 */
 	public static function read_stats( WP_REST_Request $request ): WP_REST_Response {
-		$payload = ( new Stats_Payload( new Stats_Repository() ) )->build(
-			(int) $request->get_param( 'page' ),
-			(int) $request->get_param( 'per_page' )
-		);
+			$payload = ( new Stats_Payload( new Stats_Repository() ) )->build(
+				(int) $request->get_param( 'page' ),
+				(int) $request->get_param( 'per_page' ),
+				(string) $request->get_param( 'sort' ),
+				(string) $request->get_param( 'dir' )
+			);
 
 		return rest_ensure_response( $payload );
 	}

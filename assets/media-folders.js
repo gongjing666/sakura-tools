@@ -8,6 +8,18 @@
 	var list = document.getElementById( 'sufm-tree-list' ), search = document.getElementById( 'sufm-tree-search' );
 	var owners = [], page = 1, more = false, loading = false, generation = 0, open = new Set(), loaded = new Set(), ownerRequests = {}, dragNodes = new WeakMap(), menu, menuReturn, drag = null, hoverTimer = 0, busy = false, selectionBound, toolbar, drawerReturn, activeDialog;
 	try { open = new Set( JSON.parse( localStorage.getItem( 'sufmTreeOpen' ) || '[]' ) ); } catch ( e ) {}
+	var sortSelect = document.getElementById( 'sufm-tree-sort' ), rangeSelect = document.getElementById( 'sufm-tree-range' );
+	function stored( key, fallback ) { try { return localStorage.getItem( key ) || fallback; } catch ( e ) { return fallback; } }
+	function remember( key, value ) { try { localStorage.setItem( key, value ); } catch ( e ) {} }
+	function pick( select, key, allowed, fallback ) { if ( ! select ) { return; } var value = stored( key, fallback ); select.value = allowed.indexOf( value ) < 0 ? fallback : value; }
+	function sortValue() { return sortSelect && sortSelect.value ? sortSelect.value : 'recent_desc'; }
+	function rangeValue() { return rangeSelect && rangeSelect.value ? rangeSelect.value : '30d'; }
+	pick( sortSelect, 'sufmTreeSort', [ 'id', 'recent_desc', 'recent_asc', 'pending_desc', 'pending_asc' ], 'recent_desc' );
+	pick( rangeSelect, 'sufmTreeRange', [ '7d', '30d', '365d', 'all' ], '30d' );
+	function bindSortControls() {
+		if ( sortSelect ) { sortSelect.addEventListener( 'change', function () { remember( 'sufmTreeSort', sortSelect.value ); page = 1; load( false ); } ); }
+		if ( rangeSelect ) { rangeSelect.addEventListener( 'change', function () { remember( 'sufmTreeRange', rangeSelect.value ); page = 1; load( false ); } ); }
+	}
 	function saveOpen() { try { localStorage.setItem( 'sufmTreeOpen', JSON.stringify( Array.from( open ) ) ); } catch ( e ) {} }
 	function apiUrl( path ) {
 		var split = path.indexOf( '?' ), route = split < 0 ? path : path.slice( 0, split ), query = split < 0 ? '' : path.slice( split + 1 );
@@ -138,7 +150,24 @@
 		if ( opts.expand ) { e.setAttribute( 'aria-expanded', !! opts.expanded ); }
 		var caret = button( opts.expanded ? '▾' : '▸', function ( event ) { event.stopPropagation(); opts.expand(); }, 'sufm-node-caret' ); caret.setAttribute( 'aria-label', opts.expanded ? t( 'collapse' ) : t( 'expand' ) ); caret.hidden = ! opts.expand; e.appendChild( caret );
 		var ico = text( 'span', 'sufm-node-ico' ); ico.appendChild( icon( opts.kind ) ); e.appendChild( ico );
-		var name = text( 'span', 'sufm-node-name', opts.label ); name.title = opts.label; e.appendChild( name ); if ( opts.count != null ) { e.appendChild( text( 'span', 'sufm-node-count', opts.count ) ); }
+		var name = text( 'span', 'sufm-node-name', opts.label ); name.title = opts.label; e.appendChild( name );
+		/* Two tinted counters sit left of the total: green for uploads inside the
+		 * window, red for delete requests waiting on review. Colour is the fast
+		 * cue; the +/- signs stay so the meaning survives colour-blind reading. */
+		if ( opts.recent > 0 || opts.pending > 0 ) {
+			var metrics = text( 'span', 'sufm-node-metrics' );
+			if ( opts.recent > 0 ) { var recent = text( 'span', 'sufm-node-recent', '+' + opts.recent ); recent.title = t( 'recentBadge' ).replace( '%d', opts.recent ); metrics.appendChild( recent ); }
+			if ( opts.pending > 0 ) {
+				var pending = text( 'span', 'sufm-node-badge', '-' + opts.pending );
+				pending.title = t( 'pendingBadge' ).replace( '%d', opts.pending ); pending.setAttribute( 'role', 'button' ); pending.tabIndex = 0;
+				var openPending = function ( event ) { event.stopPropagation(); if ( opts.pendingClick ) { opts.pendingClick(); } };
+				pending.addEventListener( 'click', openPending );
+				pending.addEventListener( 'keydown', function ( event ) { if ( event.key === 'Enter' || event.key === ' ' ) { event.preventDefault(); openPending( event ); } } );
+				metrics.appendChild( pending );
+			}
+			e.appendChild( metrics );
+		}
+		if ( opts.count != null ) { e.appendChild( text( 'span', 'sufm-node-count', opts.count ) ); }
 		if ( opts.actions ) { var b = button( '⋯', function ( event ) { event.stopPropagation(); menuFromRow( e, b.getBoundingClientRect().left, b.getBoundingClientRect().bottom + 4, opts.actions ); }, 'sufm-node-more' ); b.setAttribute( 'aria-label', t( 'moreActions' ) ); b.setAttribute( 'aria-haspopup', 'menu' ); e.appendChild( b );
 			// Same gesture as the front-end file manager: right-click a folder.
 			e.addEventListener( 'contextmenu', function ( event ) { event.preventDefault(); menuFromRow( e, event.clientX, event.clientY, opts.actions ); } );
@@ -163,23 +192,31 @@
 		var un = text( 'li' ); un.appendChild( row( { label: t( 'unassignedMedia' ), count: panel.dataset.unassignedCount, active: panel.dataset.unassigned === '1', click: function () { go( { sufm_owner: '', sufm_folder: '', sufm_unassigned: '1', sufm_folder_mode: '' } ); } } ) ); list.appendChild( un );
 		owners.forEach( function ( owner ) {
 			var li = text( 'li' ), k = owner.id + ':0', expanded = open.has( k );
-			li.appendChild( row( { kind: 'owner', label: owner.name + ' #' + owner.id, count: owner.files, owner: owner.id, folder: 0, locked: owner.locked || owner.can_drop === false, active: ownerId() === Number( owner.id ) && folderId() === '', expanded: expanded, expand: function () { toggle( k, owner.id ); }, click: function () { navigateOwner( owner.id, '' ); }, actions: [ [ t( 'newFolder' ), function () { createFolder( owner, 0 ); } ], [ t( 'onlyUncategorized' ), function () { navigateOwner( owner.id, '0' ); } ] ] } ) );
+			li.appendChild( row( { kind: 'owner', label: owner.name + ' #' + owner.id, count: owner.files, recent: owner.recent, pending: owner.pending, pendingClick: function () { go( { sufm_owner: owner.id, sufm_folder: '', sufm_folder_mode: '', sufm_request: '', sufm_request_status: 'pending_review' } ); }, owner: owner.id, folder: 0, locked: owner.locked || owner.can_drop === false, active: ownerId() === Number( owner.id ) && folderId() === '', expanded: expanded, expand: function () { toggle( k, owner.id ); }, click: function () { navigateOwner( owner.id, '' ); }, actions: [ [ t( 'newFolder' ), function () { createFolder( owner, 0 ); } ], [ t( 'onlyUncategorized' ), function () { navigateOwner( owner.id, '0' ); } ] ] } ) );
 			if ( expanded ) { var ul = text( 'ul' ), unfiled = text( 'li' ); unfiled.appendChild( row( { label: t( 'uncategorized' ), count: owner.unassigned, owner: owner.id, folder: 0, active: ownerId() === Number( owner.id ) && folderId() === '0', click: function () { navigateOwner( owner.id, '0' ); } } ) ); ul.appendChild( unfiled ); if ( ownerRequests[ owner.id ] ) { ul.appendChild( text( 'li', 'sufm-tree-empty', t( 'loading' ) ) ); } ( owner.tree || [] ).forEach( function ( f ) { appendFolder( ul, f, owner ); } ); li.appendChild( ul ); } list.appendChild( li );
 		} );
-		if ( ! owners.length ) { list.appendChild( text( 'li', 'sufm-tree-empty', loading ? t( 'loading' ) : t( 'noUsers' ) ) ); }
+		if ( ! owners.length ) {
+			if ( loading ) { list.appendChild( text( 'li', 'sufm-tree-empty', t( 'loading' ) ) ); }
+			else if ( 'all' !== rangeValue() && ! search.value.trim() ) {
+				var emptyScope = text( 'li', 'sufm-tree-empty', t( 'scopeEmpty' ) );
+				emptyScope.appendChild( button( t( 'showAll' ), function () { if ( rangeSelect ) { rangeSelect.value = 'all'; remember( 'sufmTreeRange', 'all' ); } page = 1; load( false ); }, 'button sufm-load-more' ) );
+				list.appendChild( emptyScope );
+			} else { list.appendChild( text( 'li', 'sufm-tree-empty', t( 'noUsers' ) ) ); }
+		}
 		if ( more ) { var next = text( 'li' ); var b = button( loading ? t( 'loading' ) : t( 'loadMore' ), function () { load( true ); }, 'button sufm-load-more' ); b.disabled = loading; next.appendChild( b ); list.appendChild( next ); }
 		list.scrollTop = scroll;
 		syncTreeActions();
 		var path = document.getElementById( 'sufm-tree-path' ); if ( path ) { var hasPath = !! ownerId(); path.hidden = ! hasPath; if ( hasPath ) { path.textContent = pathName( ownerId(), folderId() ) + ( folderId() === '' ? ' / ' + t( 'includingChildren' ) : '' ); path.title = path.textContent; } }
 	}
-	function mergeOwners( incoming ) { incoming.forEach( function ( o ) { var old = ownerById( o.id ); if ( old ) { if ( loaded.has( Number( o.id ) ) && ( ! o.tree || ! o.tree.length ) && o.tree_loaded === false ) { o.tree = old.tree; } Object.assign( old, o ); } else { owners.push( o ); } } ); }
+	function mergeOwners( incoming ) { incoming.forEach( function ( o ) { var old = ownerById( o.id ); if ( old ) { if ( loaded.has( Number( o.id ) ) && ( ! o.tree || ! o.tree.length ) && o.tree_loaded === false ) { o.tree = old.tree; } Object.keys( o ).forEach( function ( key ) { if ( typeof o[ key ] !== 'undefined' ) { old[ key ] = o[ key ]; } } ); } else { owners.push( o ); } } ); }
 	function loadOwner( id, force ) {
 		id = Number( id ); if ( ! force && loaded.has( id ) ) { return Promise.resolve( ownerById( id ) ); } if ( ownerRequests[ id ] ) { return ownerRequests[ id ]; }
-		var request = api( 'admin/folders?owner_id=' + id ).then( function ( res ) { mergeOwners( res.owners || ( res.owner ? [ res.owner ] : [] ) ); loaded.add( id ); return ownerById( id ); } ).finally( function () { delete ownerRequests[ id ]; render(); } ); ownerRequests[ id ] = request; return request;
+		var request = api( 'admin/folders?owner_id=' + id + '&range=' + encodeURIComponent( rangeValue() ) ).then( function ( res ) { mergeOwners( res.owners || ( res.owner ? [ res.owner ] : [] ) ); loaded.add( id ); return ownerById( id ); } ).finally( function () { delete ownerRequests[ id ]; render(); } ); ownerRequests[ id ] = request; return request;
 	}
 	function load( append ) {
 		if ( append && loading ) { return Promise.resolve(); } var token = ++generation; if ( ! append ) { page = 1; } loading = true; render();
-		return api( 'admin/folders?per_page=50&page=' + ( append ? page + 1 : 1 ) + '&search=' + encodeURIComponent( search.value.trim() ) ).then( function ( res ) {
+		var url = 'admin/folders?per_page=50&page=' + ( append ? page + 1 : 1 ) + '&search=' + encodeURIComponent( search.value.trim() ) + '&sort=' + encodeURIComponent( sortValue() ) + '&range=' + encodeURIComponent( rangeValue() );
+		return api( url ).then( function ( res ) {
 			if ( token !== generation ) { return; } if ( ! append ) { owners = []; loaded.clear(); } mergeOwners( res.owners || [] ); page = append ? page + 1 : 1; more = !! ( res.has_more || ( res.pagination && ( res.pagination.more || res.pagination.page < res.pagination.total_pages ) ) ); panel.dataset.total = res.total || 0; panel.dataset.unassignedCount = res.unassigned_count == null ? '' : res.unassigned_count;
 			var expandIds = owners.filter( function ( o ) { return open.has( o.id + ':0' ) || Number( o.id ) === ownerId(); } ).map( function ( o ) { return Number( o.id ); } ); if ( ownerId() && ! expandIds.includes( ownerId() ) ) { expandIds.push( ownerId() ); } return Promise.all( expandIds.map( function ( id ) { return loadOwner( id ); } ) );
 		} ).catch( function ( e ) { notify( e.message, true ); } ).finally( function () { if ( token === generation ) { loading = false; render(); } } );
@@ -700,7 +737,7 @@
 		if ( ! form || form.id !== 'posts-filter' || 'sufm_takedown' !== takedownAction( form ) ) { return; }
 		event.preventDefault(); askTakedown( form );
 	}, true );
-	document.body.classList.add( 'sufm-tree-active', 'sufm-tree-open' ); marryBulkControls(); makeToolbar(); load( false ); decorateRows(); syncUploadTarget();
+	document.body.classList.add( 'sufm-tree-active', 'sufm-tree-open' ); marryBulkControls(); makeToolbar(); bindSortControls(); load( false ); decorateRows(); syncUploadTarget();
 	var queued = false; new MutationObserver( function () { if ( queued ) { return; } queued = true; requestAnimationFrame( function () { queued = false; decorateRows(); uploadPicker(); } ); } ).observe( document.body, { subtree: true, childList: true } );
 	if ( window.jQuery ) { jQuery( document ).ajaxComplete( function ( event, xhr, settings ) { if ( settings && String( settings.data || '' ).includes( 'action=upload-attachment' ) ) { load( false ); } } ); }
 } )();

@@ -10,7 +10,7 @@ import CostApp from '../cost/app.jsx';
 import DeletesApp from '../deletes/app.jsx';
 import FilesApp from '../files/app.jsx';
 import FilesLogApp from '../files-log/app.jsx';
-import FilesQueueApp from '../files-queue/app.jsx';
+import FilesReviewApp from '../files-review/app.jsx';
 import ImageApp from '../image/app.jsx';
 import PerformanceApp from '../performance/app.jsx';
 import RewriteApp from '../rewrite/app.jsx';
@@ -35,7 +35,7 @@ const APPS = {
 	'storage-rewrite': RewriteApp,
 	'storage-cost': CostApp,
 	'files-settings': FilesApp,
-	'files-queue': FilesQueueApp,
+	'files-queue': FilesReviewApp,
 	'files-log': FilesLogApp,
 	'files-zibll': ZibllApp,
 	'zibll-performance': PerformanceApp,

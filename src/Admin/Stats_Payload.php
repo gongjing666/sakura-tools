@@ -46,13 +46,23 @@ final class Stats_Payload {
 	/**
 	 * Build the payload.
 	 *
-	 * @param int $page     Page number, 1-based.
-	 * @param int $per_page Rows per page.
+	 * @param int    $page     Page number, 1-based.
+	 * @param int    $per_page Rows per page.
+	 * @param string $sort     Sort column.
+	 * @param string $dir      Sort direction.
 	 * @return array<string,mixed>
 	 */
-	public function build( int $page = 1, int $per_page = 25 ): array {
+	public function build( int $page = 1, int $per_page = 25, string $sort = 'time', string $dir = 'desc' ): array {
 		$stats = $this->stats->get_stats();
-		$logs  = $this->stats->get_recent_logs( 100 );
+		$order = History_Sort::normalize( $sort, $dir );
+		$logs  = History_Sort::sort(
+			$this->stats->get_recent_logs( 100 ),
+			$order['key'],
+			$order['dir'],
+			static function ( int $attachment_id ): string {
+				return $attachment_id > 0 ? (string) get_the_title( $attachment_id ) : '';
+			}
+		);
 		$total = count( $logs );
 
 		$per_page = in_array( $per_page, self::PER_PAGE, true ) ? $per_page : 25;
@@ -118,15 +128,8 @@ final class Stats_Payload {
 					: __( '可在下方切换每页 25 / 50 / 100 条', 'sakura-imgopt' ),
 				'placement'   => $this->placement(),
 				'wide'        => true,
-				'columns'     => array(
-					__( '时间', 'sakura-imgopt' ),
-					__( '图片', 'sakura-imgopt' ),
-					__( '格式', 'sakura-imgopt' ),
-					__( '引擎', 'sakura-imgopt' ),
-					__( '来源', 'sakura-imgopt' ),
-					__( '大小变化', 'sakura-imgopt' ),
-					__( '状态', 'sakura-imgopt' ),
-				),
+				'columns'     => $this->columns(),
+				'sort'        => $order,
 				'rows'        => $this->rows( $rows ),
 				'empty'       => __( '暂无记录。', 'sakura-imgopt' ),
 				'pagination'  => array(
@@ -201,6 +204,51 @@ final class Stats_Payload {
 				'value'    => (string) $avg_ratio,
 				'unit'     => '%',
 				'progress' => min( 100, max( 0, $avg_ratio ) ),
+			),
+		);
+	}
+
+	/**
+	 * Table columns; format and engine are display-only.
+	 *
+	 * @return array<int,array{key:string,label:string,sortable:bool}>
+	 */
+	private function columns(): array {
+		return array(
+			array(
+				'key'      => 'time',
+				'label'    => __( '时间', 'sakura-imgopt' ),
+				'sortable' => true,
+			),
+			array(
+				'key'      => 'image',
+				'label'    => __( '图片', 'sakura-imgopt' ),
+				'sortable' => true,
+			),
+			array(
+				'key'      => 'format',
+				'label'    => __( '格式', 'sakura-imgopt' ),
+				'sortable' => false,
+			),
+			array(
+				'key'      => 'engine',
+				'label'    => __( '引擎', 'sakura-imgopt' ),
+				'sortable' => false,
+			),
+			array(
+				'key'      => 'source',
+				'label'    => __( '来源', 'sakura-imgopt' ),
+				'sortable' => true,
+			),
+			array(
+				'key'      => 'size',
+				'label'    => __( '大小变化', 'sakura-imgopt' ),
+				'sortable' => true,
+			),
+			array(
+				'key'      => 'status',
+				'label'    => __( '状态', 'sakura-imgopt' ),
+				'sortable' => true,
 			),
 		);
 	}
@@ -299,7 +347,12 @@ final class Stats_Payload {
 			'network'      => __( '网络请求失败，服务器没有响应。', 'sakura-imgopt' ),
 			'reset'        => __( '重置统计', 'sakura-imgopt' ),
 			'resetConfirm' => __( '确定要重置汇总统计吗？（每张图片的处理记录会保留）', 'sakura-imgopt' ),
-			'perPage'      => __( '每页', 'sakura-imgopt' ),
+			'perPage'       => __( '每页', 'sakura-imgopt' ),
+			'sortBy'        => __( '按列排序', 'sakura-imgopt' ),
+			'sortLabel'     => __( '排序', 'sakura-imgopt' ),
+			'sortAscending' => __( '升序', 'sakura-imgopt' ),
+			'sortDescending'=> __( '降序', 'sakura-imgopt' ),
+			'sortDirection' => __( '排序方向', 'sakura-imgopt' ),
 			'prev'         => __( '上一页', 'sakura-imgopt' ),
 			'next'         => __( '下一页', 'sakura-imgopt' ),
 			/* translators: %s: total number of log rows. */

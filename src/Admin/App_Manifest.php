@@ -86,7 +86,7 @@ final class App_Manifest {
 		),
 		'files-queue'        => array(
 			'module' => 'files',
-			'tab'    => 'queue',
+			'tab'    => 'review',
 		),
 		'files-log'          => array(
 			'module' => 'files',

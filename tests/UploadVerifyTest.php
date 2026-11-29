@@ -73,4 +73,23 @@ final class UploadVerifyTest extends TestCase {
 	public function test_compare_missing_etag(): void {
 		$this->assertNotNull( Upload_Verify::compare( 7, 7, md5( 'payload' ), '' ) );
 	}
+
+	/**
+	 * An empty expected ETag means the caller skipped the ETag check.
+	 */
+	public function test_compare_skips_etag_when_expected_empty(): void {
+		$this->assertNull( Upload_Verify::compare( 7, 7, '', '' ) );
+		$this->assertNull( Upload_Verify::compare( 7, 7, '', '"vendor-specific"' ) );
+		$this->assertNotNull( Upload_Verify::compare( 7, 8, '', '' ) );
+	}
+
+	/**
+	 * UploadPart ETags are compared as MD5, with quotes and case normalized.
+	 */
+	public function test_part_etag_matches(): void {
+		$md5 = md5( 'part-body' );
+		$this->assertTrue( Upload_Verify::part_etag_matches( '"' . strtoupper( $md5 ) . '"', $md5 ) );
+		$this->assertFalse( Upload_Verify::part_etag_matches( '"' . md5( 'other' ) . '"', $md5 ) );
+		$this->assertFalse( Upload_Verify::part_etag_matches( '"etag-1"', $md5 ) );
+	}
 }

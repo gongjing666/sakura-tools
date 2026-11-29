@@ -48,6 +48,14 @@ export async function fetchSnapshot( rest, params, strings, signal ) {
 	query.set( 'page', String( params.page || 1 ) );
 	query.set( 'per_page', String( params.per_page || 25 ) );
 
+	if ( params.sort ) {
+		query.set( 'sort', String( params.sort ) );
+	}
+
+	if ( params.dir ) {
+		query.set( 'dir', String( params.dir ) );
+	}
+
 	const response = await fetch( rest.url + '?' + query.toString(), {
 		method: 'GET',
 		credentials: 'same-origin',

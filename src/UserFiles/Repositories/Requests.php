@@ -13,6 +13,7 @@ declare( strict_types=1 );
 
 namespace Nboke\UserFiles\Repositories;
 
+use Nboke\UserFiles\Services\Counters;
 use Nboke\UserFiles\Support\Db_Transaction;
 
 use Nboke\UserFiles\Schema;
@@ -382,6 +383,10 @@ final class Requests {
 
 		$this->set_status( $request_id, self::PENDING, array( 'items' => 'pending_review' ) );
 
+		// The cabinet sorts owners by their waiting queue; bump it here so a new
+		// request shows up without waiting for the periodic refresh.
+		Counters::bump_pending( $owner_id, 1 );
+
 		return $this->get( $request_id );
 	}
 
@@ -714,6 +719,8 @@ final class Requests {
 
 		$this->unlock( (int) $request->id, (int) $request->owner_id );
 
+		Counters::bump_pending( (int) $request->owner_id, -1 );
+
 		$this->events->log(
 			array(
 				'actor_id'   => $actor,
@@ -767,6 +774,10 @@ final class Requests {
 			return new WP_Error( 'sufm_state', __( '申请状态已变化，请刷新后重试。', 'sakura-imgopt' ), array( 'status' => 409 ) );
 		}
 
+		if ( self::PENDING === $status ) {
+			Counters::bump_pending( (int) $request->owner_id, -1 );
+		}
+
 		$this->events->log(
 			array(
 				'actor_id'          => $reviewer,
@@ -814,6 +825,10 @@ final class Requests {
 		}
 
 		$this->unlock( (int) $request->id, (int) $request->owner_id );
+
+		if ( self::PENDING === $status ) {
+			Counters::bump_pending( (int) $request->owner_id, -1 );
+		}
 
 		$this->events->log(
 			array(
@@ -1143,7 +1158,7 @@ final class Requests {
 	 * @param int    $per    Page size.
 	 * @return array{rows:array<int,object>,total:int}
 	 */
-	public function admin_queue( string $status = '', string $search = '', int $page = 1, int $per = 20, bool $unbatched = false ): array {
+	public function admin_queue( string $status = '', string $search = '', int $page = 1, int $per = 20, bool $unbatched = false, string $sort = '', string $dir = 'desc' ): array {
 		global $wpdb;
 
 		$table  = Schema::table( 'delete_requests' );
@@ -1167,15 +1182,29 @@ final class Requests {
 			$params[] = $like;
 		}
 
-		$from = "{$table} r LEFT JOIN {$wpdb->users} u ON u.ID=r.owner_id";
+		$sort = in_array( $sort, array( 'bytes', 'created' ), true ) ? $sort : '';
+		$dir  = 'asc' === strtolower( $dir ) ? 'ASC' : 'DESC';
 
-		$count_sql   = "SELECT COUNT(*) FROM {$from} WHERE {$where}";
+		$base_from = "{$table} r LEFT JOIN {$wpdb->users} u ON u.ID=r.owner_id";
+		$from      = $base_from;
+
+		if ( 'bytes' === $sort ) {
+			$items = Schema::table( 'delete_request_items' );
+			$from .= " LEFT JOIN (SELECT request_id, COALESCE(SUM(CASE WHEN object_type='file' THEN charged_bytes ELSE 0 END),0) AS bytes FROM {$items} GROUP BY request_id) s ON s.request_id=r.id";
+			$order = "COALESCE(s.bytes,0) {$dir}, r.id DESC";
+		} elseif ( 'created' === $sort ) {
+			$order = "r.created_at {$dir}, r.id DESC";
+		} else {
+			$order = "(r.status='pending_review') DESC, r.id DESC";
+		}
+
+		$count_sql   = "SELECT COUNT(*) FROM {$base_from} WHERE {$where}";
 		$count_query = $params ? $wpdb->prepare( $count_sql, $params ) : $count_sql;
 		$total       = (int) $wpdb->get_var( $count_query );
 
 		$rows = $wpdb->get_results(
 			$wpdb->prepare( // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- $where contributes a variable number of placeholders; LIMIT/OFFSET add two fixed ones.
-				"SELECT r.* , u.display_name AS owner_name, u.user_login AS owner_login FROM {$from} WHERE {$where} ORDER BY (r.status='pending_review') DESC, r.id DESC LIMIT %d OFFSET %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				"SELECT r.* , u.display_name AS owner_name, u.user_login AS owner_login FROM {$from} WHERE {$where} ORDER BY {$order} LIMIT %d OFFSET %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $from and $order are built from whitelisted values.
 				array_merge( $params, array( $per, max( 0, ( $page - 1 ) * $per ) ) )
 			)
 		);

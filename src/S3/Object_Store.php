@@ -120,21 +120,29 @@ final class Object_Store {
 
 		try {
 			if ( $multipart ) {
-				$expected_etag = $this->upload_multipart( $key, $filename, $options, $content_type, $content_md5 );
+				$provider   = (string) ( $options['provider'] ?? '' );
+				$capability = (string) apply_filters(
+					'sakura_imgopt_multipart_etag_capability',
+					Providers::multipart_etag( $provider ),
+					$provider,
+					$key
+				);
+				if ( ! in_array( $capability, array( Providers::MULTIPART_AWS, Providers::MULTIPART_MD5_PART, Providers::MULTIPART_CUSTOM ), true ) ) {
+					$capability = Providers::MULTIPART_CUSTOM;
+				}
+
+				$expected_etag = $this->upload_multipart( $key, $filename, $options, $content_type, $content_md5, $provider, $capability );
 
 				/*
-				 * Tencent COS (and DogeCloud, which serves COS behind its S3
-				 * endpoint) returns a multipart ETag that is not the AWS
-				 * md5-of-part-md5s form.  Part ETags are still MD5s and COS
-				 * validates them in CompleteMultipartUpload, so the write is
-				 * already checked part by part; comparing the final ETag would
-				 * reject a complete object.  Keep the size check and the part
-				 * validation, skip only the final ETag comparison.
+				 * Only an `aws` provider is known to return the md5-of-part-md5s
+				 * form. `md5-part` providers are checked part by part while the
+				 * parts are uploaded; comparing their final ETag would reject a
+				 * complete object. `custom` (and unknown ids) skip both and keep
+				 * the Content-Length check.
 				 */
-				$provider             = (string) ( $options['provider'] ?? '' );
-				$compare_final_etag   = (bool) apply_filters(
+				$compare_final_etag = Providers::MULTIPART_AWS === $capability && (bool) apply_filters(
 					'sakura_imgopt_verify_multipart_etag',
-					! in_array( $provider, array( 'dogecloud', 'tencent' ), true ),
+					true,
 					$provider,
 					$key
 				);
@@ -384,9 +392,12 @@ final class Object_Store {
 	 * @param string               $filename     Local file.
 	 * @param array<string,mixed>  $options      Storage options.
 	 * @param string               $content_type MIME type.
+	 * @param bool                 $content_md5  Whether to send per-part Content-MD5.
+	 * @param string               $provider     Provider id.
+	 * @param string               $capability   Providers::MULTIPART_* capability.
 	 * @return string Expected multipart ETag (`md5-of-part-md5s-N`), or ''.
 	 */
-	private function upload_multipart( string $key, string $filename, array $options, string $content_type, bool $content_md5 = true ): string {
+	private function upload_multipart( string $key, string $filename, array $options, string $content_type, bool $content_md5 = true, string $provider = '', string $capability = '' ): string {
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Read one bounded part at a time.
 		$handle = fopen( $filename, 'rb' );
 		if ( ! is_resource( $handle ) ) {
@@ -399,6 +410,20 @@ final class Object_Store {
 		$upload_id = '';
 		$parts     = array();
 		$part_md5s = array();
+
+		$verify_part = Providers::MULTIPART_CUSTOM !== $capability;
+		if ( Providers::MULTIPART_CUSTOM === $capability ) {
+			call_user_func(
+				$this->log,
+				sprintf(
+					/* translators: %s: provider id. */
+					__( '厂商 %s 的分片 ETag 不是已知 MD5，已跳过逐片 ETag 校验，仅核对 Content-Length。', 'sakura-imgopt' ),
+					'' !== $provider ? $provider : 'unknown'
+				) . ' [' . $key . ']'
+			);
+		} else {
+			$verify_part = (bool) apply_filters( 'sakura_imgopt_verify_part_etag', $verify_part, $provider, $key, $capability );
+		}
 
 		try {
 			$create = call_user_func( $this->client )->createMultipartUpload(
@@ -442,6 +467,17 @@ final class Object_Store {
 				$etag = (string) ( $part_result['ETag'] ?? '' );
 				if ( '' === $etag ) {
 					throw new \RuntimeException( 'S3 did not return a multipart ETag.' );
+				}
+				if ( $verify_part && ! Upload_Verify::part_etag_matches( $etag, $part_md5 ) ) {
+					throw new \RuntimeException(
+						sprintf(
+							/* translators: 1: part number, 2: expected MD5, 3: remote ETag. */
+							__( '分片 %1$d 的 ETag 与本地 MD5 不一致（期望 %2$s，远端 %3$s）；已中止分片上传。', 'sakura-imgopt' ),
+							$part_number,
+							$part_md5,
+							Upload_Verify::normalize_etag( $etag )
+						)
+					);
 				}
 				$parts[]     = array(
 					'PartNumber' => $part_number,

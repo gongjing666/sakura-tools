@@ -334,7 +334,7 @@ final class Page {
 				$data['strings'],
 				array(
 					'loading'          => __( '正在读取…', 'sakura-imgopt' ),
-					'loadFailed'       => __( '读取用户容量失败。', 'sakura-imgopt' ),
+					'loadFailed'       => __( '读取用户管理数据失败。', 'sakura-imgopt' ),
 					'emptyTitle'       => __( '没有匹配的用户', 'sakura-imgopt' ),
 					'emptyMessage'     => __( '换一个关键词，或清空搜索后重试。', 'sakura-imgopt' ),
 					'save'             => __( '保存', 'sakura-imgopt' ),

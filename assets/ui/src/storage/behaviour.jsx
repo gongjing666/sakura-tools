@@ -98,12 +98,14 @@ export default function BehaviourCard( { card, strings, saving, onSave, askRisk 
 							<div className="field__control">
 								{ item.locked ? (
 									<div className="check check--stacked is-locked">
-										<span className="check__lock" aria-hidden="true" title={ strings.lockTitle }>
-											<LockIcon />
-										</span>
-										<span className={ 'check__state ' + ( item.checked ? 'is-on' : 'is-off' ) }>
-											{ item.state }
-										</span>
+											<span className="check__control">
+												<span className="check__lock" aria-hidden="true" title={ strings.lockTitle }>
+													<LockIcon />
+												</span>
+												<span className={ 'check__state ' + ( item.checked ? 'is-on' : 'is-off' ) }>
+													{ item.state }
+												</span>
+											</span>
 										<span className="check__text">
 											<strong className="check__title">{ item.label }</strong>
 											<span className={ 'check__hint' + ( item.danger ? ' is-danger' : '' ) }>

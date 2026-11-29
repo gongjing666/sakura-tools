@@ -288,16 +288,97 @@ final class Folders {
 	}
 
 	/**
-	 * Whole-cabinet view for the media library: owners, folder trees and direct
-	 * file counts in one pass.
+	 * Sort keys the cabinet accepts, mapped to their ORDER BY fragment.
 	 *
-	 * @return array<int, array<string, mixed>>
+	 * A request can only pick a key; the fragment itself is never built from
+	 * caller input, so a crafted `sort` cannot reach the SQL string.
+	 *
+	 * @return array<string, string>
 	 */
-	/** Paged user roots. The root is a projection, never a folder row. */
-	public function admin_page( int $page = 1, int $per_page = 50, string $search = '', int $owner_id = 0 ): array {
+	public static function sort_orders( string $range = '30d' ): array {
+		$column = \Nboke\UserFiles\Services\Counters::column_for( $range );
+
+		return array(
+			// The counters are maintained by Services\Counters, so ordering by them
+			// stays a plain sort instead of a GROUP BY over the file table.
+			'recent_desc'  => "us.{$column} DESC, roots.id ASC",
+			'recent_asc'   => "us.{$column} ASC, roots.id ASC",
+			'pending_desc' => 'us.pending_requests DESC, roots.id ASC',
+			'pending_asc'  => 'us.pending_requests ASC, roots.id ASC',
+			'id'           => 'roots.id ASC',
+		);
+	}
+
+	/**
+	 * Whitelisted ORDER BY fragment for a sort key.
+	 *
+	 * @param string $sort Requested key.
+	 * @return string
+	 */
+	public static function order_by( string $sort, string $range = '30d' ): string {
+		$orders = self::sort_orders( $range );
+
+		return $orders[ $sort ] ?? $orders['recent_desc'];
+	}
+
+	/**
+	 * Rolling window cut-off for the activity filter.
+	 *
+	 * @param string $range 7d|30d|365d|all.
+	 * @return string UTC datetime, or '' when no window applies.
+	 */
+	/**
+	 * Normalize a range parameter: known windows pass through, 'all' stays,
+	 * and an empty or unrecognised value falls back to the default window.
+	 *
+	 * @param string $range Raw range.
+	 * @return string
+	 */
+	public static function normalize_range( string $range ): string {
+		$range = sanitize_key( $range );
+		return in_array( $range, array( '7d', '30d', '365d', 'all' ), true ) ? $range : '30d';
+	}
+
+	/**
+	 * Rolling-window cut-off for a range.
+	 *
+	 * @param string $range 7d|30d|365d|all.
+	 * @return string
+	 */
+	public static function range_cutoff( string $range ): string {
+		$days = array( '7d' => 7, '30d' => 30, '365d' => 365 );
+
+		return isset( $days[ $range ] ) ? Time::in( -1 * $days[ $range ] * 86400 ) : '';
+	}
+
+	/**
+	 * Paged user roots. The root is a projection, never a folder row.
+	 *
+	 * @param int    $page     Page number.
+	 * @param int    $per_page Rows per page.
+	 * @param string $search   Nickname, login, id or folder name.
+	 * @param int    $owner_id Narrow to one account.
+	 * @param string $sort     id|recent_desc|recent_asc|pending_desc|pending_asc.
+	 * @param string $range    7d|30d|365d|all.
+	 * @return array<string, mixed>
+	 */
+	public function admin_page( int $page = 1, int $per_page = 50, string $search = '', int $owner_id = 0, string $sort = 'recent_desc', string $range = '30d' ): array {
 		global $wpdb;
 		$page = max( 1, $page ); $per_page = min( 50, max( 1, $per_page ) );
-		$files = Schema::table( 'files' ); $folders = Schema::table( 'folders' );
+		$files = Schema::table( 'files' ); $folders = Schema::table( 'folders' ); $usage = Schema::table( 'usage' );
+		// The counters the panel sorts by are maintained, not aggregated here;
+		// refresh them first when the cache is older than its TTL.
+		\Nboke\UserFiles\Services\Counters::maybe_refresh();
+		// A missing range means "the default window", not "no window": the
+		// signature already says 30d, and letting an absent parameter flip to
+		// "all" made the same endpoint answer two different things (the tree's
+		// recent counter came back 0 for per-owner refreshes and wiped the
+		// badge the list had just painted).
+		$range  = self::normalize_range( $range );
+		$cutoff = self::range_cutoff( $range );
+		if ( '' === $cutoff ) { $range = 'all'; }
+		$orders = self::sort_orders( $range );
+		$sort   = isset( $orders[ $sort ] ) ? $sort : 'recent_desc';
 		$cap_key = $wpdb->prefix . 'capabilities';
 		// Include site members without files and retained mappings for removed members.
 		$base = $wpdb->prepare( "SELECT u.ID AS id FROM {$wpdb->users} u WHERE EXISTS (SELECT 1 FROM {$wpdb->usermeta} m WHERE m.user_id=u.ID AND m.meta_key=%s) UNION SELECT owner_id AS id FROM {$files} WHERE lifecycle<>'purged' UNION SELECT owner_id AS id FROM {$folders} WHERE lifecycle='active'", $cap_key );
@@ -308,23 +389,37 @@ final class Folders {
 			$where .= ' AND (u.display_name LIKE %s OR u.user_login LIKE %s OR CAST(roots.id AS CHAR)=%s OR EXISTS (SELECT 1 FROM ' . $folders . " sf WHERE sf.owner_id=roots.id AND sf.lifecycle='active' AND sf.name LIKE %s))";
 			array_push( $params, $like, $like, $search, $like );
 		}
-		$from = " FROM ({$base}) roots LEFT JOIN {$wpdb->users} u ON u.ID=roots.id WHERE {$where}";
+		// The window is a browsing filter, not a lookup filter: opening one
+		// account or searching for it must never depend on recent uploads.
+		if ( 0 === $owner_id && '' === $search && 'all' !== $range ) {
+			$where .= ' AND us.' . \Nboke\UserFiles\Services\Counters::column_for( $range ) . ' > 0';
+		}
+		$from = " FROM ({$base}) roots LEFT JOIN {$wpdb->users} u ON u.ID=roots.id LEFT JOIN {$usage} us ON us.owner_id=roots.id WHERE {$where}";
 		$total_sql = 'SELECT COUNT(*)' . $from;
 		$total = (int) $this->db_get_var( $params ? $wpdb->prepare( $total_sql, $params ) : $total_sql );
-		$select = 'SELECT roots.id' . $from . ' ORDER BY roots.id ASC LIMIT %d OFFSET %d';
+		$select = 'SELECT roots.id' . $from . ' ORDER BY ' . self::order_by( $sort, $range ) . ' LIMIT %d OFFSET %d';
 		$args = array_merge( $params, array( $per_page + 1, ( $page - 1 ) * $per_page ) );
 		$ids = array_map( 'intval', (array) $this->db_get_col( $wpdb->prepare( $select, $args ) ) );
 		$more = count( $ids ) > $per_page; $ids = array_slice( $ids, 0, $per_page );
-		$owners = $this->admin_tree( $ids, $owner_id > 0 );
+		$owners = $this->admin_tree( $ids, $owner_id > 0, $range );
 		$badges = $this->db_get_row( "SELECT COUNT(*) AS total,COALESCE(SUM(NOT EXISTS (SELECT 1 FROM {$files} f WHERE f.attachment_id=p.ID AND f.lifecycle<>'purged')),0) AS unassigned_count FROM {$wpdb->posts} p WHERE p.post_type='attachment' AND p.post_status NOT IN ('trash','auto-draft')" );
-		return array( 'owners' => $owners, 'page' => $page, 'per_page' => $per_page, 'total_users' => $total, 'has_more' => $more, 'next_page' => $more ? $page + 1 : null, 'total' => $badges ? (int) $badges->total : 0, 'unassigned_count' => $badges ? (int) $badges->unassigned_count : 0 );
+		return array( 'owners' => $owners, 'page' => $page, 'per_page' => $per_page, 'total_users' => $total, 'has_more' => $more, 'next_page' => $more ? $page + 1 : null, 'sort' => $sort, 'range' => $range, 'total' => $badges ? (int) $badges->total : 0, 'unassigned_count' => $badges ? (int) $badges->unassigned_count : 0 );
 	}
 
-	public function admin_tree( ?array $owner_ids = null, bool $load_tree = true ): array {
+	/**
+	 * Owners with their folder trees, file counts and activity markers.
+	 *
+	 * @param array<int>|null $owner_ids     Owner ids, or null for the first page.
+	 * @param bool            $load_tree     Load each owner's folder tree.
+	 * @param string          $range         7d|30d|365d|all; selects the counter column.
+	 * @return array<int, array<string, mixed>>
+	 */
+	public function admin_tree( ?array $owner_ids = null, bool $load_tree = true, string $range = '30d' ): array {
 		global $wpdb;
 		if ( null === $owner_ids ) { return $this->admin_page()['owners']; }
 		if ( ! $owner_ids ) { return array(); }
-		$folders = Schema::table( 'folders' ); $files = Schema::table( 'files' );
+		$range   = self::normalize_range( $range );
+		$folders = Schema::table( 'folders' ); $files = Schema::table( 'files' ); $usage = Schema::table( 'usage' );
 		$marks = implode( ',', array_fill( 0, count( $owner_ids ), '%d' ) );
 		$rows = $load_tree ? (array) $this->db_get_results( $wpdb->prepare( "SELECT * FROM {$folders} WHERE lifecycle='active' AND owner_id IN ({$marks}) ORDER BY sort_order,id", $owner_ids ) ) : array(); // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- IN list and arguments both derive from $owner_ids.
 		$counts = (array) $this->db_get_results( $wpdb->prepare( "SELECT f.owner_id,f.folder_id,COUNT(*) AS c FROM {$files} f INNER JOIN {$wpdb->posts} p ON p.ID=f.attachment_id AND p.post_type='attachment' AND p.post_status NOT IN ('trash','auto-draft') WHERE f.lifecycle<>'purged' AND f.owner_id IN ({$marks}) GROUP BY f.owner_id,f.folder_id", $owner_ids ) ); // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- IN list and arguments both derive from $owner_ids.
@@ -333,6 +428,12 @@ final class Folders {
 			$uid = (int) $count->owner_id; $owned[ $uid ] = ( $owned[ $uid ] ?? 0 ) + (int) $count->c;
 			if ( 0 === (int) $count->folder_id ) { $unassigned[ $uid ] = (int) $count->c; }
 		}
+		// One page-wide read of the maintained counters. The tree used to
+		// aggregate the file table twice here; the numbers now come from the
+		// same row that the sort uses, so display and order cannot disagree.
+		$usage_rows = (array) $this->db_get_results( $wpdb->prepare( "SELECT owner_id,last_upload_at,recent_7d,recent_30d,recent_365d,files_total,pending_requests FROM {$usage} WHERE owner_id IN ({$marks})", $owner_ids ) ); // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- IN list and arguments both derive from $owner_ids.
+		$counters = array(); foreach ( $usage_rows as $usage_row ) { $counters[ (int) $usage_row->owner_id ] = $usage_row; }
+		$window_column = \Nboke\UserFiles\Services\Counters::column_for( $range );
 		foreach ( $rows as $row ) {
 			$direct = 0; foreach ( $counts as $count ) { if ( (int) $count->owner_id === (int) $row->owner_id && (int) $count->folder_id === (int) $row->id ) { $direct = (int) $count->c; break; } }
 			$by_owner[ (int) $row->owner_id ][ (int) $row->id ] = array( 'id' => (int) $row->id, 'owner_id' => (int) $row->owner_id, 'folder_id' => (int) $row->id, 'kind' => 'folder', 'name' => (string) $row->name, 'parent_id' => (int) $row->parent_id, 'sort_order' => (int) $row->sort_order, 'version' => (int) $row->version, 'locked' => (int) $row->pending_request_id > 0, 'count' => $direct, 'total' => $direct, 'depth' => 0, 'children' => array() );
@@ -366,8 +467,11 @@ final class Folders {
 				'locked'      => false,
 				'can_drop'    => (bool) $valid,
 				'version'     => 0,
-				'files'       => $owned[ $uid ] ?? 0,
+				'files'       => (int) ( $counters[ $uid ]->files_total ?? ( $owned[ $uid ] ?? 0 ) ),
 				'unassigned'  => $unassigned[ $uid ] ?? 0,
+				'last_upload_at' => (string) ( $counters[ $uid ]->last_upload_at ?? '' ),
+				'recent'      => 'all' === $range ? 0 : (int) ( $counters[ $uid ]->{$window_column} ?? 0 ),
+				'pending'     => (int) ( $counters[ $uid ]->pending_requests ?? 0 ),
 				'tree'        => $load_tree ? $build( 0, 0, false, array() ) : array(),
 				'tree_loaded' => $load_tree,
 			);

@@ -21,6 +21,16 @@ body.upload-php.sufm-tree-active .sufm-node-ico svg{width:20px;height:20px}
 body.upload-php.sufm-tree-active .sufm-node.is-owner .sufm-node-ico{color:#6877b9}
 body.upload-php.sufm-tree-active .sufm-node-name{flex:1;min-width:0;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
 body.upload-php.sufm-tree-active .sufm-node-count{color:var(--sufm-muted);font-size:11px;font-variant-numeric:tabular-nums}
+/* Semantic pair for the owner row counters. The rest of the cabinet keeps a
+ * single accent; these two are the one deliberate status exception, kept as
+ * variables so they can be retuned in one place. */
+body.upload-php.sufm-tree-active{--sufm-success:#00a32a;--sufm-danger:#d63638}
+/* The row's own flex gap is 7px; +3 here makes the distance to the total exactly 10px. */
+body.upload-php.sufm-tree-active .sufm-node-metrics{display:inline-flex;align-items:center;gap:10px;margin-right:3px;flex:0 0 auto}
+body.upload-php.sufm-tree-active .sufm-node-recent{color:var(--sufm-success);font-size:11px;font-weight:600;font-variant-numeric:tabular-nums}
+body.upload-php.sufm-tree-active .sufm-node-badge{color:var(--sufm-danger);font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;cursor:pointer}
+body.upload-php.sufm-tree-active .sufm-node-badge:hover{text-decoration:underline}
+body.upload-php.sufm-tree-active .sufm-node-badge:focus-visible{outline:2px solid var(--sufm-danger);outline-offset:1px;border-radius:3px}
 body.upload-php.sufm-tree-active .sufm-node-caret,body.upload-php.sufm-tree-active .sufm-node-more{border:0;background:transparent;cursor:pointer;color:var(--sufm-muted);padding:0;min-width:20px;min-height:28px;flex:0 0 20px}
 body.upload-php.sufm-tree-active .sufm-node-caret[hidden]{display:block;visibility:hidden}
 body.upload-php.sufm-tree-active .sufm-node-more{opacity:0}
@@ -146,6 +156,8 @@ body.upload-php.sufm-tree-active .sufm-tree-actions .button:disabled { color: #a
 body.upload-php.sufm-tree-active .sufm-tree-sub { padding: 0 8px; font-size: 12px; }
 body.upload-php.sufm-tree-active .sufm-tree-search { padding: 0 6px; }
 body.upload-php.sufm-tree-active .sufm-tree-search input { min-height: 34px; border-radius: 6px; }
+body.upload-php.sufm-tree-active .sufm-tree-sort { display: flex; gap: 6px; padding: 0 6px; }
+body.upload-php.sufm-tree-active .sufm-tree-sort select { flex: 1 1 0; min-width: 0; height: 30px; margin: 0; padding: 0 6px; border: 1px solid var(--sufm-line); border-radius: 6px; background: #f8f9fb; color: #3c434a; font-size: 12px; }
 body.upload-php.sufm-tree-active .sufm-tree-list { padding: 0 4px; }
 body.upload-php.sufm-tree-active .sufm-tree-list ul { margin-left: 10px; border-left: 0; padding-left: 2px; }
 body.upload-php.sufm-tree-active .sufm-node { min-height: 38px; border-radius: 6px; font-size: 13px; color: #3c434a; }

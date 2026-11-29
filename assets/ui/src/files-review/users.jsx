@@ -15,7 +15,7 @@ import SanctionDialog from './sanction.jsx';
 export default function UsersCard( { card = {}, rest, strings, reloadKey = 0, target = false, canSanction = false, canSync = false } ) {
 	const config = rest || {};
 	const copy = strings || {};
-	const [ query, setQuery ] = useState( { page: 1, per: 25, search: '' } );
+	const [ query, setQuery ] = useState( { page: 1, per: 25, search: '', sort: '', dir: 'desc' } );
 	const [ searchDraft, setSearchDraft ] = useState( '' );
 	const [ rows, setRows ] = useState( [] );
 	const [ total, setTotal ] = useState( 0 );
@@ -41,6 +41,8 @@ export default function UsersCard( { card = {}, rest, strings, reloadKey = 0, ta
 			search: query.search,
 			page: query.page,
 			per_page: query.per,
+			sort: query.sort,
+			dir: query.dir,
 		}, controller.signal )
 			.then( ( data ) => {
 				setRows( Array.isArray( data.rows ) ? data.rows : [] );
@@ -59,7 +61,7 @@ export default function UsersCard( { card = {}, rest, strings, reloadKey = 0, ta
 			} );
 
 		return () => controller.abort();
-	}, [ query.page, query.per, query.search, reload, reloadKey ] );
+	}, [ query.page, query.per, query.search, query.sort, query.dir, reload, reloadKey ] );
 
 	useEffect( () => {
 		const next = {};
@@ -256,6 +258,25 @@ export default function UsersCard( { card = {}, rest, strings, reloadKey = 0, ta
 		return quota > 0 ? Math.min( 100, Math.round( used / quota * 100 ) ) : 0;
 	};
 
+	const changeSort = ( key ) => {
+		setQuery( ( current ) => ( {
+			...current,
+			page: 1,
+			sort: key,
+			dir: current.sort === key && 'asc' === current.dir ? 'desc' : 'asc',
+		} ) );
+	};
+
+	const changeSortDirection = () => {
+		if ( ! query.sort ) {
+			return;
+		}
+
+		setQuery( ( current ) => ( { ...current, page: 1, dir: 'asc' === current.dir ? 'desc' : 'asc' } ) );
+	};
+
+	const sortLabel = ( key ) => `${ copy.sortBy || '按列排序' }：${ 'used' === key ? copy.usageColumn : copy.filesColumn }`;
+
 	return (
 		<>
 			<Card
@@ -293,13 +314,53 @@ export default function UsersCard( { card = {}, rest, strings, reloadKey = 0, ta
 					</label>
 				</div>
 
+				<div className="table-sort">
+					<label className="table-sort__label" htmlFor="sakura-users-sort">{ copy.sortLabel || '排序' }</label>
+					<select
+						id="sakura-users-sort"
+						className="table-sort__select"
+						value={ query.sort }
+						onChange={ ( event ) => {
+							const key = event.target.value;
+							if ( key !== query.sort ) {
+								setQuery( ( current ) => ( { ...current, page: 1, sort: key, dir: 'asc' } ) );
+							}
+						} }
+						disabled={ loading }
+					>
+						<option value="">{ copy.sortDefault || '默认顺序' }</option>
+						<option value="used">{ copy.usageColumn }</option>
+						<option value="files">{ copy.filesColumn }</option>
+					</select>
+					<button
+						type="button"
+						className="table-sort__direction"
+						onClick={ changeSortDirection }
+						disabled={ loading || ! query.sort }
+						aria-label={ copy.sortDirection || '排序方向' }
+					>
+						<span aria-hidden="true">{ query.sort ? ( 'asc' === query.dir ? '↑' : '↓' ) : '↕' }</span>
+						{ query.sort ? ( 'asc' === query.dir ? copy.sortAscending : copy.sortDescending ) : copy.sortDefault }
+					</button>
+				</div>
+
 				<div className="table-scroll" hidden={ ! loading && rows.length === 0 }>
 					<table className="table table--responsive sakura-files-table">
 						<thead>
 							<tr>
 								<th scope="col">{ copy.userColumn || '' }</th>
-								<th scope="col">{ copy.usageColumn || '' }</th>
-								<th scope="col">{ copy.filesColumn || '' }</th>
+							<th scope="col" aria-sort={ query.sort === 'used' ? ( 'asc' === query.dir ? 'ascending' : 'descending' ) : 'none' }>
+								<button type="button" className="table__sort" onClick={ () => changeSort( 'used' ) } disabled={ loading } aria-label={ sortLabel( 'used' ) } title={ sortLabel( 'used' ) }>
+									<span>{ copy.usageColumn || '' }</span>
+									<span className={ 'table__sort-arrow' + ( query.sort === 'used' ? ' is-active' : '' ) } aria-hidden="true">{ query.sort === 'used' ? ( 'asc' === query.dir ? '▲' : '▼' ) : '↕' }</span>
+								</button>
+							</th>
+							<th scope="col" aria-sort={ query.sort === 'files' ? ( 'asc' === query.dir ? 'ascending' : 'descending' ) : 'none' }>
+								<button type="button" className="table__sort" onClick={ () => changeSort( 'files' ) } disabled={ loading } aria-label={ sortLabel( 'files' ) } title={ sortLabel( 'files' ) }>
+									<span>{ copy.filesColumn || '' }</span>
+									<span className={ 'table__sort-arrow' + ( query.sort === 'files' ? ' is-active' : '' ) } aria-hidden="true">{ query.sort === 'files' ? ( 'asc' === query.dir ? '▲' : '▼' ) : '↕' }</span>
+								</button>
+							</th>
 								<th scope="col">{ copy.quotaColumn || '' }</th>
 								<th scope="col" hidden={ ! canSanction }>{ copy.sanctionColumn || '' }</th>
 							</tr>

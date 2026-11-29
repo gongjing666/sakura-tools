@@ -141,14 +141,17 @@ export default function App( { boot } ) {
 			}, strings );
 
 			merge( answer );
-			showNotice( {
-				tone: 'ok',
-				kicker: kickers.storage,
-				title: off ? strings.toggledOff : strings.toggledOn,
-				message: '',
-			} );
+			if ( ! answer.switch ) {
+				showNotice( {
+					tone: 'ok',
+					kicker: kickers.storage,
+					title: off ? strings.toggledOff : strings.toggledOn,
+					message: '',
+				} );
+			}
 
 			if ( answer.switch ) {
+				setNotice( null );
 				setDialog( { kind: 'switch', data: answer.switch } );
 			}
 		} catch ( failure ) {
@@ -345,7 +348,11 @@ export default function App( { boot } ) {
 					title={ data.title }
 					message={ data.message }
 					items={ data.items }
+					listVariant="steps"
+					size="wide"
 					confirmLabel={ data.button || strings.closeDialog }
+					confirmHref={ data.url || '' }
+					cancelLabel={ data.cancel || strings.cancel }
 					onConfirm={ () => setDialog( null ) }
 					onClose={ () => setDialog( null ) }
 				/>

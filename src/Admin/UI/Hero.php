@@ -48,6 +48,7 @@ final class Hero {
 			'system-settings'     => __( '<em>先把底盘照清楚</em>：运行参数、图像引擎与版式外观，都在这里定。', 'sakura-imgopt' ),
 			'files-settings'      => __( '<em>空间长什么样由你定</em>：主题色、限额与审核策略。', 'sakura-imgopt' ),
 			'files-queue'         => __( '<em>该批的批，该查的查</em>：申请排进这里，按策略逐条执行。', 'sakura-imgopt' ),
+			'files-review'        => __( '<em>权限、审核与用户都在这里</em>：申请逐条处置，容量与处罚顺手处理。', 'sakura-imgopt' ),
 			'files-log'           => __( '<em>动过什么都留痕</em>：最近的操作记录按时间倒序。', 'sakura-imgopt' ),
 			'files-zibll'         => __( '<em>与主题对齐</em>：能力、支付、入口与等级加成，运行时读取，不写死。', 'sakura-imgopt' ),
 			'storage-sync'        => __( '<em>樱前线已经过境</em>：本地、云端、索引三条线停在同一点。', 'sakura-imgopt' ),

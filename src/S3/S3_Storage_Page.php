@@ -2,6 +2,7 @@
 namespace Sakura\ImageOptimizer\S3;
 
 use Sakura\ImageOptimizer\Admin\App_Manifest;
+use Sakura\ImageOptimizer\Admin\Registry;
 use Sakura\ImageOptimizer\Admin\Storage_Payload;
 use Sakura\ImageOptimizer\Admin\UI;
 
@@ -263,7 +264,7 @@ final class S3_Storage_Page {
 	 * @param string $from   Previous profile name.
 	 * @param string $to     New profile name.
 	 * @param bool   $frozen Whether the behaviour switches are frozen.
-	 * @return array{tone:string,kicker:string,title:string,message:string,items:string[],button:string}
+	 * @return array{tone:string,kicker:string,title:string,message:string,items:string[],button:string,cancel:string,url:string}
 	 */
 	public static function switch_notice( string $from, string $to, bool $frozen ): array {
 		$items = array();
@@ -284,9 +285,11 @@ final class S3_Storage_Page {
 			'tone'    => 'warn',
 			'kicker'  => 'OBJECT STORAGE / SWITCHED',
 			'title'   => $title,
-			'message' => __( '这次点击换了存储桶，有两处需要你重新确认：', 'sakura-imgopt' ),
+			'message' => __( '已启用这份配置。下面几处需要重新确认：', 'sakura-imgopt' ),
 			'items'   => $items,
-			'button'  => __( '知道了，去同步中心核对', 'sakura-imgopt' ),
+			'button'  => __( '去同步中心', 'sakura-imgopt' ),
+			'cancel'  => __( '稍后', 'sakura-imgopt' ),
+			'url'     => Registry::url( 'storage', 'sync' ),
 		);
 	}
 

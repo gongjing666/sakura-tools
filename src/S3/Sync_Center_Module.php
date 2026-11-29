@@ -640,8 +640,12 @@ final class Sync_Center_Module implements Module {
 		$days   = isset( $filters['days'] ) ? absint( $filters['days'] ) : 0;
 		$cursor = isset( $filters['cursor'] ) ? sanitize_text_field( (string) $filters['cursor'] ) : '';
 		$limit  = isset( $filters['limit'] ) ? absint( $filters['limit'] ) : 25;
+		$sort   = isset( $filters['sort'] ) ? sanitize_key( (string) $filters['sort'] ) : '';
+		$sort   = in_array( $sort, array( 'name', 'size', 'mtime' ), true ) ? $sort : '';
+		$dir    = isset( $filters['dir'] ) && 'desc' === strtolower( (string) $filters['dir'] ) ? 'desc' : 'asc';
+		$offset = isset( $filters['offset'] ) ? max( 0, absint( $filters['offset'] ) ) : 0;
 
-		$page    = $this->index->page( $profile, $status, $search, $type, $days, $cursor, $limit );
+		$page    = $this->index->page( $profile, $status, $search, $type, $days, $cursor, $limit, $sort, $dir, $offset );
 		$summary = $this->index->summary( $profile );
 
 		return array(

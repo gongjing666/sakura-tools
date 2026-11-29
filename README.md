@@ -6,11 +6,12 @@
 
 图片压缩 · 缩略图治理 · S3 对象存储 · 同步索引 · 用户文件空间
 
-[![版本](https://img.shields.io/badge/version-1.29.0-e85d8b?style=flat-square)](https://github.com/gongjing666/sakura-tools/releases/latest)
+[![版本](https://img.shields.io/badge/version-1.31.0-e85d8b?style=flat-square)](https://github.com/gongjing666/sakura-tools/releases/latest)
 [![PHPUnit](https://img.shields.io/badge/PHPUnit-10.5-4c1?style=flat-square)](https://github.com/gongjing666/sakura-tools/actions/workflows/tests.yml)
 [![PHPStan](https://img.shields.io/badge/PHPStan-level%205-4c1?style=flat-square)](https://github.com/gongjing666/sakura-tools/actions/workflows/phpstan.yml)
 ![WordPress](https://img.shields.io/badge/WordPress-6.4%2B-21759b?style=flat-square&logo=wordpress&logoColor=white)
 ![PHP](https://img.shields.io/badge/PHP-8.2%2B-777bb4?style=flat-square&logo=php&logoColor=white)
+![React](https://img.shields.io/badge/React-19.3.1-61dafb?style=flat-square&logo=react&logoColor=white)
 [![License](https://img.shields.io/badge/license-GPL--2.0--or--later-e85d8b?style=flat-square)](LICENSE)
 
 [功能](#功能) · [架构](#架构一览) · [安装](#安装) · [快速开始](#快速开始) · [后台导航](#后台导航) · [文档](#文档) · [开发](#开发)
@@ -29,7 +30,7 @@
 - **同步索引**：扫描本地与远端对象，维护可断点续跑的索引、动作队列与校验结果。
 - **用户文件空间**：给投稿者提供虚拟文件夹、容量配额、上传权限和删除审核。
 
-所以可以只开图片压缩，不启用云存储；也可以只用文件空间，不改变现有图片处理方式。后台按「系统设置、图片优化、对象存储、文件空间、子比增强」五个模块组织；1.29.0 起 16 个页面的内容区全部是 React 岛。
+所以可以只开图片压缩，不启用云存储；也可以只用文件空间，不改变现有图片处理方式。后台按「系统设置、图片优化、对象存储、文件空间、子比增强」五个模块组织；1.31.0 起 15 个后台页签的内容区全部由 React 19 岛渲染。
 
 **适合这些场景**
 
@@ -40,6 +41,8 @@
 
 ## 最近更新
 
+- **1.31.0** — 后台列表能力与文件空间导航重整：优化统计、同步中心「文件核对」、删除队列新增统一升降序；删除队列的批量调度补齐失败重试次数/首次重试间隔/上限，队列明细增加入队时间并把更新时间改为结束时间，五个状态入口合并为一张票根卡。
+  「文件空间 → 审核与处置」更名为「用户与审核」，URL 改为 `t=review`；卡片顺序改为权限设置、删除申请队列、待执行删除、用户管理并全部铺满宽度，用户容量卡更名为用户管理。删除申请队列的对象/提交时间、用户管理的容量使用/文件数支持服务端排序。React 源码目录同步改为 `assets/ui/src/files-review/`。 同期媒体库「用户文件夹」支持按新增/待审数量与时间窗排序并显示待办徽标；对象存储分片上传按厂商 ETag 能力分级校验，切桶后附件显示「待核对」状态。
 - **1.29.0** — 后台 16 个页面的内容区全部迁为 React 岛（13 个 bundle）：顶栏、页签条、页头与首帧仍由 PHP 输出，内容区由 `*_Payload` + bootstrap JSON 挂载；旧 PHP 视图和 `assets/ui/js/pages/*.js` 只在 bundle 不可读时回退，正常请求不再下载旧页脚本。对象存储五页（连接、同步中心、删除队列、链接改写、费用估算）、文件空间五页（样式与策略、用户容量、审核与执行、最近操作、子比专属）与子比增强「性能优化」完成迁岛；同步中心数字实时派生、删除队列完成态/实时进度、链接改写作用域筛选与费用估算保留。顺带补回汽水进度条气泡注入器、修复风险开关取消后未恢复原值，并移除 1.28.8 短暂上线的「文件空间 → 媒体管理」页签。不新增表结构，不改既有 option 键、钩子语义与数据格式；升级无需手工迁移。
 - **1.28.8** — 新增「子比增强」模块与授权缓存：主题的授权校验结果可缓存，之后只读页面请求跳过主题那次远程校验；写操作、AJAX/REST/XML-RPC、登录与 cron 仍跑真实校验，主题升级、换域名或换授权会立即失效。同期加入「文件空间 → 媒体管理」页签与共享 `Takedown` 服务，媒体库批量下架与后台走同一份判据、审计与通知（该页签在 1.29.0 移除，媒体库仍是唯一下架入口）。
 - **1.28.3** — 存储生命周期十九条规则（R1–R19）全部落地并写进 `docs/开发规则/07-S3存储生命周期.md`。第一次成功上传后绑定存储身份（厂商 / 桶 / 端点 / 地域 / 云端路径），之后改任一项即视为换桶，服务端直接拒绝并返回 `error=locked`；高风险锁定（上传后删本地）想换桶只能全部删除后重来。**换桶之后同步中心会封存**，只有跑完一次完整核对才解锁——期间拦下所有「会按旧索引去向桶里写或删」的动作（刷新差异、继续核对、重试失败、批量上传/下载/删除），三个端点同时返回 409。切换当场弹插件弹窗说明三件事，不再只有左下角一行提示、也不用等刷新看顶部红字。顺带修了「开始完整核对」其实一直发增量扫描（自 1.22.8 起就没真正全量过）、渲染附件 URL 时每次写库、对账索引批量写入的占位符错位、`wp sakura-sync scan --full` 被 WP-CLI 拒绝，以及桶身份五套定义各自为政（现在收敛成 `Bucket_Identity` + `Bucket_Confirmation`，索引改按桶分区，Schema 1.9.0 自动迁移）。缩略图能力探测不再联网。
@@ -66,7 +69,7 @@
 | **对象存储** | 10 家 S3 兼容服务；附件创建时同步上传；删除失败进补偿队列；Prometheus 指标与 webhook 告警 | 对象存储 → 连接配置 / 同步中心 / 删除队列 |
 | **存储工具** | 附件链接批量改写（带账本与回滚）；10 家云存储费用估算；连接参数与兼容性说明集中在一张卡 | 对象存储 → 链接改写 / 费用估算 |
 | **同步索引** | 本地与远端扫描；断点续跑；MD5 / ETag 校验；动作队列与结果核对 | 对象存储 → 同步中心 |
-| **用户文件空间** | 虚拟文件夹；单文件、每日、用户与站点配额；删除申请 → 审核 → 执行；媒体库归属与容量 | 文件空间 → 样式与策略 / 用户容量 / 审核与执行 / 最近操作 / 子比专属 |
+| **用户文件空间** | 虚拟文件夹；单文件、每日、用户与站点配额；删除申请 → 审核 → 执行；媒体库归属与容量/处罚 | 文件空间 → 样式与策略 / 用户与审核 / 最近操作 / 子比专属 |
 | **子比增强** | 授权校验缓存（只读请求跳过主题远程校验）；性能相关开关与复验状态 | 子比增强 → 性能优化 |
 | **编辑页文件面板** | 拖到正文插入；右键插入；Shift / Ctrl 多选；批量操作条 | Zibll 发帖 / 编辑页 |
 
@@ -101,22 +104,22 @@ flowchart LR
 | 入口与生命周期 | `sakura-tools.php`、`uninstall.php` | 常量、自动加载、启用 / 停用 / 卸载 |
 | 组合根 | `src/Plugin.php` | 创建仓储与模块，统一交给 `Hook_Loader` 注册 |
 | 业务子系统 | `src/Image`、`src/Thumbnail`、`src/S3`、`src/Sync`、`src/UserFiles`、`src/Zibll` | 图片、缩略图、对象存储、索引、文件空间、子比增强 |
-| 后台信息架构 | `src/Admin/Registry.php`、`src/Admin/Menu.php` | 五个模块、16 个页签、权限与 renderer 分发 |
-| 后台 UI 栈 | `src/Admin/UI.php`、`src/Admin/UI/`、`src/Admin/Page_Assets.php`、`assets/ui/`、`assets/ui/src/` | 页面骨架、卡片与控件、外观令牌、按页加载资源；16 页内容区由 React 岛渲染 |
+| 后台信息架构 | `src/Admin/Registry.php`、`src/Admin/Menu.php` | 五个模块、15 个页签、权限与 renderer 分发 |
+| 后台 UI 栈 | `src/Admin/UI.php`、`src/Admin/UI/`、`src/Admin/Page_Assets.php`、`assets/ui/`、`assets/ui/src/` | 页面骨架、卡片与控件、外观令牌、按页加载资源；15 页内容区由 React 岛渲染 |
 | 兼容层 | `includes/`、`includes/views/` | 旧实现与后台视图/岛挂载壳，仍由启动流程加载，不能盲删；bundle 不可读时回退 |
 
 <details>
-<summary><strong>代码规模与仓库结构（1.29.0）</strong></summary>
+<summary><strong>代码规模与仓库结构（1.31.0）</strong></summary>
 
 | 指标 | 数值 |
 | --- | --- |
-| 生产 PHP | 273 文件 / 94,417 行 |
-| 类与接口 | 247 |
-| 注册钩子 | 246 |
+| 生产 PHP | 263 文件 / 90,431 行 |
+| 类与接口 | 263（`src/` 静态计数） |
+| 注册钩子 | 212（`add_action`/`add_filter` 静态计数） |
 | 自定义表 | 25 |
-| 后台模块 | 5（16 个页签，13 个 React bundle） |
-| 后台 CSS/JS | 131 文件 / 34,905 行（含 `assets/ui/src/` 与提交进仓库的 `assets/ui/dist/`） |
-| 测试 | 122 文件 / 19,671 行；918 tests / 3,889 assertions / 6 skipped |
+| 后台模块 | 5（15 个页签，1 个 React bundle） |
+| 后台 CSS/JS | 99 文件 / 30,784 行（含 `assets/ui/src/` 与提交进仓库的 `assets/ui/dist/`） |
+| 测试 | 138 文件 / 25,042 行；1021 tests / 4,638 assertions / 5 skipped |
 
 ```text
 sakura-tools/
@@ -134,7 +137,7 @@ sakura-tools/
 ├── includes/                 # 兼容层与后台视图（仍承重）
 ├── assets/
 │   ├── ui/                   # 后台唯一样式栈：令牌、组件、页面 CSS、dist bundle
-│   ├── ui/src/               # React 岛源码（16 个页面，13 个入口）
+│   ├── ui/src/               # React 岛源码（15 个页面，单入口 admin-app.js）
 │   ├── css/ js/              # 前台与媒体库资源
 │   └── wp-media/             # 媒体库扩展样式
 ├── docs/                     # 代码结构文档、UI 规则与静态图谱
@@ -187,7 +190,7 @@ git clone https://github.com/gongjing666/sakura-tools.git
 | 4 | 图片优化 → 备份还原 | 设置保留时间与容量上限，点一次「检测是否可被公网访问」 |
 | 5 | 对象存储 → 连接配置 | 选择服务商，填写 bucket、endpoint 与密钥，执行连接测试 |
 | 6 | 对象存储 → 同步中心 | 首次扫描并核对索引；后续按需执行校验与动作队列 |
-| 7 | 文件空间 → 样式与策略 / 用户容量 | 打开入口，设置配额、上传策略与删除审核 |
+| 7 | 文件空间 → 样式与策略 / 用户与审核 | 打开入口，设置配额、上传策略与删除审核 |
 
 只做图片优化时，完成 1–4 即可；对象存储与文件空间都是可选模块。文件空间与 Zibll 集成时入口更完整，也可以通过 `[sufm_files]` 短代码放到普通页面。
 
@@ -198,7 +201,7 @@ git clone https://github.com/gongjing666/sakura-tools.git
 | 系统设置 | 环境自检 |
 | 图片优化 | 优化规则、缩略图、备份还原、统计 |
 | 对象存储 | 连接配置、同步中心、删除队列、链接改写、费用估算 |
-| 文件空间 | 样式与策略、用户容量、审核与执行、最近操作、子比专属（Zibll 可用时） |
+| 文件空间 | 样式与策略、用户与审核、最近操作、子比专属（Zibll 可用时） |
 | 子比增强 | 性能优化（仅 Zibll 主题可用） |
 
 「文件空间」需要审核或执行权限；「子比专属」只在主题可用时出现。需要命令行维护时：
@@ -224,7 +227,7 @@ git clone https://github.com/gongjing666/sakura-tools.git
 
 ### 权限与配额
 
-- 文件按所有者隔离；普通用户只能管理自己的文件，管理员通过「用户容量」与「审核与执行」处理全站。
+- 文件按所有者隔离；普通用户只能管理自己的文件，管理员通过「用户管理」与「用户与审核」处理全站。
 - 配额覆盖单文件上限、每日上传量、用户容量与站点总预算；后台按 MB 展示，底层按字节计算。
 - 删除必须走「申请 → 审核 → 后台确认执行」；执行前重新校验锁、预览哈希与停止标记，避免误删正在使用或已变化的文件。
 - 媒体库可以直接查看文件归属、容量占用与申请状态。
@@ -277,7 +280,7 @@ git clone https://github.com/gongjing666/sakura-tools.git
 | 文档 | 内容 |
 | --- | --- |
 | [开发规则索引](docs/开发规则/00-索引.md) | **改代码从这里开始**：五分钟上手路径、按任务找文档、十条铁律 |
-| [代码结构文档](docs/sakura-tools-代码结构-1.28.3.md) | 文件树、类职责、依赖矩阵、钩子分布；生成物停在 1.28.3，1.28.4–1.29.0 新增类以 `src/` 为准 |
+| [代码结构文档](docs/sakura-tools-代码结构-1.28.3.md) | 文件树、类职责、依赖矩阵、钩子分布；生成物停在 1.28.3，1.28.4–1.31.0 新增类以 `src/` 为准 |
 | [DECISIONS.md](DECISIONS.md) | 关键设计取舍与已知边界，记录「为什么」而不是「现在有什么」 |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | 环境、提交前必跑的命令、提交信息与 PR 要求 |
 
@@ -315,10 +318,10 @@ composer test
 composer phpstan
 composer lint:strict
 composer lint:compat
-npm run build          # 重打 13 个 React bundle 并提交 assets/ui/dist/
+npm run build          # 重打单一 admin-app.js 并提交 assets/ui/dist/
 ```
 
-项目使用 PHPUnit 10.5、PHPStan 2.x（level 5）与 WPCS 3.4.1；PHP 语法下限 8.2，生产按 8.4 验证。CI 运行 Tests 与 PHPStan 两个 workflow；提交前至少跑一遍测试、静态分析、代码规范与 PHP 版本兼容检查。当前基线：918 tests / 3,889 assertions / 6 skipped。
+项目使用 PHPUnit 10.5、PHPStan 2.x（level 5）与 WPCS 3.4.1；PHP 语法下限 8.2，生产按 8.4 验证。CI 运行 Tests 与 PHPStan 两个 workflow；提交前至少跑一遍测试、静态分析、代码规范与 PHP 版本兼容检查。当前基线：1021 tests / 4,638 assertions / 5 skipped。
 
 ### 代码约定
 
@@ -343,7 +346,7 @@ npm run build          # 重打 13 个 React bundle 并提交 assets/ui/dist/
 本地构建（默认当前 HEAD）：
 
 ```bash
-bin/build-plugin-zip.sh --version 1.29.0 --out dist
+bin/build-plugin-zip.sh --version 1.31.0 --out dist
 ```
 
 补建历史版本包：

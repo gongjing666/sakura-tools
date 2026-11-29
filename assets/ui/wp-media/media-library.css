@@ -69,6 +69,7 @@
 
 .sufm-cloud--partial,
 .sufm-cloud--pending,
+.sufm-cloud--stale,
 .sufm-cloud--deleting {
 	background: #fcf9e8;
 	color: #8a6d00;

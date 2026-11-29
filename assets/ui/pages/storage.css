@@ -294,22 +294,40 @@
  * --g-ok on --g-ok-bg is 5.72:1, so both states stay readable without
  * shouting: the tone difference alone tells them apart. */
 .sakura-admin[data-sakura-page^="storage-"] .check__state {
-	display: inline-block;
-	margin-left: 7px;
-	padding: 1px 7px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 22px;
+	padding: 0 7px;
 	border-radius: 999px;
 	background: var(--g-paper-deep);
 	color: var(--g-muted);
 	font-size: 11px;
 	font-weight: 500;
-	line-height: 1.6;
+	line-height: 1;
 	white-space: nowrap;
-	vertical-align: 1px;
 }
 
 .sakura-admin[data-sakura-page^="storage-"] .check__state.is-on {
 	background: var(--g-ok-bg);
 	color: var(--g-ok);
+}
+
+/* R11 control column: the frozen lock + state group gets its own 96px
+ * column and is centred on both axes inside it. The title starts at the
+ * column edge, so no negative margin or per-child alignment hack is needed. */
+.sakura-admin[data-sakura-page^="storage-"] .check--stacked.is-locked {
+	display: grid;
+	grid-template-columns: 96px minmax(0, 1fr);
+	gap: 0;
+}
+
+.sakura-admin[data-sakura-page^="storage-"] .check__control {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 7px;
+	align-self: stretch;
 }
 
 /* The padlock already says「固定」，so the title keeps its normal ink: a muted
@@ -2071,4 +2089,48 @@
 	.sakura-admin[data-sakura-page="storage-deletes"] .queue-live__stats {
 		grid-template-columns: minmax(0, 1fr);
 	}
+}
+/* Seven numeric dispatch settings: four across on wide screens. The shared
+ * .field-list already drops to two columns at 1100px and one below 783px, so
+ * this only raises the wide-screen count and leaves the mobile stack intact. */
+@media (min-width: 1101px) {
+	.sakura-admin[data-sakura-page="storage-deletes"] .dispatch-fields {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+}
+/* The five queue-state filters are one ticket card. Keep the system-settings
+ * ticket look, but make each direct .kpi a real button with a visible active
+ * state; the shared .kpis--ticket rules still own the paper and separators. */
+.sakura-admin[data-sakura-page="storage-deletes"] .queue-kpis > .kpi {
+	width: 100%;
+	font: inherit;
+	color: inherit;
+	text-align: left;
+	cursor: pointer;
+	transition: background var(--g-dur) var(--g-ease);
+}
+
+.sakura-admin[data-sakura-page="storage-deletes"] .queue-kpis > .kpi:hover {
+	background: rgba(255, 255, 255, .65);
+}
+
+.sakura-admin[data-sakura-page="storage-deletes"] .queue-kpis > .kpi.is-active {
+	background: var(--g-accent-soft);
+}
+
+.sakura-admin[data-sakura-page="storage-deletes"] .queue-kpis > .kpi.is-active .kpi__label,
+.sakura-admin[data-sakura-page="storage-deletes"] .queue-kpis > .kpi.is-active .kpi__value {
+	color: var(--g-accent);
+}
+
+.sakura-admin[data-sakura-page="storage-deletes"] .queue-kpis > .kpi:focus-visible {
+	outline: 2px solid var(--g-accent);
+	outline-offset: -3px;
+}
+/* The shared ticket adds 2px padding + a 1px paper border; the active cell is
+ * the button inside that box, so its background stopped those 3px short. The
+ * queue card removes both so the selected wash reaches the rounded edge. */
+.sakura-admin[data-sakura-page="storage-deletes"] .queue-kpis {
+	padding: 0;
+	border: 0;
 }

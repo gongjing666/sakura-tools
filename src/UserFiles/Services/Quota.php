@@ -361,9 +361,10 @@ final class Quota {
 
 			$ok = (int) $wpdb->query(
 				$wpdb->prepare(
-					"UPDATE {$usage} SET reserved_bytes = GREATEST(0, reserved_bytes - %d), used_bytes = used_bytes + %d, revision = revision + 1, updated_at = %s WHERE owner_id = %d AND used_bytes + %d <= %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+					"UPDATE {$usage} SET reserved_bytes = GREATEST(0, reserved_bytes - %d), used_bytes = used_bytes + %d, last_upload_at = %s, recent_7d = recent_7d + 1, recent_30d = recent_30d + 1, recent_365d = recent_365d + 1, files_total = files_total + 1, revision = revision + 1, updated_at = %s WHERE owner_id = %d AND used_bytes + %d <= %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 					(int) $row->bytes,
 					$amount,
+					$now,
 					$now,
 					$owner,
 					$amount,

@@ -105,7 +105,7 @@ final class Files_Admin_Payload {
 		$strings['pending'] = __( '待审申请', 'sakura-imgopt' );
 		$strings['addedToExecute'] = __( '已加入执行列表', 'sakura-imgopt' );
 		$strings['capsSummary'] = __( '权限矩阵（低频）', 'sakura-imgopt' );
-		$strings['viewUsersJump'] = __( '跳到用户容量卡', 'sakura-imgopt' );
+		$strings['viewUsersJump'] = __( '跳到用户管理卡', 'sakura-imgopt' );
 		$strings['perPage'] = __( '每页', 'sakura-imgopt' );
 		$strings['prevPage'] = __( '上一页', 'sakura-imgopt' );
 		$strings['nextPage'] = __( '下一页', 'sakura-imgopt' );
@@ -142,7 +142,7 @@ final class Files_Admin_Payload {
 	private function page_args( string $page ): array {
 		$data  = ( new Page() )->page_data( $page );
 		$ledes = array(
-			'files-queue' => __( '审核删除申请、查看附件并直接处罚违规用户；批准不等于删除，勾选已批准的范围并确认后才会真正执行。', 'sakura-imgopt' ),
+			'files-queue' => __( '管理用户权限与容量，审核删除申请，并执行已批准的范围；批准不等于删除，勾选已批准的范围并确认后才会真正执行。', 'sakura-imgopt' ),
 			'files-log'   => __( '只记录动作与结果，不记录文件路径、对象键或凭证。', 'sakura-imgopt' ),
 		);
 		$statuses     = array(
@@ -176,7 +176,7 @@ final class Files_Admin_Payload {
 			'module'  => 'files',
 			'tab'     => substr( $page, 6 ),
 			'eyebrow' => 'USER FILE SPACE / ' . ( defined( 'SAKURA_TOOLS_VERSION' ) ? SAKURA_TOOLS_VERSION : '' ),
-			'title'   => 'files-queue' === $page ? __( '审核与处置', 'sakura-imgopt' ) : ( 'files-log' === $page ? __( '最近操作', 'sakura-imgopt' ) : __( '文件管理', 'sakura-imgopt' ) ),
+			'title'   => 'files-queue' === $page ? __( '用户与审核', 'sakura-imgopt' ) : ( 'files-log' === $page ? __( '最近操作', 'sakura-imgopt' ) : __( '文件管理', 'sakura-imgopt' ) ),
 			'lede'    => $ledes[ $page ],
 			'status'  => $statuses[ $page ],
 			'actions' => array(
@@ -215,34 +215,37 @@ final class Files_Admin_Payload {
 
 		$cards = array(
 			array(
+				'id'          => 'capability-matrix',
+				'kicker'      => 'ACCESS',
+				'title'       => __( '权限设置', 'sakura-imgopt' ),
+				'description' => __( '决定谁能直接删除、谁只能提交申请。默认折叠，只改本插件的能力。', 'sakura-imgopt' ),
+				'wide'        => true,
+				'placement'   => Layout::card( $page, 'capability-matrix' ) ?? array( 1, 1, 12 ),
+				'caps'        => $this->caps_matrix(),
+			),
+			array(
 				'id'          => 'queue',
 				'kicker'      => 'REVIEW',
 				'title'       => __( '删除申请队列', 'sakura-imgopt' ),
 				'description' => __( '点“详情”查看附件、用户容量并直接处罚；批准只改变申请状态，驳回或撤销会立即解除对象锁。', 'sakura-imgopt' ),
 				'wide'        => true,
-				'placement'   => Layout::card( $page, 'queue' ) ?? array( 1, 1, 12 ),
+				'placement'   => Layout::card( $page, 'queue' ) ?? array( 2, 1, 12 ),
 			),
 			array(
 				'id'          => 'execute',
 				'kicker'      => 'EXECUTE',
 				'title'       => __( '待执行删除', 'sakura-imgopt' ),
 				'description' => __( '只能选择已批准的申请；确认前会再次核对范围哈希。', 'sakura-imgopt' ),
-				'placement'   => Layout::card( $page, 'execute' ) ?? array( 2, 1, 12 ),
+				'wide'        => true,
+				'placement'   => Layout::card( $page, 'execute' ) ?? array( 3, 1, 12 ),
 			),
 			array(
 				'id'          => 'users',
-				'kicker'      => 'QUOTA',
-				'title'       => __( '用户容量', 'sakura-imgopt' ),
-				'description' => __( '留空表示使用默认容量；已用容量包含文件空间上传与已纳入账本的媒体库文件。', 'sakura-imgopt' ),
-				'placement'   => Layout::card( $page, 'users' ) ?? array( 3, 1, 12 ),
-			),
-			array(
-				'id'          => 'capability-matrix',
-				'kicker'      => 'ACCESS',
-				'title'       => __( '权限设置', 'sakura-imgopt' ),
-				'description' => __( '决定谁能直接删除、谁只能提交申请。默认折叠，只改本插件的能力。', 'sakura-imgopt' ),
-				'placement'   => Layout::card( $page, 'capability-matrix' ) ?? array( 4, 1, 12 ),
-				'caps'        => $this->caps_matrix(),
+				'kicker'      => 'USERS',
+				'title'       => __( '用户管理', 'sakura-imgopt' ),
+				'description' => __( '调整用户容量并处理处罚；留空表示使用默认容量，已用容量包含文件空间上传与已纳入账本的媒体库文件。', 'sakura-imgopt' ),
+				'wide'        => true,
+				'placement'   => Layout::card( $page, 'users' ) ?? array( 4, 1, 12 ),
 			),
 		);
 

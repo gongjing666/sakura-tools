@@ -65,7 +65,7 @@ export default function DispatchCard( { dispatch, strings, rest, onSaved } ) {
 
 	return (
 		<Card card={ { id: 'delete-dispatch', kicker: labels.kicker, title: labels.title, description: labels.desc } }>
-			<div className="field-list">
+			<div className="field-list dispatch-fields">
 				<div className="field field--check field--full">
 					<div className="field__control">
 						<label className="check check--stacked">

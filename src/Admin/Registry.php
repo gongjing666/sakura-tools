@@ -77,8 +77,8 @@ final class Registry {
 				'caps'  => 'review',
 				'tabs'  => array(
 					'settings' => array( 'label' => __( '样式与策略', 'sakura-imgopt' ) ),
-					'queue'    => array(
-						'label' => __( '审核与处置', 'sakura-imgopt' ),
+					'review'   => array(
+						'label' => __( '用户与审核', 'sakura-imgopt' ),
 						'gate'  => array( 'caps' => 'review' ),
 					),
 					'log'      => array(

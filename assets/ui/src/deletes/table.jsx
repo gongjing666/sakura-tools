@@ -15,6 +15,8 @@ export default function QueueTable( {
 	onToggleAll,
 	onFilter,
 	onPage,
+	sort,
+	onSort,
 	perPage,
 	onPerPage,
 	onRetry,
@@ -39,17 +41,13 @@ export default function QueueTable( {
 	const retryable = visibleSelected.filter( ( row ) => [ 'queued', 'dead', 'failed' ].indexOf( row.state ) >= 0 );
 	const allChecked = rows.length > 0 && visibleSelected.length === rows.length;
 	const someChecked = visibleSelected.length > 0 && visibleSelected.length < rows.length;
-	const filters = [
+	const stats = [
 		{ key: 'all', label: ( strings.stateLabels || {} ).all, value: counts.all || 0 },
 		{ key: 'queued', label: ( strings.stateLabels || {} ).queued, value: counts.queued || 0 },
 		{ key: 'running', label: ( strings.stateLabels || {} ).running, value: counts.running || 0 },
 		{ key: 'done', label: ( strings.stateLabels || {} ).done, value: counts.done || 0 },
 		{ key: 'dead', label: ( strings.stateLabels || {} ).dead, value: counts.dead || 0 },
 	];
-
-	if ( ( counts.failed || 0 ) > 0 ) {
-		filters.push( { key: 'failed', label: ( strings.stateLabels || {} ).failed, value: counts.failed } );
-	}
 
 	useEffect( () => {
 		if ( selectAllRef.current ) {
@@ -70,24 +68,43 @@ export default function QueueTable( {
 	const empty = rows.length === 0;
 	const emptyTitle = 'all' === snapshot.state ? table.emptyAll : table.emptyState;
 	const emptyHint = 'all' === snapshot.state ? table.emptyAllHint : table.emptyStateHint;
+	const activeSort = sort || { key: '', dir: 'desc' };
 
+	const changeSort = ( key ) => {
+		onSort( {
+			key,
+			dir: activeSort.key === key && 'asc' === activeSort.dir ? 'desc' : 'asc',
+		} );
+	};
+
+	const changeSortDirection = () => {
+		if ( ! activeSort.key ) {
+			return;
+		}
+
+		onSort( { ...activeSort, dir: 'asc' === activeSort.dir ? 'desc' : 'asc' } );
+	};
+
+	const sortLabel = ( key ) => {
+		const label = { id: table.id, created: table.created, ended: table.ended }[ key ] || '';
+		return `${ table.sortBy || '按列排序' }：${ label }`;
+	};
 	return (
 		<>
-			<nav className="queue-stats" aria-label={ strings.aria ? strings.aria.filters : '' }>
-				{ filters.map( ( item ) => (
+			<section className="kpis kpis--ticket queue-kpis" aria-label={ strings.aria ? strings.aria.filters : '' }>
+				{ stats.map( ( item ) => (
 					<button
-						key={ item.key }
 						type="button"
-						className={ 'queue-stat' + ( snapshot.state === item.key ? ' is-active' : '' ) + ( 0 === item.value ? ' is-zero' : '' ) }
+						key={ item.key }
+						className={ 'kpi queue-kpi' + ( snapshot.state === item.key ? ' is-active' : '' ) }
 						aria-pressed={ snapshot.state === item.key }
 						onClick={ () => onFilter( item.key ) }
 					>
-						<span className="queue-stat__label">{ item.label }</span>
-						<strong className="queue-stat__value">{ Number( item.value || 0 ).toLocaleString() }</strong>
+						<span className="kpi__label">{ item.label }</span>
+						<span className="kpi__value">{ Number( item.value || 0 ).toLocaleString() }</span>
 					</button>
 				) ) }
-			</nav>
-
+			</section>
 			{ empty ? (
 				<div className="empty-state queue-empty">
 					<strong className="empty-state__title">{ emptyTitle }</strong>
@@ -104,6 +121,36 @@ export default function QueueTable( {
 						<span>{ table.selectAll }</span>
 					</label>
 
+					<div className="table-sort">
+						<label className="table-sort__label" htmlFor="sakura-delete-sort">{ table.sortLabel || '排序' }</label>
+						<select
+							id="sakura-delete-sort"
+							className="table-sort__select"
+							value={ activeSort.key }
+							onChange={ ( event ) => {
+								const key = event.target.value;
+								if ( key !== activeSort.key ) {
+									onSort( { key, dir: 'asc' } );
+								}
+							} }
+							disabled={ busy }
+						>
+							<option value="">{ table.sortDefault || '默认顺序' }</option>
+							<option value="id">{ table.id }</option>
+							<option value="created">{ table.created }</option>
+							<option value="ended">{ table.ended }</option>
+						</select>
+						<button
+							type="button"
+							className="table-sort__direction"
+							onClick={ changeSortDirection }
+							disabled={ busy || ! activeSort.key }
+							aria-label={ table.sortDirection || '排序方向' }
+						>
+							<span aria-hidden="true">{ activeSort.key ? ( 'asc' === activeSort.dir ? '↑' : '↓' ) : '↕' }</span>
+							{ activeSort.key ? ( 'asc' === activeSort.dir ? table.sortAscending : table.sortDescending ) : table.sortDefault }
+						</button>
+					</div>
 					<div className="table-scroll">
 						<table className="table table--responsive" aria-label={ strings.aria ? strings.aria.table : '' }>
 							<thead>
@@ -117,12 +164,28 @@ export default function QueueTable( {
 											aria-label={ table.selectAll }
 										/>
 									</th>
-									<th scope="col">{ table.id }</th>
+									<th scope="col" aria-sort={ activeSort.key === 'id' ? ( 'asc' === activeSort.dir ? 'ascending' : 'descending' ) : 'none' }>
+										<button type="button" className="table__sort" onClick={ () => changeSort( 'id' ) } disabled={ busy } aria-label={ sortLabel( 'id' ) } title={ sortLabel( 'id' ) }>
+											<span>{ table.id }</span>
+											<span className={ 'table__sort-arrow' + ( activeSort.key === 'id' ? ' is-active' : '' ) } aria-hidden="true">{ activeSort.key === 'id' ? ( 'asc' === activeSort.dir ? '▲' : '▼' ) : '↕' }</span>
+										</button>
+									</th>
 									<th scope="col">{ table.object }</th>
 									<th scope="col">{ table.state }</th>
 									<th scope="col" className="is-num">{ table.attempts }</th>
 									<th scope="col">{ table.progress }</th>
-									<th scope="col">{ table.updated }</th>
+									<th scope="col" aria-sort={ activeSort.key === 'created' ? ( 'asc' === activeSort.dir ? 'ascending' : 'descending' ) : 'none' }>
+										<button type="button" className="table__sort" onClick={ () => changeSort( 'created' ) } disabled={ busy } aria-label={ sortLabel( 'created' ) } title={ sortLabel( 'created' ) }>
+											<span>{ table.created }</span>
+											<span className={ 'table__sort-arrow' + ( activeSort.key === 'created' ? ' is-active' : '' ) } aria-hidden="true">{ activeSort.key === 'created' ? ( 'asc' === activeSort.dir ? '▲' : '▼' ) : '↕' }</span>
+										</button>
+									</th>
+									<th scope="col" aria-sort={ activeSort.key === 'ended' ? ( 'asc' === activeSort.dir ? 'ascending' : 'descending' ) : 'none' }>
+										<button type="button" className="table__sort" onClick={ () => changeSort( 'ended' ) } disabled={ busy } aria-label={ sortLabel( 'ended' ) } title={ sortLabel( 'ended' ) }>
+											<span>{ table.ended }</span>
+											<span className={ 'table__sort-arrow' + ( activeSort.key === 'ended' ? ' is-active' : '' ) } aria-hidden="true">{ activeSort.key === 'ended' ? ( 'asc' === activeSort.dir ? '▲' : '▼' ) : '↕' }</span>
+										</button>
+									</th>
 								</tr>
 							</thead>
 							<tbody>
@@ -174,7 +237,8 @@ export default function QueueTable( {
 												{ row.error ? <span className="queue-error" title={ row.error }>{ row.error }</span> : null }
 											</div>
 										</td>
-										<td data-label={ table.updated }><span className="queue-time">{ row.updated_label }</span></td>
+										<td data-label={ table.created }><span className="queue-time">{ row.created_label }</span></td>
+										<td data-label={ table.ended }><span className="queue-time">{ row.ended_label }</span></td>
 									</tr>
 								) ) }
 							</tbody>

@@ -1,5 +1,5 @@
 /**
- * The statistics tab: six KPI cells, the recent-history table with its own
+ * The statistics tab: one ticket of six KPI cells, the recent-history table with its own
  * pagination, and the reset button. Paging asks the server for one page; the
  * document never navigates.
  */
@@ -16,7 +16,7 @@ import { call } from './transport.js';
  */
 function Kpi( { kpi } ) {
 	return (
-		<div className="kpi">
+		<article className="kpi">
 			<span className="kpi__label">{ kpi.label }</span>
 			<strong className="kpi__value">
 				{ kpi.value }
@@ -30,7 +30,7 @@ function Kpi( { kpi } ) {
 					</div>
 				</div>
 			) : null }
-		</div>
+		</article>
 	);
 }
 
@@ -43,22 +43,31 @@ function Kpi( { kpi } ) {
 function History( { card, rest, strings, onError } ) {
 	const [ rows, setRows ] = useState( card.rows || [] );
 	const [ pagination, setPagination ] = useState( card.pagination );
+	const [ sort, setSort ] = useState( card.sort || { key: 'time', dir: 'desc' } );
 	const [ busy, setBusy ] = useState( false );
 
-	const load = async ( page, perPage ) => {
+	const load = async ( page, perPage, nextSort = sort ) => {
 		setBusy( true );
 		onError( '' );
 
 		try {
-			const payload = await call(
-				rest,
-				strings,
-				`?page=${ page }&per_page=${ perPage }`
-			);
+			const query = new URLSearchParams( {
+				page: String( page ),
+				per_page: String( perPage ),
+				sort: nextSort.key,
+				dir: nextSort.dir,
+			} );
+			const payload = await call( rest, strings, `?${ query.toString() }` );
 
-			if ( payload.history ) {
-				setRows( payload.history.rows || [] );
-				setPagination( payload.history.pagination );
+			const historyPayload = payload.history || ( payload.data && payload.data.history );
+
+			if ( historyPayload ) {
+				setRows( historyPayload.rows || [] );
+				setPagination( historyPayload.pagination );
+
+				if ( historyPayload.sort ) {
+					setSort( historyPayload.sort );
+				}
 			}
 		} catch ( failure ) {
 			onError( failure.message );
@@ -68,35 +77,109 @@ function History( { card, rest, strings, onError } ) {
 	};
 
 	const { page, per_page: perPage, total, pages, options } = pagination;
+	const columns = card.columns || [];
+	const labels = columns.map( ( column ) => column.label );
+	const sortableColumns = columns.filter( ( column ) => column.sortable );
+
+	const applySort = ( next ) => {
+		if ( busy ) {
+			return;
+		}
+
+		setSort( next );
+		load( 1, perPage, next );
+	};
+
+	const changeSort = ( key ) => {
+		applySort( {
+			key,
+			dir: sort.key === key && 'asc' === sort.dir ? 'desc' : 'asc',
+		} );
+	};
+
+	const changeDirection = () => {
+		applySort( { ...sort, dir: 'asc' === sort.dir ? 'desc' : 'asc' } );
+	};
 
 	return (
 		<>
+			<div className="table-sort">
+				<label className="table-sort__label" htmlFor="sakura-stats-sort">{ strings.sortLabel }</label>
+				<select
+					id="sakura-stats-sort"
+					className="table-sort__select"
+					value={ sort.key }
+					onChange={ ( event ) => {
+						if ( event.target.value !== sort.key ) {
+							applySort( { key: event.target.value, dir: 'asc' } );
+						}
+					} }
+					disabled={ busy }
+				>
+					{ sortableColumns.map( ( column ) => (
+						<option key={ column.key } value={ column.key }>{ column.label }</option>
+					) ) }
+				</select>
+				<button
+					type="button"
+					className="table-sort__direction"
+					onClick={ changeDirection }
+					disabled={ busy }
+					aria-label={ strings.sortDirection }
+				>
+					<span aria-hidden="true">{ 'asc' === sort.dir ? '↑' : '↓' }</span>
+					{ 'asc' === sort.dir ? strings.sortAscending : strings.sortDescending }
+				</button>
+			</div>
 			<div className="table-scroll">
-				<table className="table table--responsive" id="sakura-stats-history">
+				<table className="table table--responsive" id="sakura-stats-history" aria-busy={ busy }>
 					<thead>
 						<tr>
-							{ card.columns.map( ( column ) => (
-								<th key={ column }>{ column }</th>
-							) ) }
+							{ columns.map( ( column ) => {
+								if ( ! column.sortable ) {
+									return <th key={ column.key } scope="col">{ column.label }</th>;
+								}
+
+								const active = sort.key === column.key;
+								const ariaSort = active ? ( 'asc' === sort.dir ? 'ascending' : 'descending' ) : 'none';
+								const label = `${ strings.sortBy || '按列排序' }：${ column.label }`;
+								return (
+									<th key={ column.key } scope="col" aria-sort={ ariaSort }>
+										<button
+											type="button"
+											className="table__sort"
+											onClick={ () => changeSort( column.key ) }
+											disabled={ busy }
+											aria-label={ label }
+											title={ label }
+										>
+											<span>{ column.label }</span>
+											<span className={ 'table__sort-arrow' + ( active ? ' is-active' : '' ) } aria-hidden="true">
+												{ active ? ( 'asc' === sort.dir ? '▲' : '▼' ) : '↕' }
+											</span>
+										</button>
+									</th>
+								);
+							} ) }
 						</tr>
 					</thead>
 					<tbody>
 						{ rows.length === 0 ? (
 							<tr className="stats-empty">
-								<td colSpan={ card.columns.length }>{ card.empty }</td>
+								<td colSpan={ columns.length }>{ card.empty }</td>
 							</tr>
 						) : (
 							rows.map( ( row, index ) => (
 								<tr key={ `${ row.time }|${ row.name }|${ index }` }>
-									<td data-label={ card.columns[ 0 ] }>{ row.time }</td>
-									<td data-label={ card.columns[ 1 ] }>
+									<td data-label={ labels[ 0 ] }>{ row.time }</td>
+									<td data-label={ labels[ 1 ] }>
 										{ row.url ? <a href={ row.url }>{ row.name }</a> : row.name }
 									</td>
-									<td data-label={ card.columns[ 2 ] }>{ row.format }</td>
-									<td data-label={ card.columns[ 3 ] }>{ row.engine }</td>
-									<td data-label={ card.columns[ 4 ] }>{ row.source }</td>
-									<td data-label={ card.columns[ 5 ] }>{ row.size }</td>
-									<td data-label={ card.columns[ 6 ] }>
+									<td data-label={ labels[ 2 ] }>{ row.format }</td>
+									<td data-label={ labels[ 3 ] }>{ row.engine }</td>
+									<td data-label={ labels[ 4 ] }>{ row.source }</td>
+									<td data-label={ labels[ 5 ] }>{ row.size }</td>
+									<td data-label={ labels[ 6 ] }>
 										<Badge tone={ row.badge.tone } title={ row.badge.title || undefined }>
 											{ row.badge.label }
 										</Badge>
@@ -201,7 +284,7 @@ export default function StatsPage( { boot, onError, onNotice, onHead } ) {
 
 	return (
 		<>
-			<section className="kpis" aria-label={ boot.page.title }>
+			<section className="kpis kpis--ticket" aria-label={ boot.page.title }>
 				{ kpis.map( ( kpi ) => (
 					<Kpi key={ kpi.label } kpi={ kpi } />
 				) ) }

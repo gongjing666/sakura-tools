@@ -29,6 +29,7 @@ export default function App( { boot } ) {
 	const [ state, setState ] = useState( initial.state || 'all' );
 	const [ page, setPage ] = useState( ( initial.pagination || {} ).page || 1 );
 	const [ perPage, setPerPage ] = useState( ( initial.pagination || {} ).per_page || data.per_page || 25 );
+	const [ sort, setSort ] = useState( initial.sort || { key: '', dir: 'desc' } );
 	const [ auto, setAuto ] = useState( true );
 	const [ busy, setBusy ] = useState( '' );
 	const [ selected, setSelected ] = useState( [] );
@@ -46,7 +47,7 @@ export default function App( { boot } ) {
 	const alive = useRef( true );
 	const firstEffect = useRef( true );
 
-	latest.current = { state, page };
+	latest.current = { state, page, sort };
 
 	const apply = useCallback( ( next ) => {
 		if ( ! next ) {
@@ -78,6 +79,8 @@ export default function App( { boot } ) {
 					state: latest.current.state,
 					page: latest.current.page,
 					per_page: perPage,
+					sort: latest.current.sort.key,
+					dir: latest.current.sort.dir,
 				},
 				strings,
 				controller.signal
@@ -127,7 +130,7 @@ export default function App( { boot } ) {
 		}
 
 		load();
-	}, [ state, page, load ] );
+	}, [ state, page, sort, load ] );
 
 	useEffect( () => {
 		if ( ! auto || ( typeof document !== 'undefined' && document.hidden ) ) {
@@ -198,6 +201,11 @@ export default function App( { boot } ) {
 		setSelected( [] );
 	};
 
+	const changeSort = ( next ) => {
+		setSort( next );
+		setPage( 1 );
+		setSelected( [] );
+	};
 	const toggle = ( id, checked ) => {
 		setSelected( ( current ) => {
 			if ( checked ) {
@@ -225,6 +233,8 @@ export default function App( { boot } ) {
 				state,
 				page,
 				per_page: perPage,
+					sort: sort.key,
+					dir: sort.dir,
 			}, strings );
 
 			if ( answer.snapshot ) {
@@ -312,12 +322,14 @@ export default function App( { boot } ) {
 						baseline={ baseline.current }
 					/>
 					<QueueTable
+							sort={ sort }
+							onSort={ changeSort }
 						snapshot={ snapshot }
 						strings={ strings }
 						selected={ selected }
 						onToggle={ toggle }
-						onToggleAll={ toggleAll }
-						onFilter={ changeState }
+							onToggleAll={ toggleAll }
+							onFilter={ changeState }
 						onPage={ changePage }
 						perPage={ perPage }
 						onPerPage={ ( size ) => {

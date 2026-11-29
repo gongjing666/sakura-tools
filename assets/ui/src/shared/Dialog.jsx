@@ -20,7 +20,10 @@ import { createPortal } from 'react-dom';
  * @param {string}   props.requireText    When set, the operator has to type it.
  * @param {*}        props.children       Extra body content (e.g. the space picker).
  * @param {string}   props.confirmLabel   Primary button.
+ * @param {string}   props.confirmHref    When set, the primary button is a link.
  * @param {string}   props.cancelLabel    Secondary button; omitted hides it.
+ * @param {string}   props.listVariant    Optional list modifier (e.g. steps).
+ * @param {string}   props.size           compact (default) or wide.
  * @param {boolean}  props.busy           Disables the primary button.
  * @param {Function} props.onConfirm      Called when the primary button is pressed.
  * @param {Function} props.onClose        Called on Escape, scrim or cancel.
@@ -37,7 +40,10 @@ export function Dialog( {
 	children,
 	confirmLabel,
 	confirmVariant = 'primary',
+	confirmHref = '',
 	cancelLabel,
+	listVariant = '',
+	size = 'compact',
 	busy = false,
 	onConfirm,
 	onClose,
@@ -126,7 +132,7 @@ export function Dialog( {
 				role="dialog"
 				aria-modal="true"
 				aria-labelledby="sakura-dialog-title"
-				data-modal-size="compact"
+				data-modal-size={ 'compact' === size ? 'compact' : undefined }
 				tabIndex="-1"
 				ref={ card }
 				data-tone={ tone }
@@ -140,9 +146,11 @@ export function Dialog( {
 				</div>
 
 				{ items && items.length ? (
-					<ul className="dialog__list">
+					<ul className={ 'dialog__list' + ( listVariant ? ' dialog__list--' + listVariant : '' ) }>
 						{ items.map( ( item, index ) => (
-							<li key={ index }>{ item }</li>
+							<li key={ index }>
+									<span>{ item }</span>
+								</li>
 						) ) }
 					</ul>
 				) : null }
@@ -174,15 +182,21 @@ export function Dialog( {
 							{ cancelLabel }
 						</button>
 					) : null }
-					<button
-						type="button"
-						className={ 'btn btn--' + confirmVariant }
-						disabled={ busy || locked }
-						aria-busy={ busy ? 'true' : undefined }
-						onClick={ onConfirm }
-					>
-						{ confirmLabel }
-					</button>
+					{ confirmHref && ! busy && ! locked ? (
+						<a className={ 'btn btn--' + confirmVariant } href={ confirmHref }>
+							{ confirmLabel }
+						</a>
+					) : (
+						<button
+							type="button"
+							className={ 'btn btn--' + confirmVariant }
+							disabled={ busy || locked }
+							aria-busy={ busy ? 'true' : undefined }
+							onClick={ onConfirm }
+						>
+							{ confirmLabel }
+						</button>
+					) }
 				</div>
 			</div>
 		</div>,

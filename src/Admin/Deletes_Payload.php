@@ -97,16 +97,18 @@ final class Deletes_Payload {
 	 * @param int    $per_page Rows per page.
 	 * @return array<string,mixed>
 	 */
-	public function snapshot( string $state = 'all', int $page = 1, int $per_page = self::PER_PAGE ): array {
+	public function snapshot( string $state = 'all', int $page = 1, int $per_page = self::PER_PAGE, string $sort = '', string $dir = 'desc' ): array {
 		$state    = $this->normalize_state( $state );
 		$per_page = in_array( $per_page, array( 25, 50, 100 ), true ) ? $per_page : self::PER_PAGE;
+		$sort     = in_array( $sort, array( 'id', 'created', 'ended' ), true ) ? $sort : '';
+		$dir      = 'asc' === strtolower( $dir ) ? 'asc' : 'desc';
 
 		$counts   = $this->jobs->counts();
 		$activity = $this->jobs->activity( self::RECENT_MINUTES );
 		$total    = $this->jobs->total_rows( $state );
 		$pages    = max( 1, (int) ceil( $total / $per_page ) );
 		$page     = min( max( 1, $page ), $pages );
-		$rows     = $this->jobs->page_rows( $state, $page, $per_page );
+		$rows     = $this->jobs->page_rows( $state, $page, $per_page, $sort, $dir );
 		$running  = $this->jobs->running_rows( 5 );
 
 		$pending       = $counts['queued'] + $counts['running'];
@@ -121,6 +123,10 @@ final class Deletes_Payload {
 
 		return array(
 			'state'           => $state,
+			'sort'            => array(
+				'key' => $sort,
+				'dir' => $dir,
+			),
 			'generated_at'    => time(),
 			'generated_label' => $this->date_label( 'H:i:s', time() ),
 			'counts'          => $counts,
@@ -312,6 +318,30 @@ final class Deletes_Payload {
 						'min'   => 10,
 						'max'   => 60,
 					),
+					array(
+						'key'   => 'max_attempts',
+						'label' => __( '失败重试次数', 'sakura-imgopt' ),
+						'hint'  => __( '连续失败达到这个次数后标记为已放弃', 'sakura-imgopt' ),
+						'unit'  => __( '次', 'sakura-imgopt' ),
+						'min'   => 1,
+						'max'   => 20,
+					),
+					array(
+						'key'   => 'retry_base',
+						'label' => __( '首次重试间隔', 'sakura-imgopt' ),
+						'hint'  => __( '第一次失败后的等待时间，之后按 2 倍递增', 'sakura-imgopt' ),
+						'unit'  => __( '秒', 'sakura-imgopt' ),
+						'min'   => 10,
+						'max'   => 3600,
+					),
+					array(
+						'key'   => 'retry_max',
+						'label' => __( '重试间隔上限', 'sakura-imgopt' ),
+						'hint'  => __( '单次重试等待的上限，避免间隔无限增长', 'sakura-imgopt' ),
+						'unit'  => __( '秒', 'sakura-imgopt' ),
+						'min'   => 60,
+						'max'   => 86400,
+					),
 				),
 				'status'      => array(
 					/* translators: 1: queued rows, 2: queued megabytes, 3: seconds the oldest row has waited. */
@@ -331,7 +361,14 @@ final class Deletes_Payload {
 				'state'       => __( '状态', 'sakura-imgopt' ),
 				'attempts'    => __( '尝试', 'sakura-imgopt' ),
 				'progress'    => __( '进度 / 说明', 'sakura-imgopt' ),
-				'updated'     => __( '更新时间', 'sakura-imgopt' ),
+				'created'     => __( '入队时间', 'sakura-imgopt' ),
+				'ended'       => __( '结束时间', 'sakura-imgopt' ),
+				'sortLabel'   => __( '排序', 'sakura-imgopt' ),
+				'sortDefault' => __( '默认顺序', 'sakura-imgopt' ),
+				'sortBy'      => __( '按列排序', 'sakura-imgopt' ),
+				'sortAscending' => __( '升序', 'sakura-imgopt' ),
+				'sortDescending' => __( '降序', 'sakura-imgopt' ),
+				'sortDirection' => __( '排序方向', 'sakura-imgopt' ),
 				'emptyAll'    => __( '队列为空', 'sakura-imgopt' ),
 				'emptyState'  => __( '当前筛选下没有记录', 'sakura-imgopt' ),
 				'emptyAllHint' => __( '删除对象时任务会自动排进这里；当前没有排队、执行中或已完成的记录。', 'sakura-imgopt' ),
@@ -413,6 +450,7 @@ final class Deletes_Payload {
 			),
 			'aria'             => array(
 				'filters' => __( '队列状态筛选', 'sakura-imgopt' ),
+				'summary' => __( '队列状态统计', 'sakura-imgopt' ),
 				'table'   => __( '删除队列', 'sakura-imgopt' ),
 				'live'    => __( '实时队列进度', 'sakura-imgopt' ),
 			),
@@ -497,7 +535,11 @@ final class Deletes_Payload {
 		$updated    = $this->timestamp( (string) ( $row['updated_at'] ?? '' ) );
 		$completed  = $this->timestamp( (string) ( $row['completed_at'] ?? '' ) );
 		$created    = $this->timestamp( (string) ( $row['created_at'] ?? '' ) );
-		$percent    = min( 100.0, ( $attempts / Delete_Jobs::MAX_ATTEMPTS ) * 100 );
+		$max_tries  = Delete_Jobs::max_attempts();
+		$ended      = $completed > 0
+			? $completed
+			: ( ( $attempts > 0 || in_array( $state, array( 'done', 'dead' ), true ) ) ? $updated : 0 );
+		$percent    = min( 100.0, ( $attempts / max( 1, $max_tries ) ) * 100 );
 		$badge      = array(
 			'label' => __( '排队', 'sakura-imgopt' ),
 			'tone'  => 'info',
@@ -547,7 +589,7 @@ final class Deletes_Payload {
 					/* translators: 1: attempts, 2: maximum attempts. */
 					__( '已尝试 %1$s / %2$s 次', 'sakura-imgopt' ),
 					number_format_i18n( $attempts ),
-					number_format_i18n( Delete_Jobs::MAX_ATTEMPTS )
+					number_format_i18n( $max_tries )
 				),
 			);
 		} elseif ( 'failed' === $state ) {
@@ -562,7 +604,7 @@ final class Deletes_Payload {
 					/* translators: 1: attempts, 2: maximum attempts. */
 					__( '已尝试 %1$s / %2$s 次', 'sakura-imgopt' ),
 					number_format_i18n( $attempts ),
-					number_format_i18n( Delete_Jobs::MAX_ATTEMPTS )
+					number_format_i18n( $max_tries )
 				),
 			);
 		} elseif ( $attempts > 0 ) {
@@ -592,12 +634,14 @@ final class Deletes_Payload {
 			'state'           => $state,
 			'badge'           => $badge,
 			'attempts'        => $attempts,
-			'max_attempts'    => Delete_Jobs::MAX_ATTEMPTS,
-			'attempt_label'   => sprintf( '%1$s / %2$s', number_format_i18n( $attempts ), number_format_i18n( Delete_Jobs::MAX_ATTEMPTS ) ),
+			'max_attempts'    => $max_tries,
+			'attempt_label'   => sprintf( '%1$s / %2$s', number_format_i18n( $attempts ), number_format_i18n( $max_tries ) ),
 			'attempt_percent' => $percent,
 			'progress'        => $progress,
 			'error'           => (string) ( $row['last_error'] ?? '' ),
 			'updated_label'   => $updated > 0 ? $this->date_label( 'm-d H:i:s', $updated ) : '—',
+			'created_label'   => $created > 0 ? $this->date_label( 'm-d H:i:s', $created ) : '—',
+			'ended_label'     => $ended > 0 ? $this->date_label( 'm-d H:i:s', $ended ) : '—',
 			'completed_label' => $completed > 0 ? $this->date_label( 'm-d H:i:s', $completed ) : '',
 			'resolution'      => $resolution,
 			'resolution_label' => '' !== $resolution ? $this->resolution_label( $resolution ) : '',

@@ -43,6 +43,9 @@ final class Cloud_State {
 	/** The sync index cannot answer (disabled or not installed). */
 	public const UNKNOWN = 'unknown';
 
+	/** The bucket changed after this row was last confirmed; a full reconcile is pending. */
+	public const STALE = 'stale';
+
 	/**
 	 * Classify one attachment.
 	 *
@@ -50,9 +53,10 @@ final class Cloud_State {
 	 * @param array<string, bool>     $confirmed    Bucket confirmation per key.
 	 * @param array<string, mixed>|null $deletes    Row from Delete_Jobs::states_for().
 	 * @param bool                    $can_confirm  Whether confirmation is possible.
+	 * @param bool                    $stale        A bucket switch is waiting for a full reconcile.
 	 * @return array{state: string, total: int, confirmed: int, count: int, error: string}
 	 */
-	public static function classify( array $objects, array $confirmed, ?array $deletes = null, bool $can_confirm = true ): array {
+	public static function classify( array $objects, array $confirmed, ?array $deletes = null, bool $can_confirm = true, bool $stale = false ): array {
 		$keys = array();
 		foreach ( $objects as $object ) {
 			$object = trim( (string) $object );
@@ -92,8 +96,16 @@ final class Cloud_State {
 			return $answer;
 		}
 
+		// A switch can leave a valid old scan in the new index partition. Until a
+		// full reconcile clears the gate, that answer is not proof for this row.
 		if ( ! $can_confirm ) {
 			$answer['state'] = self::UNKNOWN;
+
+			return $answer;
+		}
+
+		if ( $stale ) {
+			$answer['state'] = self::STALE;
 
 			return $answer;
 		}

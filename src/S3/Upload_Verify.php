@@ -55,7 +55,25 @@ final class Upload_Verify {
 	}
 
 	/**
+	 * Whether a multipart UploadPart ETag names the MD5 of the part body.
+	 *
+	 * @param string $part_etag Raw ETag returned by UploadPart.
+	 * @param string $part_md5  Lowercase MD5 of the part body.
+	 */
+	public static function part_etag_matches( string $part_etag, string $part_md5 ): bool {
+		$md5 = strtolower( trim( $part_md5 ) );
+		if ( 32 !== strlen( $md5 ) || ! ctype_xdigit( $md5 ) ) {
+			return false;
+		}
+
+		return hash_equals( $md5, self::normalize_etag( $part_etag ) );
+	}
+
+	/**
 	 * Compare HEAD metadata to the local file.
+	 *
+	 * An empty `$expected_etag` means the caller skipped the ETag check; only
+	 * the Content-Length is compared then.
 	 *
 	 * @param int    $local_size     Local file size.
 	 * @param int    $remote_size    ContentLength from HEAD.
@@ -74,13 +92,20 @@ final class Upload_Verify {
 		}
 
 		$expected = self::normalize_etag( $expected_etag );
-		$actual   = self::normalize_etag( $remote_etag );
+
+		if ( '' === $expected ) {
+			// The caller skipped the ETag comparison: the size check above is
+			// the whole contract, and a provider without an ETag is acceptable.
+			return null;
+		}
+
+		$actual = self::normalize_etag( $remote_etag );
 
 		if ( '' === $actual ) {
 			return __( '上传后校验失败：HEAD 未返回 ETag。', 'sakura-imgopt' );
 		}
 
-		if ( '' !== $expected && ! hash_equals( $expected, $actual ) ) {
+		if ( ! hash_equals( $expected, $actual ) ) {
 			return sprintf(
 				/* translators: 1: expected ETag, 2: remote ETag. */
 				__( '上传后校验失败：ETag 不一致（期望 %1$s，远端 %2$s），可能存在截断或代理改写。', 'sakura-imgopt' ),

@@ -277,7 +277,7 @@ final class Capability_Matrix {
 		$posted = isset( $_POST['sufm_caps'] ) ? (array) wp_unslash( $_POST['sufm_caps'] ) : array();
 		$diff   = self::apply( $posted );
 
-		$target = wp_validate_redirect( (string) wp_get_referer(), Registry::url( 'files', 'queue' ) );
+		$target = wp_validate_redirect( (string) wp_get_referer(), Registry::url( 'files', 'review' ) );
 
 		wp_safe_redirect( add_query_arg( 'sufm_caps', $diff ? 'saved' : 'same', $target ) );
 		exit;

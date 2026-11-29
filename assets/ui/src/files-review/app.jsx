@@ -31,7 +31,7 @@ export default function App( { boot } ) {
 	const usersCard = cards.find( ( card ) => 'users' === card.id ) || {};
 	const capsCard = cards.find( ( card ) => 'capability-matrix' === card.id ) || {};
 	const [ head, setHead ] = useState( boot.head );
-	const [ query, setQuery ] = useState( { page: 1, per: 20, status: '', search: '' } );
+	const [ query, setQuery ] = useState( { page: 1, per: 20, status: '', search: '', sort: '', dir: 'desc' } );
 	const [ searchDraft, setSearchDraft ] = useState( '' );
 	const [ rows, setRows ] = useState( [] );
 	const [ total, setTotal ] = useState( 0 );
@@ -102,6 +102,8 @@ export default function App( { boot } ) {
 			per_page: query.per,
 			status: query.status,
 			search: query.search,
+			sort: query.sort,
+			dir: query.dir,
 		}, controller.signal )
 			.then( ( data ) => {
 				const nextCounts = data.counts || {};
@@ -133,7 +135,7 @@ export default function App( { boot } ) {
 			} );
 
 		return () => controller.abort();
-	}, [ query.page, query.per, query.status, query.search, reload ] );
+	}, [ query.page, query.per, query.status, query.search, query.sort, query.dir, reload ] );
 
 	useEffect( () => {
 		if ( ! canExecute ) {
@@ -535,6 +537,25 @@ export default function App( { boot } ) {
 		);
 	};
 
+	const changeSort = ( key ) => {
+		setQuery( ( current ) => ( {
+			...current,
+			page: 1,
+			sort: key,
+			dir: current.sort === key && 'asc' === current.dir ? 'desc' : 'asc',
+		} ) );
+	};
+
+	const changeSortDirection = () => {
+		if ( ! query.sort ) {
+			return;
+		}
+
+		setQuery( ( current ) => ( { ...current, page: 1, dir: 'asc' === current.dir ? 'desc' : 'asc' } ) );
+	};
+
+	const sortLabel = ( key ) => `${ strings.sortBy || '按列排序' }：${ 'bytes' === key ? strings.objectsLabel : strings.timeLabel }`;
+
 	return (
 		<>
 			<PageHead head={ head } />
@@ -546,6 +567,7 @@ export default function App( { boot } ) {
 				</p>
 			) : null }
 			<div className="card-grid" data-sakura-layout="files-queue" data-sakura-group="main">
+					{ capsCard.id ? <CapsMatrix card={ capsCard } rest={ config } strings={ strings } /> : null }
 				<Card card={ queueCard }>
 					<div className="toolbar" role="search">
 						<label className="toolbar__field">
@@ -579,15 +601,55 @@ export default function App( { boot } ) {
 						</button>
 					</div>
 
+					<div className="table-sort">
+						<label className="table-sort__label" htmlFor="sakura-requests-sort">{ strings.sortLabel || '排序' }</label>
+						<select
+							id="sakura-requests-sort"
+							className="table-sort__select"
+							value={ query.sort }
+							onChange={ ( event ) => {
+								const key = event.target.value;
+								if ( key !== query.sort ) {
+									setQuery( ( current ) => ( { ...current, page: 1, sort: key, dir: 'asc' } ) );
+								}
+							} }
+							disabled={ loading }
+						>
+							<option value="">{ strings.sortDefault || '默认顺序' }</option>
+							<option value="bytes">{ strings.objectsLabel }</option>
+							<option value="created">{ strings.timeLabel }</option>
+						</select>
+						<button
+							type="button"
+							className="table-sort__direction"
+							onClick={ changeSortDirection }
+							disabled={ loading || ! query.sort }
+							aria-label={ strings.sortDirection || '排序方向' }
+						>
+							<span aria-hidden="true">{ query.sort ? ( 'asc' === query.dir ? '↑' : '↓' ) : '↕' }</span>
+							{ query.sort ? ( 'asc' === query.dir ? strings.sortAscending : strings.sortDescending ) : strings.sortDefault }
+						</button>
+					</div>
+
 					<div className="table-scroll" hidden={ ! loading && rows.length === 0 }>
 						<table className="table table--responsive sakura-files-table">
 							<thead>
 								<tr>
 									<th scope="col">{ strings.idLabel }</th>
 									<th scope="col">{ strings.userLabel }</th>
-									<th scope="col">{ strings.objectsLabel }</th>
+									<th scope="col" aria-sort={ query.sort === 'bytes' ? ( 'asc' === query.dir ? 'ascending' : 'descending' ) : 'none' }>
+										<button type="button" className="table__sort" onClick={ () => changeSort( 'bytes' ) } disabled={ loading } aria-label={ sortLabel( 'bytes' ) } title={ sortLabel( 'bytes' ) }>
+											<span>{ strings.objectsLabel }</span>
+											<span className={ 'table__sort-arrow' + ( query.sort === 'bytes' ? ' is-active' : '' ) } aria-hidden="true">{ query.sort === 'bytes' ? ( 'asc' === query.dir ? '▲' : '▼' ) : '↕' }</span>
+										</button>
+									</th>
 									<th scope="col">{ strings.statusLabel }</th>
-									<th scope="col">{ strings.timeLabel }</th>
+									<th scope="col" aria-sort={ query.sort === 'created' ? ( 'asc' === query.dir ? 'ascending' : 'descending' ) : 'none' }>
+										<button type="button" className="table__sort" onClick={ () => changeSort( 'created' ) } disabled={ loading } aria-label={ sortLabel( 'created' ) } title={ sortLabel( 'created' ) }>
+											<span>{ strings.timeLabel }</span>
+											<span className={ 'table__sort-arrow' + ( query.sort === 'created' ? ' is-active' : '' ) } aria-hidden="true">{ query.sort === 'created' ? ( 'asc' === query.dir ? '▲' : '▼' ) : '↕' }</span>
+										</button>
+									</th>
 									<th scope="col">{ strings.actionsLabel }</th>
 								</tr>
 							</thead>
@@ -773,7 +835,6 @@ export default function App( { boot } ) {
 
 				{ canManageUsers && usersCard.id ? <UsersCard card={ usersCard } rest={ config } strings={ strings } reloadKey={ usersReload } target={ viewUsers } canSanction={ canSanction } canSync={ canSync } /> : null }
 
-				{ capsCard.id ? <CapsMatrix card={ capsCard } rest={ config } strings={ strings } /> : null }
 			</div>
 
 			{ detail ? (

@@ -1769,16 +1769,23 @@ final class Index_Repository {
 	 * @param int    $days       Modified within N days.
 	 * @param string $cursor     Opaque cursor: object key when searching, hash otherwise.
 	 * @param int    $limit      Rows.
+	 * @param string $sort       '', name, size or mtime.
+	 * @param string $dir        asc|desc.
+	 * @param int    $offset     Rows to skip when sorted.
 	 * @return array<string,mixed> Rows, the next cursor, and `matched`: how many
 	 *                             rows the filters match across all pages (null
 	 *                             when there is nothing to filter or when this
 	 *                             is not the first page).
 	 */
-	public function page( string $profile_id, string $status = 'all', string $search = '', string $type = 'all', int $days = 0, string $cursor = '', int $limit = 50 ): array {
+	public function page( string $profile_id, string $status = 'all', string $search = '', string $type = 'all', int $days = 0, string $cursor = '', int $limit = 50, string $sort = '', string $dir = 'asc', int $offset = 0 ): array {
 		global $wpdb;
 		$limit  = max( 1, min( 200, $limit ) );
-		$search    = Search_Term::normalize( $search );
-		$by_key    = '' !== $search;
+		$search = Search_Term::normalize( $search );
+		$sort   = in_array( $sort, array( 'name', 'size', 'mtime' ), true ) ? $sort : '';
+		$dir    = 'desc' === strtolower( $dir ) ? 'DESC' : 'ASC';
+		$offset = max( 0, $offset );
+		$sorted = '' !== $sort;
+		$by_key = '' !== $search;
 		$by_recent = $days > 0 && $this->recent_ready();
 		$bucket    = $this->bucket( $profile_id );
 		if ( '' === $bucket ) {
@@ -1789,8 +1796,8 @@ final class Index_Repository {
 				'matched' => null,
 			);
 		}
-		$where     = array( 'target_hash=%s' );
-		$args   = array( $bucket );
+		$where = array( 'target_hash=%s' );
+		$args  = array( $bucket );
 
 		if ( 'all' !== $status && in_array( $status, array( 'synced', 'pending', 'failed', 'remote', 'mismatch', 'ignored' ), true ) ) {
 			$where[] = 'status=%s';
@@ -1820,7 +1827,9 @@ final class Index_Repository {
 		$filter_where = $where;
 		$filter_args  = $args;
 
-		if ( '' !== $cursor ) {
+		// A sorted page is offset-based: keyset cursors only describe the default
+		// order, and offset keeps the three display columns correct across pages.
+		if ( ! $sorted && '' !== $cursor ) {
 			if ( $by_recent ) {
 				$boundary = Keyset_Cursor::decode_recent( $cursor );
 				if ( null !== $boundary ) {
@@ -1844,7 +1853,19 @@ final class Index_Repository {
 			}
 		}
 
-		if ( $by_recent ) {
+		if ( $sorted ) {
+			if ( 'name' === $sort ) {
+				$order = "object_key {$dir}, object_key_hash ASC";
+			} elseif ( 'size' === $sort ) {
+				// The table's size cell is local_size; cloud-only rows show "—" and
+				// sort as zero, matching what the reader can actually compare.
+				$order = "local_size {$dir}, object_key_hash ASC";
+			} else {
+				// Row mtime is max(local_mtime, remote_mtime); use the same expression.
+				$order = "GREATEST(COALESCE(local_mtime, '1970-01-01 00:00:00'), COALESCE(remote_mtime, '1970-01-01 00:00:00')) {$dir}, object_key_hash ASC";
+			}
+			$force = '';
+		} elseif ( $by_recent ) {
 			$order = 'recent_at DESC, object_key_hash DESC';
 			$force = ' FORCE INDEX (target_recent)';
 		} else {
@@ -1852,10 +1873,14 @@ final class Index_Repository {
 			$force = '';
 		}
 		$args[] = $limit + 1;
-		$sql    = "SELECT id,profile_id,object_key,kind,local_path,local_size,remote_size,local_mtime,remote_mtime,recent_at,status,error_code,error_message,scan_id,seen_local,seen_remote,updated_at
-			FROM {$this->index}{$force} WHERE " . implode( ' AND ', $where ) . " ORDER BY {$order} LIMIT %d";
-		$rows   = $wpdb->get_results( $wpdb->prepare( $sql, $args ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Where is built with placeholders.
-		$rows   = is_array( $rows ) ? $rows : array();
+		$suffix = $sorted ? ' LIMIT %d OFFSET %d' : ' LIMIT %d';
+		if ( $sorted ) {
+			$args[] = $offset;
+		}
+		$sql = "SELECT id,profile_id,object_key,kind,local_path,local_size,remote_size,local_mtime,remote_mtime,recent_at,status,error_code,error_message,scan_id,seen_local,seen_remote,updated_at
+			FROM {$this->index}{$force} WHERE " . implode( ' AND ', $where ) . " ORDER BY {$order}{$suffix}";
+		$rows = $wpdb->get_results( $wpdb->prepare( $sql, $args ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Where is built with placeholders.
+		$rows = is_array( $rows ) ? $rows : array();
 		$has_more = count( $rows ) > $limit;
 		if ( $has_more ) {
 			array_pop( $rows );
@@ -1864,7 +1889,7 @@ final class Index_Repository {
 		// Rows matching the filters, across all pages. Only the first page of a
 		// filtered list needs it; an unfiltered list already knows its total.
 		$matched = null;
-		if ( '' === $cursor && count( $filter_where ) > 1 ) {
+		if ( 0 === $offset && '' === $cursor && count( $filter_where ) > 1 ) {
 			$count_sql = "SELECT COUNT(*) FROM {$this->index} WHERE " . implode( ' AND ', $filter_where );
 			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name comes from Schema; the where clause is built with placeholders.
 			$matched = (int) $wpdb->get_var( $wpdb->prepare( $count_sql, $filter_args ) );
@@ -1876,7 +1901,7 @@ final class Index_Repository {
 		}
 
 		$next = '';
-		if ( $has_more && $rows ) {
+		if ( $has_more && $rows && ! $sorted ) {
 			$last = $rows[ count( $rows ) - 1 ];
 			if ( $by_recent ) {
 				$next = Keyset_Cursor::from_recent( (string) $last['recent_at'], hash( 'sha256', (string) $last['object_key'], true ) );

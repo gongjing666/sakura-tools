@@ -83,7 +83,7 @@ export default function App( { boot } ) {
 		setError( '' );
 	}, [] );
 
-	const load = useCallback( async () => {
+	const load = useCallback( async ( overrides ) => {
 		if ( inflight.current ) {
 			return;
 		}
@@ -100,8 +100,8 @@ export default function App( { boot } ) {
 					per_page: perPage,
 					sort: latest.current.sort.key,
 					dir: latest.current.sort.dir,
-					upage: ( uploadRef.current.activity || {} ).page || 1,
-					uper_page: upPerPage,
+					upage: ( overrides && overrides.upage ) || ( uploadRef.current.activity || {} ).page || 1,
+					uper_page: ( overrides && overrides.uper_page ) || upPerPage,
 				},
 				strings,
 				controller.signal
@@ -369,7 +369,7 @@ export default function App( { boot } ) {
 
 		setUpload( ( current ) => ( { ...current, activity: { ...( current.activity || {} ), page: target } } ) );
 		setBusy( 'upload-page' );
-		load().finally( () => setBusy( '' ) );
+		load( { upage: target } ).finally( () => setBusy( '' ) );
 	};
 
 	const onUploadPerPage = ( size ) => {
@@ -379,6 +379,8 @@ export default function App( { boot } ) {
 
 		setUpPerPage( Number( size ) );
 		setUpload( ( current ) => ( { ...current, activity: { ...( current.activity || {} ), page: 1 } } ) );
+		setBusy( 'upload-page' );
+		load( { upage: 1, uper_page: Number( size ) } ).finally( () => setBusy( '' ) );
 	};
 
 	const drop = ( ids ) => {

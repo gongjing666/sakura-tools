@@ -43,7 +43,7 @@ export default function App( { boot } ) {
 	const [ error, setError ] = useState( '' );
 	const [ failures, setFailures ] = useState( 0 );
 	const [ upload, setUpload ] = useState( data.upload || {} );
-	const [ upPerPage, setUpPerPage ] = useState( ( data.upload || {} ).per_page || 25 );
+	const [ upPerPage, setUpPerPage ] = useState( ( ( data.upload || {} ).activity || {} ).per_page || 25 );
 	const [ dropIds, setDropIds ] = useState( null );
 	const baseline = useRef( {
 		done: ( initial.counts || {} ).done || 0,

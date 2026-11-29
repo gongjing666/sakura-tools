@@ -1,0 +1,104 @@
+=== Sakura Tools ===
+Contributors: nboke
+Tags: image optimization, webp, avif, imagick, media library
+Requires at least: 6.4
+Tested up to: 7.1.5
+Requires PHP: 8.2
+Stable tag: 1.31.1
+License: GPLv2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+
+Sakura Tools splits image compression, thumbnail control, media library clean-up and S3 cloud storage into independent modules: enable what you need, disable the rest, and settings and data stay out of each other's way.
+
+== Description ==
+
+Sakura Tools is for sites that want to stay in control of how images are handled:
+
+* Compress images automatically on upload, or convert them to WebP / AVIF, or keep the original format.
+* Decide which thumbnail sizes are generated; unused sizes stop being created, saving disk space.
+* Back up originals before processing, with single-image restore, and check whether the backup directory is reachable from the web.
+* Filter the media library by format, batch-optimize, and watch the progress.
+* Optionally mirror images to S3-compatible cloud storage (Cloudflare R2, MinIO, and others).
+* The object storage module also ships link rewriting and cost estimation: after moving to a new storage domain, rewrite the old attachment URLs in the database in bulk (with a ledger and one-click rollback), and compare monthly bills across 10 providers by storage, traffic and request volume.
+* Optionally append size parameters to thumbnail URLs, and use different sizes for lists, sidebars and post content.
+* The System screen reports PHP-FPM runtime parameters, image engine and extension status, and lets you adjust card surface colour, corner radius and border, so you can confirm the environment before enabling features.
+* User file space: virtual folders, storage quotas and upload permissions for contributors. Deletion must go through request → review → confirmed execution in the admin, and the media library shows ownership, usage and request status. The content area of all 15 admin tabs is rendered by React 19 islands.
+
+== Installation ==
+
+1. Upload the `sakura-tools` directory to `/wp-content/plugins/`, or install the release zip through Plugins → Add New → Upload Plugin.
+2. Activate the plugin on the Plugins screen.
+3. Open Sakura Tools → System → Environment check to confirm PHP and the image engine, then configure processing mode and formats under Image → Rules.
+4. We recommend confirming on Image → Backup that the backup directory is not directly reachable from the web.
+
+== Frequently Asked Questions ==
+
+= Which image component do I need? =
+
+Imagick is preferred and GD is the fallback. AVIF output requires server support; when it is unavailable the plugin reports the failure explicitly rather than pretending it worked.
+
+= Will backups take a lot of space? =
+
+You can set a retention period and a size ceiling under Backup, and clean up manually. Once backups are cleared, images that were already optimized can no longer be restored.
+
+= Can other people download my original backups directly? =
+
+The plugin writes an access-restriction file into the backup directory, but only Apache reads it. Nginx, OpenResty, IIS, Caddy and PHP's built-in server all ignore it, so you need to deny that path in your site configuration. After deploying:
+
+* Apache: no extra work; the restriction takes effect automatically;
+* Nginx / OpenResty: deny the path in the site configuration, for example `location ^~ /wp-content/uploads/sakura-imgopt-backup/ { deny all; }`, then reload;
+* IIS / Caddy: deny the same path in the site configuration.
+
+The Backup screen has a "check public exposure" button: it really requests a file inside the backup directory (preferring an existing backup, or writing and deleting a temporary file when the directory is empty). If the file can be downloaded, the directory is reported as exposed; a 401/403/404/410 response is treated as protected.
+
+= Is multisite supported? =
+
+Yes. Each site keeps its own settings, statistics and upload directory. On uninstall the sync index and queue tables are always dropped; settings, cloud credentials, statistics and backup files are kept by default, and are removed site by site only when "delete data on uninstall" is enabled under Backup → Automatic cleanup.
+
+= How are cloud storage credentials stored? =
+
+The access key and secret are encrypted before being written to the database. Neither the UI nor the source code shows them. We recommend setting a fixed encryption key in your site configuration; after changing the encryption key or the site security salts, the credentials must be entered again.
+
+= Are the files in the file space public? =
+
+Yes. A successful upload returns a standard attachment URL (`wp_get_attachment_url()`). Once cloud storage takes over, that becomes a direct link on the storage / CDN domain, for example `https://bf.example.com/wp-content/uploads/2026/11/xxx.webp`.
+
+Filenames consist of a timestamp and a random string, so they cannot be guessed by pattern; but **anyone holding the link can open it without logging in**. Links can be shared, recorded in access logs, or forwarded off-site, and the plugin does not authenticate each request. We recommend:
+
+* enabling hotlink protection (Referer allow-list) on the storage / CDN side to reduce embedding by other sites;
+* keeping genuinely private documents (contracts, ID scans, internal material) out of the file space — it is meant for post images and public attachments;
+* for files that must stay private, use storage you control with your own authentication, or leave "delete local file after upload" disabled.
+
+= Are paid downloads through my theme still safe when I use cloud storage? =
+
+Not completely. Attachment download buttons in themes such as Zibll usually validate the purchase state and nonce first, then check whether the link falls under the site's own `uploads/` directory:
+
+* While the file is still local, PHP streams it out and the permission check is effective;
+* Once cloud storage has taken over and the local copy has been deleted, the theme cannot resolve a local path and degrades to a 302 redirect to the storage / CDN URL — **the purchase check is effectively bypassed**.
+
+The plugin does not intercept that redirect today. When a real need for both direct-link protection and purchase validation appears, the intended direction is to intercept the download before the theme does and have the plugin proxy the output or issue a short-lived presigned URL. Meanwhile, disable "delete local file after upload" so files stay local if you need that layer.
+
+== Screenshots ==
+
+The plugin's screens are in Chinese at present. An English localisation is not shipped yet; the admin UI is rendered from server-side strings, so an English release is possible once a translation is contributed.
+
+== Changelog ==
+
+= 1.31.1 =
+
+* Fix: the "suggested next step" line in the sanction dialog sat flush against the dialog's left edge. It was rendered as a field hint with no horizontal padding; it is now a dialog-level note (caption plus body) sharing the fields' gutter (18px at 782px and below). All three ladder messages verified.
+* Fix: the typed-confirmation input for permanent bans was 4px left of the fields. `.dialog__gate` pads 22px to compensate for `.dialog__body`'s 26px in the shared `confirm()`, but in this dialog it is a sibling of the form grid; the padding is now scoped to this dialog and `confirm()`'s geometry is untouched.
+* Fix: copy key split — `sanctionSuggestLabel` added and `sanctionSuggest` reduced to a bare `{reason}` placeholder, so the note no longer reads "suggested next step: recommendation: …". Key names do not break existing values; no data, route or hook changes.
+* Docs: 23 references pointed at a non-existent `assets/ui/src/files-queue/` directory (that is the page id; the directory is `files-review/`) and are corrected; UI rules gained a section on padding for form dialogs.
+* Chore: internal hosts and absolute paths in tests and helper SQL replaced with placeholders. No runtime behaviour changes.
+* Tests: 1021 tests / 4638 assertions / 5 skipped; PHPStan level 5 clean; PHPCS and PHPCompatibility both 0 errors / 0 warnings.
+
+= 1.31.0 =
+
+For the full changelog of previous versions, see README.md and the releases page. Entries before 1.31.1 are maintained in Chinese in the canonical readme.txt.
+
+== Upgrade Notice ==
+
+= 1.31.1 =
+
+Layout fix for the sanction dialog under File space → Users & review, plus documentation corrections. No data, route or hook changes; no migration needed.

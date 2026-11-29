@@ -14,7 +14,7 @@
 ![React](https://img.shields.io/badge/React-19.3.1-61dafb?style=flat-square&logo=react&logoColor=white)
 [![License](https://img.shields.io/badge/license-GPL--2.0--or--later-e85d8b?style=flat-square)](LICENSE)
 
-[功能](#功能) · [架构](#架构一览) · [安装](#安装) · [快速开始](#快速开始) · [后台导航](#后台导航) · [文档](#文档) · [开发](#开发)
+[English](README.en.md) · [功能](#功能) · [架构](#架构一览) · [安装](#安装) · [快速开始](#快速开始) · [后台导航](#后台导航) · [文档](#文档) · [开发](#开发)
 
 </div>
 
@@ -284,6 +284,7 @@ git clone https://github.com/gongjing666/sakura-tools.git
 | [代码结构文档](docs/sakura-tools-代码结构-1.28.3.md) | 文件树、类职责、依赖矩阵、钩子分布；生成物停在 1.28.3，1.28.4–1.31.1 新增类以 `src/` 为准 |
 | [DECISIONS.md](DECISIONS.md) | 关键设计取舍与已知边界，记录「为什么」而不是「现在有什么」 |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | 环境、提交前必跑的命令、提交信息与 PR 要求 |
+| [README.en.md](README.en.md) | 英文版 README：功能、安装、数据与安全边界、开发与贡献 |
 
 十四篇开发规则各自覆盖一块，边界不重叠：
 

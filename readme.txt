@@ -6,7 +6,7 @@ Tested up to: 7.1.5
 Requires PHP: 8.2
 Stable tag: 1.31.1
 License: GPLv2 or later
-License URI: https://path.gnu.org/licenses/gpl-2.0.html
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
 樱花工具箱把图片压缩、缩略图控制、媒体库整理和 S3 云存储拆成独立模块：需要的开，不需要的关，设置与数据互不影响。
 

@@ -136,7 +136,9 @@ rm -f \
 	"$PLUGIN/PROJECT-CARDS.md" \
 	"$PLUGIN/CONTRIBUTING.md" \
 	"$PLUGIN/SECURITY.md" \
-	"$PLUGIN/CODE_OF_CONDUCT.md"
+	"$PLUGIN/CODE_OF_CONDUCT.md" \
+	"$PLUGIN/readme.en.txt" \
+	"$PLUGIN/README.en.md"
 
 if [ -d "$PLUGIN/vendor" ]; then
 	find "$PLUGIN/vendor" -mindepth 1 -maxdepth 1 ! -name s3 -exec rm -rf {} +

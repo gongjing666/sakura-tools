@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
-  - name: 安全漏洞（请勿公开）
+  - name: 安全漏洞（请勿公开）/ Security vulnerability (private)
     url: https://github.com/gongjing666/sakura-tools/security/advisories/new
-    about: 走 GitHub 私有报告通道，不要开公开 issue。
-  - name: 使用问题先看文档
-    url: https://github.com/gongjing666/sakura-tools#快速开始
-    about: 安装、后台导航、对象存储配置与安全边界都写在 README 里。
+    about: 走 GitHub 私有报告通道，不要开公开 issue。Please use the private advisory channel, not a public issue.
+  - name: 使用与安装问题先看文档 / Usage and setup questions
+    url: https://github.com/gongjing666/sakura-tools/blob/main/README.md
+    about: 安装、后台导航、对象存储配置与安全边界写在 README 里；英文见 README.en.md。Setup, admin navigation, S3 configuration and data boundaries are documented there.

@@ -2235,3 +2235,18 @@
 	font-size: 13px;
 	color: var(--g-muted);
 }
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-upload__count {
+	margin-left: 8px;
+	font-size: 12px;
+	font-weight: 400;
+	color: var(--g-muted);
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table__sub {
+	display: block;
+	margin-top: 2px;
+	font-size: 11.5px;
+	color: var(--g-muted);
+	word-break: break-word;
+}

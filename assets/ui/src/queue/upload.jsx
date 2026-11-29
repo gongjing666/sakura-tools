@@ -63,6 +63,7 @@ export default function UploadQueue( { upload, strings, onRelease, onRetry, busy
 	const copy = strings.upload || {};
 	const held = upload.held || [];
 	const failed = upload.failed || [];
+	const activity = upload.activity || {};
 	const counts = upload.counts || {};
 	const [ confirm, setConfirm ] = useState( null );
 
@@ -123,6 +124,49 @@ export default function UploadQueue( { upload, strings, onRelease, onRetry, busy
 					</table>
 				) : (
 					<p className="queue-empty">{ copy.empty || '没有失败的上传。' }</p>
+				) }
+			</section>
+
+
+			<section className="queue-upload__section">
+				<h3 className="queue-upload__title">
+					{ copy.activityTitle || '最近上传' }
+					<span className="queue-upload__count">
+						{ ( copy.activityTotal || '共 %s 条 · 成功 %s · 失败 %s' )
+							.replace( '%s', String( activity.total || 0 ) )
+							.replace( '%s', String( activity.ok || 0 ) )
+							.replace( '%s', String( activity.fail || 0 ) ) }
+					</span>
+				</h3>
+
+				{ activity.rows && activity.rows.length ? (
+					<table className="queue-table">
+						<thead>
+							<tr>
+								<th>{ copy.colObject || '对象' }</th>
+								<th>{ copy.colSize || '大小' }</th>
+								<th>{ copy.colState || '状态' }</th>
+								<th>{ copy.colDuration || '耗时' }</th>
+								<th>{ copy.colTime || '时间' }</th>
+							</tr>
+						</thead>
+						<tbody>
+							{ activity.rows.map( ( row ) => (
+								<tr key={ row.id }>
+									<td>
+										<code title={ row.key }>{ row.name }</code>
+										{ row.result !== 'ok' && row.error ? <span className="queue-table__sub">{ row.error }</span> : null }
+									</td>
+									<td>{ row.size_label }</td>
+									<td><span className={ 'badge badge--' + ( row.tone || 'neutral' ) }>{ row.result_label }</span></td>
+									<td>{ row.duration_label }</td>
+									<td>{ row.time_label }</td>
+								</tr>
+							) ) }
+						</tbody>
+					</table>
+				) : (
+					<p className="queue-empty">{ copy.activityEmpty || '还没有上传记录。' }</p>
 				) }
 			</section>
 

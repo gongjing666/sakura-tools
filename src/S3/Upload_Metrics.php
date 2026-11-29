@@ -208,6 +208,64 @@ final class Upload_Metrics {
 	}
 
 	/**
+	 * One page of raw upload events, newest first.
+	 *
+	 * snapshot() is a rollup: it answers "how many, how fast" but cannot show
+	 * which objects moved. The queue-control page needs the rows themselves, so
+	 * this reads the same table without touching the rollup bookkeeping.
+	 *
+	 * @param int    $page     1-based page.
+	 * @param int    $per_page Rows per page, clamped to 25/50/100.
+	 * @param string $result   Filter: all|ok|fail|dead.
+	 * @return array{rows:array<int,array<string,mixed>>,total:int,ok:int,fail:int}
+	 */
+	public function recent( int $page = 1, int $per_page = 25, string $result = 'all' ): array {
+		self::maybe_install();
+
+		global $wpdb;
+
+		$table    = self::table_name();
+		$per_page = in_array( $per_page, array( 25, 50, 100 ), true ) ? $per_page : 25;
+		$page     = max( 1, $page );
+		$result   = in_array( $result, array( 'ok', 'fail', 'dead' ), true ) ? $result : 'all';
+
+		$where = '';
+		if ( 'all' !== $result ) {
+			$where = $wpdb->prepare( ' WHERE result = %s', $result );
+		}
+
+		$total = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table}{$where}" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed table name; filter is prepared above.
+		$pages = max( 1, (int) ceil( $total / $per_page ) );
+		$page  = min( $page, $pages );
+
+		$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed table name; filter is prepared above.
+			$wpdb->prepare(
+				"SELECT id, created_at, user_id, attachment_id, object_key, result, error_message, bytes, duration_ms, profile_id FROM {$table}{$where} ORDER BY id DESC LIMIT %d OFFSET %d",
+				$per_page,
+				( $page - 1 ) * $per_page
+			),
+			'ARRAY_A'
+		);
+
+		$counts = $wpdb->get_results( "SELECT result, COUNT(*) AS n FROM {$table} GROUP BY result", ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed table name.
+		$by     = array( 'ok' => 0, 'fail' => 0, 'dead' => 0 );
+		foreach ( (array) $counts as $row ) {
+			$key = (string) ( $row['result'] ?? '' );
+			if ( isset( $by[ $key ] ) ) {
+				$by[ $key ] = (int) $row['n'];
+			}
+		}
+
+		return array(
+			'rows'  => is_array( $rows ) ? $rows : array(),
+			'total' => $total,
+			'page'  => $page,
+			'pages' => $pages,
+			'ok'    => $by['ok'],
+			'fail'  => $by['fail'] + $by['dead'],
+		);
+	}
+	/**
 	 * Build the read model used by the admin card, CLI and Prometheus.
 	 *
 	 * Queue counters are deliberately absent: the asynchronous upload queue was

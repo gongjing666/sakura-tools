@@ -26,6 +26,7 @@ use Sakura\ImageOptimizer\S3\Delete_Jobs;
 use Sakura\ImageOptimizer\S3\Delete_Batch;
 use Sakura\ImageOptimizer\S3\Remote_Operation_Guard;
 use Sakura\ImageOptimizer\S3\Sync_Status;
+use Sakura\ImageOptimizer\S3\Upload_Metrics;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -260,12 +261,66 @@ final class Queue_Payload {
 				'blocked' => count( array_unique( array_column( $pending, 'key' ) ) ),
 			),
 			'gate'    => ( new \Sakura\ImageOptimizer\S3\Options() )->reconcile_pending(),
+			// The two blocks above only exist while something is wrong. A screen
+			// that says nothing after a successful upload is what made this card
+			// read as an empty shell, so the event log is part of the snapshot.
+			'activity' => $this->upload_activity(),
 			// Empty when the reservation ledger is readable. Otherwise the block
 			// says so instead of rendering "0 待核对" and looking healthy.
 			'guard_error' => $guard_error,
 			// Uploads and deletes are separate engines: pointing this at the
 			// sync route keeps the retry button from rearranging delete rows.
 			'retry_url' => esc_url_raw( rest_url( Storage_Controller::NS . '/storage/sync/retry' ) ),
+		);
+	}
+	/**
+	 * Recent upload events, newest first.
+	 *
+	 * reads the same table the metrics rollup uses, so a row appears here the
+	 * moment the transfer is recorded and disappears on the same retention
+	 * schedule. upload_snapshot() only lists what is still broken; this is the
+	 * full log, and the only place a successful transfer is visible.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function upload_activity(): array {
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only screen state.
+		$result = isset( $_GET['uresult'] ) ? sanitize_key( wp_unslash( (string) $_GET['uresult'] ) ) : 'all';
+		$page   = isset( $_GET['upaged'] ) ? max( 1, absint( wp_unslash( $_GET['upaged'] ) ) ) : 1;
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+
+		$data = ( new Upload_Metrics() )->recent( $page, 25, $result );
+
+		$rows = array();
+		foreach ( (array) ( $data['rows'] ?? array() ) as $row ) {
+			$created = $this->timestamp( (string) ( $row['created_at'] ?? '' ) );
+			$bytes   = max( 0, (int) ( $row['bytes'] ?? 0 ) );
+			$ms      = max( 0, (int) ( $row['duration_ms'] ?? 0 ) );
+			$state   = (string) ( $row['result'] ?? 'fail' );
+
+			$rows[] = array(
+				'id'             => (int) ( $row['id'] ?? 0 ),
+				'key'            => (string) ( $row['object_key'] ?? '' ),
+				'name'           => wp_basename( (string) ( $row['object_key'] ?? '' ) ),
+				'attachment_id'  => (int) ( $row['attachment_id'] ?? 0 ),
+				'result'         => $state,
+				'result_label'   => 'ok' === $state ? __( '已上传', 'sakura-imgopt' ) : ( 'dead' === $state ? __( '已放弃', 'sakura-imgopt' ) : __( '失败', 'sakura-imgopt' ) ),
+				'tone'           => 'ok' === $state ? 'ok' : 'bad',
+				'size_label'     => $bytes > 0 ? size_format( $bytes ) : '—',
+				'duration_label' => $ms > 0 ? sprintf( /* translators: %s: milliseconds. */ __( '%s ms', 'sakura-imgopt' ), number_format_i18n( $ms ) ) : '—',
+				'time_label'     => $created > 0 ? $this->date_label( 'm-d H:i:s', $created ) : '—',
+				'error'          => (string) ( $row['error_message'] ?? '' ),
+			);
+		}
+
+		return array(
+			'rows'   => $rows,
+			'total'  => (int) ( $data['total'] ?? 0 ),
+			'ok'     => (int) ( $data['ok'] ?? 0 ),
+			'fail'   => (int) ( $data['fail'] ?? 0 ),
+			'page'   => (int) ( $data['page'] ?? 1 ),
+			'pages'  => (int) ( $data['pages'] ?? 1 ),
+			'filter' => in_array( $result, array( 'ok', 'fail', 'dead' ), true ) ? $result : 'all',
 		);
 	}
 	/**
@@ -399,6 +454,12 @@ final class Queue_Payload {
 				'releaseConfirm' => __( '确认解除', 'sakura-imgopt' ),
 				'releasedTitle' => __( '已解除', 'sakura-imgopt' ),
 				'retriedTitle' => __( '已重排上传', 'sakura-imgopt' ),
+				'activityTitle'  => __( '最近上传', 'sakura-imgopt' ),
+				/* translators: 1: total rows, 2: successful rows, 3: failed rows. */
+				'activityTotal'  => __( '共 %1$s 条 · 成功 %2$s · 失败 %3$s', 'sakura-imgopt' ),
+				'activityEmpty'  => __( '还没有上传记录。', 'sakura-imgopt' ),
+				'colDuration'    => __( '耗时', 'sakura-imgopt' ),
+				'colTime'        => __( '时间', 'sakura-imgopt' ),
 			),
 			'failed'           => __( '请求失败，请稍后重试。', 'sakura-imgopt' ),
 			'network'          => __( '网络请求失败，服务器没有响应。', 'sakura-imgopt' ),

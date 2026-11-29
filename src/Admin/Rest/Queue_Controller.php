@@ -142,10 +142,17 @@ final class Queue_Controller {
 				),
 				// The upload pager rides the same poll: one request keeps both
 				// blocks consistent, and paging uploads never reloads the page.
-				'upload'   => $payload->upload_page(
-					max( 1, (int) $request->get_param( 'upage' ) ),
-					in_array( (int) $request->get_param( 'uper_page' ), array( 25, 50, 100 ), true ) ? (int) $request->get_param( 'uper_page' ) : 25,
-					sanitize_key( (string) $request->get_param( 'uresult' ) )
+				// Shaped exactly like upload_snapshot() so the client merges it into
+				// the same state: only `activity` changes, held/failed stay put.
+				'upload'   => array_merge(
+					$payload->upload_snapshot(),
+					array(
+						'activity' => $payload->upload_page(
+							max( 1, (int) $request->get_param( 'upage' ) ),
+							in_array( (int) $request->get_param( 'uper_page' ), array( 25, 50, 100 ), true ) ? (int) $request->get_param( 'uper_page' ) : 25,
+							sanitize_key( (string) $request->get_param( 'uresult' ) )
+						),
+					)
 				),
 			)
 		);

@@ -1647,7 +1647,7 @@ v1.5.0 之前，首次上传在 `add_attachment`/`shutdown` 里同步执行。S3
 
 用户问「服务器上的 MeiliSearch 能不能加速文件检索」。评估结论是**暂不接入**，理由与触发条件如下（详细版见 `DECISIONS.md`「不接入 MeiliSearch 做文件检索」）。
 
-**本机实例（只读探测）**：meilisearch 1.55.0，`/path/to/MeiliSearch/`，仅监听 `127.0.0.1:7700`，RSS ≈736MB；nginx 以 `ms.example.com` 公网反代、靠 master key 鉴权；仅有 `www_nboke_com_posts`（41 文档，文章搜索在用）一个有效索引；`/etc/systemd/system` 无 unit，重启不自动拉起。
+**本机实例（只读探测）**：meilisearch 1.55.0，`/path/to/MeiliSearch/`，仅监听 `127.0.0.1:7700`，RSS ≈736MB；nginx 以 `ms.example.com` 公网反代、靠 master key 鉴权；仅有 `www.example.com_posts`（41 文档，文章搜索在用）一个有效索引；`/etc/systemd/system` 无 unit，重启不自动拉起。
 
 **决定性的一条是语义，不是速度**：
 

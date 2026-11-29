@@ -1,9 +1,9 @@
 # 抽奖中心迁移设计：从 zibll-site-enhance 到樱花工具箱「子比增强」
 
-> 状态：设计定稿，待实现（本轮不改代码）  
-> 日期：2026-11-28  
-> 来源：/path/to/wordpress/wp-content/plugins/zibll-site-enhance（v2.66.1，DB schema 2.4.1）  
-> 目标：sakura-tools（基线 1.30.1，PHP 8.2+，WordPress 6.4+）  
+> 状态：设计定稿，待实现（本轮不改代码）
+> 日期：2026-11-28
+> 来源：/path/to/wordpress/wp-content/plugins/zibll-site-enhance（v2.66.1，DB schema 2.4.1）
+> 目标：sakura-tools（基线 1.30.1，PHP 8.2+，WordPress 6.4+）
 > 已定决策：全量迁入；16 张表改名为 sakura_lottery_*；子比增强下新增 3 个页签；配置用新 option、不迁旧值。
 
 ## 0. 摘要

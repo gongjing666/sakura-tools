@@ -2250,3 +2250,66 @@
 	color: var(--g-muted);
 	word-break: break-word;
 }
+
+/* The upload log reuses the delete queue's table look. Core WP styles give
+ * table cells a fixed percentage width, which let the object column eat the
+ * whole row; an explicit table-layout keeps the five columns proportional. */
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table {
+	width: 100%;
+	table-layout: fixed;
+	border-collapse: collapse;
+	font-size: 12.5px;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table th,
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table td {
+	padding: 8px 10px;
+	text-align: left;
+	vertical-align: top;
+	border-bottom: 1px solid var(--g-line-soft);
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table th {
+	font-size: 11.5px;
+	font-weight: 600;
+	color: var(--g-muted);
+	white-space: nowrap;
+}
+
+/* Object first and widest; the fixed numeric columns stay readable. */
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table th:nth-child(1),
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table td:nth-child(1) {
+	width: 46%;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table th:nth-child(2),
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table td:nth-child(2) {
+	width: 10%;
+	white-space: nowrap;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table th:nth-child(3),
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table td:nth-child(3) {
+	width: 10%;
+	white-space: nowrap;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table th:nth-child(4),
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table td:nth-child(4) {
+	width: 12%;
+	white-space: nowrap;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table th:nth-child(5),
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table td:nth-child(5) {
+	width: 22%;
+	white-space: nowrap;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table code {
+	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 12px;
+}

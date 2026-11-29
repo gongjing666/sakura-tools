@@ -10,6 +10,25 @@ import { useState } from 'react';
 import { Dialog } from '../shared/Dialog.jsx';
 
 /**
+ * Substitute positional placeholders (%1$s, %2$s …).
+ *
+ * The payload keeps gettext's numbered placeholders because the server also
+ * writes them for translators; a plain sequential replace would leave the
+ * literal %1$s on screen, which is exactly what a naive replace already did.
+ *
+ * @param {string} text   Template.
+ * @param {Array}  values Values in positional order.
+ * @return {string} Filled text.
+ */
+function fill( text, values ) {
+	return String( text ).replace( /%(\d+)\$s/g, ( match, index ) => {
+		const value = values[ Number( index ) - 1 ];
+
+		return value === undefined ? match : String( value );
+	} );
+}
+
+/**
  * One held reservation.
  *
  * @param {Object}   props        Props.
@@ -132,10 +151,11 @@ export default function UploadQueue( { upload, strings, onRelease, onRetry, busy
 				<h3 className="queue-upload__title">
 					{ copy.activityTitle || '最近上传' }
 					<span className="queue-upload__count">
-						{ ( copy.activityTotal || '共 %s 条 · 成功 %s · 失败 %s' )
-							.replace( '%s', String( activity.total || 0 ) )
-							.replace( '%s', String( activity.ok || 0 ) )
-							.replace( '%s', String( activity.fail || 0 ) ) }
+						{ fill( copy.activityTotal || '共 %1$s 条 · 成功 %2$s · 失败 %3$s', [
+							activity.total || 0,
+							activity.ok || 0,
+							activity.fail || 0,
+						] ) }
 					</span>
 				</h3>
 

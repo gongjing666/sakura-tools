@@ -1279,6 +1279,15 @@
 	text-decoration-color: currentColor;
 }
 
+/* On a plugin screen base.css zeroes the 20px #wpcontent gutter so the canvas
+ * can run edge to edge; the notice then keeps a 2px left margin that was only
+ * ever meant to compensate for that gutter, so it hangs off the canvas and reads
+ * as unstyled. Restore the page gutter here instead of changing the shared
+ * margin, which still has to line up with core screens. */
+#wpcontent:has(.sakura-admin) .sakura-admin-notice-root {
+	margin-left: var(--g-grid-gap-x, 20px);
+}
+
 .sakura-admin .notice-inline {
 	margin: 10px 0 0;
 	padding: 9px 12px;

@@ -54,8 +54,8 @@ final class Storage_Routes implements Module {
 		Storage_Controller::register();
 		Sync_Controller::register();
 
-		if ( class_exists( Deletes_Controller::class ) ) {
-			Deletes_Controller::register();
+		if ( class_exists( Queue_Controller::class ) ) {
+			Queue_Controller::register();
 		}
 
 		foreach ( self::CARD_CONTROLLERS as $name ) {

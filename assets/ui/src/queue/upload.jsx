@@ -1,0 +1,144 @@
+/**
+ * The upload-queue block.
+ *
+ * Two lists, one owner each: held reservations first (they block every later
+ * write for their key, so they outrank everything else), then attachments
+ * that failed and are waiting to be resent. Releasing a lock never resends;
+ * that stays a separate, explicit action on the row below it.
+ */
+import { useState } from 'react';
+import { Dialog } from '../shared/Dialog.jsx';
+
+/**
+ * One held reservation.
+ *
+ * @param {Object}   props        Props.
+ * @param {Object}   props.row    Held row.
+ * @param {Function} props.onAsk  Ask to release this row.
+ * @param {Object}   props.strings Payload strings.
+ * @return {JSX.Element} Row.
+ */
+function HeldRow( { row, onAsk, strings } ) {
+	const copy = strings.upload || {};
+
+	return (
+		<div className="queue-held" data-tone={ row.tone || 'warn' }>
+			<div className="queue-held__main">
+				<code className="queue-held__key" title={ row.key }>{ row.key }</code>
+				<div className="queue-held__meta">
+					<span className="badge badge--warn">{ row.state_label }</span>
+					<span>{ row.action_label } · { row.created_label }</span>
+				</div>
+				{ row.error ? <p className="queue-held__error">{ row.error }</p> : null }
+			</div>
+			<div className="queue-held__actions">
+				{ row.releasable ? (
+					<button
+						type="button"
+						className="btn btn--ghost btn--small"
+						onClick={ () => onAsk( row ) }
+					>
+						{ copy.release || '已确认停止，解除' }
+					</button>
+				) : (
+					<span className="queue-held__note">{ copy.inflightHint || '仍在执行中，等它自己结束' }</span>
+				) }
+			</div>
+		</div>
+	);
+}
+
+/**
+ * Upload block.
+ *
+ * @param {Object}   props          Props.
+ * @param {Object}   props.upload   Upload snapshot.
+ * @param {Object}   props.strings  Payload strings.
+ * @param {Function} props.onRelease Release one held row.
+ * @param {Function} props.onRetry   Re-send one attachment.
+ * @param {string}   props.busy     Busy action name.
+ * @return {JSX.Element} Block.
+ */
+export default function UploadQueue( { upload, strings, onRelease, onRetry, busy } ) {
+	const copy = strings.upload || {};
+	const held = upload.held || [];
+	const failed = upload.failed || [];
+	const counts = upload.counts || {};
+	const [ confirm, setConfirm ] = useState( null );
+
+	return (
+		<>
+			<div className="queue-upload__summary">
+				<span className="badge badge--warn">{ ( copy.heldBadge || '待核对 %s' ).replace( '%s', String( counts.held || 0 ) ) }</span>
+				<span className="badge badge--neutral">{ ( copy.failedBadge || '待重传 %s' ).replace( '%s', String( counts.failed || 0 ) ) }</span>
+			</div>
+
+			{ held.length ? (
+				<section className="queue-upload__section">
+					<h3 className="queue-upload__title">{ copy.heldTitle || '待核对（会挡掉该对象之后的写入）' }</h3>
+					{ held.map( ( row ) => (
+						<HeldRow
+							key={ row.hash }
+							row={ row }
+							strings={ strings }
+							onAsk={ ( item ) => setConfirm( item ) }
+						/>
+					) ) }
+				</section>
+			) : null }
+
+			<section className="queue-upload__section">
+				<h3 className="queue-upload__title">{ copy.failedTitle || '失败的上传' }</h3>
+				{ failed.length ? (
+					<table className="queue-table">
+						<thead>
+							<tr>
+								<th>{ copy.colObject || '对象' }</th>
+								<th>{ copy.colSize || '大小' }</th>
+								<th>{ copy.colState || '状态' }</th>
+								<th>{ copy.colError || '原因' }</th>
+								<th>{ copy.colAction || '操作' }</th>
+							</tr>
+						</thead>
+						<tbody>
+							{ failed.map( ( row ) => (
+								<tr key={ row.attachment_id }>
+									<td><code>{ row.title }</code></td>
+									<td>{ row.size_label }</td>
+									<td><span className={ 'badge badge--' + ( row.tone || 'warn' ) }>{ row.state_label }</span></td>
+									<td className="queue-table__error">{ row.error || '—' }</td>
+									<td>
+										<button
+											type="button"
+											className="btn btn--ghost btn--small"
+											disabled={ !! busy }
+											onClick={ () => onRetry( [ row.attachment_id ] ) }
+										>
+											{ copy.retry || '重传' }
+										</button>
+									</td>
+								</tr>
+							) ) }
+						</tbody>
+					</table>
+				) : (
+					<p className="queue-empty">{ copy.empty || '没有失败的上传。' }</p>
+				) }
+			</section>
+
+			{ confirm ? (
+				<Dialog
+					tone="warn"
+					kicker={ copy.kicker || 'RELEASE' }
+					title={ copy.releaseTitle || '解除这道锁' }
+					message={ copy.releaseBody || '只有在确认旧请求已经停止时才解除。解除只清除这道闸，不会重传；之后请回到上面点重传。' }
+					confirmLabel={ copy.releaseConfirm || '确认解除' }
+					cancelLabel={ strings.cancel || '取消' }
+					busy={ busy === 'release' }
+					onConfirm={ () => { const item = confirm; setConfirm( null ); onRelease( item ); } }
+					onClose={ () => setConfirm( null ) }
+				/>
+			) : null }
+		</>
+	);
+}

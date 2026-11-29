@@ -207,7 +207,7 @@ final class Plugin {
 			$modules[] = $s3_storage;
 			$modules[] = $sync_center;
 
-			$delete_queue = new S3\Delete_Queue_Panel();
+			$delete_queue = new S3\Queue_Control_Panel();
 			$modules[]      = $delete_queue;
 
 			$url_rewrite = new S3\Url_Rewrite_Panel();
@@ -218,7 +218,7 @@ final class Plugin {
 
 			Admin\Registry::register_renderer( 'storage', 'connection', array( $s3_storage, 'render' ) );
 			Admin\Registry::register_renderer( 'storage', 'sync', array( $sync_center, 'render' ) );
-			Admin\Registry::register_renderer( 'storage', 'deletes', array( $delete_queue, 'render' ) );
+			Admin\Registry::register_renderer( 'storage', 'queue', array( $delete_queue, 'render' ) );
 			Admin\Registry::register_renderer( 'storage', 'rewrite', array( $url_rewrite, 'render' ) );
 			Admin\Registry::register_renderer( 'storage', 'cost', array( $cost_panel, 'render' ) );
 

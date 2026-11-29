@@ -67,9 +67,9 @@ final class App_Manifest {
 			'module' => 'storage',
 			'tab'    => 'sync',
 		),
-		'storage-deletes'    => array(
+		'storage-queue'    => array(
 			'module' => 'storage',
-			'tab'    => 'deletes',
+			'tab'    => 'queue',
 		),
 		'storage-rewrite'    => array(
 			'module' => 'storage',
@@ -237,8 +237,8 @@ final class App_Manifest {
 			case 'storage-sync':
 				return ( new Sync_Center_Module() )->payload();
 
-			case 'storage-deletes':
-				return ( new Deletes_Payload() )->build();
+			case 'storage-queue':
+				return ( new Queue_Payload() )->build();
 
 			case 'storage-rewrite':
 				return ( new Rewrite_Payload() )->build();

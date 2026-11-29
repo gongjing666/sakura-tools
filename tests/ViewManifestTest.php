@@ -30,7 +30,7 @@ final class ViewManifestTest extends TestCase {
 		'sync-island.php',
 		'settings-island.php',
 		'storage-island.php',
-		'deletes-island.php',
+		'queue-island.php',
 		'rewrite-island.php',
 		'cost-island.php',
 		'userfiles-space-panel.php',

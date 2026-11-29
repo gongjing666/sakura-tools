@@ -9,7 +9,7 @@
  * it, export the keys for manual removal, or drop rows that will never finish.
  *
  * The screen is a React island: PHP prints the shell and one bootstrap
- * document built by Deletes_Payload, and the client polls the snapshot
+ * document built by Queue_Payload, and the client polls the snapshot
  * endpoint for fresh rows.
  *
  * @package Sakura_Image_Optimizer
@@ -20,7 +20,7 @@ declare( strict_types=1 );
 namespace Sakura\ImageOptimizer\S3;
 
 use Sakura\ImageOptimizer\Admin\App_Manifest;
-use Sakura\ImageOptimizer\Admin\Deletes_Payload;
+use Sakura\ImageOptimizer\Admin\Queue_Payload;
 use Sakura\ImageOptimizer\Admin\Page_Assets;
 use Sakura\ImageOptimizer\Admin\Registry;
 use Sakura\ImageOptimizer\Support\Hook_Loader;
@@ -28,7 +28,7 @@ use Sakura\ImageOptimizer\Support\Hook_Loader;
 /**
  * Renders the delete queue and handles its row actions.
  */
-final class Delete_Queue_Panel {
+final class Queue_Control_Panel {
 
 	/**
 	 * Wire dependencies.
@@ -55,13 +55,13 @@ final class Delete_Queue_Panel {
 	public function enqueue( string $hook_suffix = '' ): void {
 		unset( $hook_suffix );
 
-		if ( ! class_exists( Registry::class ) || ! Registry::on( 'storage', 'deletes' ) ) {
+		if ( ! class_exists( Registry::class ) || ! Registry::on( 'storage', 'queue' ) ) {
 			return;
 		}
 
 		if ( class_exists( Page_Assets::class ) ) {
 			Page_Assets::set_data(
-				'storage-deletes',
+				'storage-queue',
 				array(
 					'strings' => array(
 						/* translators: %d: selected rows. */
@@ -162,13 +162,13 @@ final class Delete_Queue_Panel {
 			return;
 		}
 
-		$payload = App_Manifest::payload( Deletes_Payload::PAGE );
+		$payload = App_Manifest::payload( Queue_Payload::PAGE );
 
 		if ( null === $payload ) {
 			return;
 		}
 
-		require __DIR__ . '/../../includes/views/deletes-island.php';
+		require __DIR__ . '/../../includes/views/queue-island.php';
 	}
 
 	/**
@@ -214,7 +214,7 @@ final class Delete_Queue_Panel {
 	 * @param array<string,mixed> $args Query args.
 	 */
 	private function redirect( array $args ): void {
-		wp_safe_redirect( add_query_arg( $args, Registry::url( 'storage', 'deletes' ) ) );
+		wp_safe_redirect( add_query_arg( $args, Registry::url( 'storage', 'queue' ) ) );
 		exit;
 	}
 }

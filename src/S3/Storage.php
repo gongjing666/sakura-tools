@@ -666,10 +666,44 @@ final class Storage implements Module {
 		$html = \Sakura\ImageOptimizer\Admin\UI\Feedback::admin_notice_html(
 			implode( ' ', $messages ),
 			'warn',
-			\Sakura\ImageOptimizer\Admin\Registry::url( 'storage', 'deletes' ),
-			esc_html__( '查看删除队列', 'sakura-imgopt' )
+			self::notice_action_url( $counts ),
+			self::notice_action_label( $counts )
 		);
 		echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped fragments.
+	}
+
+	/**
+	 * Where the failure notice sends the operator.
+	 *
+	 * The notice mixes two different problems. "未完成 S3 同步" is an upload that
+	 * never landed and is repaired in the sync centre; the other three are remote
+	 * objects that must still be deleted and are repaired in the delete queue.
+	 * Sending both to the delete queue made an upload failure look like a delete
+	 * backlog, so the operator landed on a page that could not fix it. Whichever
+	 * problem is present decides the target; a failed upload wins because it is
+	 * the only one the delete queue cannot act on.
+	 *
+	 * @param array{failed:int,orphans:int,stale:int,drifted:int} $counts Failure counts.
+	 * @return string
+	 */
+	private static function notice_action_url( array $counts ): string {
+		if ( $counts['failed'] > 0 ) {
+			return \Sakura\ImageOptimizer\Admin\Registry::url( 'storage', 'sync' );
+		}
+		return \Sakura\ImageOptimizer\Admin\Registry::url( 'storage', 'queue' );
+	}
+
+	/**
+	 * Action label matching notice_action_url().
+	 *
+	 * @param array{failed:int,orphans:int,stale:int,drifted:int} $counts Failure counts.
+	 * @return string
+	 */
+	private static function notice_action_label( array $counts ): string {
+		if ( $counts['failed'] > 0 ) {
+			return esc_html__( '查看同步中心', 'sakura-imgopt' );
+		}
+		return esc_html__( '查看删除队列', 'sakura-imgopt' );
 	}
 
 	/**

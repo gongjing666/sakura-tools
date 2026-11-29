@@ -71,10 +71,13 @@ final class Layout {
 		),
 		// Single- and two-card screens. Written out so a card added to the view
 		// later lands predictably instead of inheriting a half-width default.
-		'deletes' => array(
-			'order' => array( 'queue' ),
+		// 队列控制：上传在上、删除在下。两块各占整行，因为每块都有自己的
+		// 工具条和表格；并排会把八列表格压到无法阅读。
+		'queue' => array(
+			'order' => array( 'upload', 'delete' ),
 			'cards' => array(
-				'queue' => array( 1, 1, 12 ),
+				'upload' => array( 1, 1, 12 ),
+				'delete' => array( 2, 1, 12 ),
 			),
 		),
 		'files-log' => array(
@@ -253,7 +256,7 @@ final class Layout {
 			'image-backup'       => 'backup',
 			'storage-connection' => 's3',
 			'storage-sync'       => 'sync',
-			'storage-deletes'    => 'deletes',
+			'storage-queue'    => 'queue',
 			'storage-rewrite'    => 'rewrite',
 			'storage-cost'       => 'cost',
 			'files-zibll'        => 'files-space',

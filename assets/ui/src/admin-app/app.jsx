@@ -7,7 +7,7 @@
  */
 
 import CostApp from '../cost/app.jsx';
-import DeletesApp from '../deletes/app.jsx';
+import QueueApp from '../queue/app.jsx';
 import FilesApp from '../files/app.jsx';
 import FilesLogApp from '../files-log/app.jsx';
 import FilesReviewApp from '../files-review/app.jsx';
@@ -31,7 +31,7 @@ const APPS = {
 	'image-stats': ImageApp,
 	'storage-connection': StorageApp,
 	'storage-sync': SyncApp,
-	'storage-deletes': DeletesApp,
+	'storage-queue': QueueApp,
 	'storage-rewrite': RewriteApp,
 	'storage-cost': CostApp,
 	'files-settings': FilesApp,

@@ -1,6 +1,6 @@
 <?php
 /**
- * REST endpoints for the delete-queue island.
+ * REST endpoints for the queue-control island.
  *
  * The screen polls the snapshot route and posts row actions back as JSON, so
  * the page never reloads. Export stays on its admin-post handler: the REST
@@ -14,7 +14,7 @@ declare( strict_types=1 );
 namespace Sakura\ImageOptimizer\Admin\Rest;
 
 use Sakura\ImageOptimizer\Admin\App_Manifest;
-use Sakura\ImageOptimizer\Admin\Deletes_Payload;
+use Sakura\ImageOptimizer\Admin\Queue_Payload;
 use Sakura\ImageOptimizer\S3\Delete_Jobs;
 use WP_Error;
 use WP_REST_Request;
@@ -24,9 +24,9 @@ use WP_REST_Server;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Registers and answers the delete-queue routes.
+ * Registers and answers the queue-control routes.
  */
-final class Deletes_Controller {
+final class Queue_Controller {
 
 	/**
 	 * Route namespace shared by every island.
@@ -39,7 +39,7 @@ final class Deletes_Controller {
 	 * @return bool
 	 */
 	public static function can_manage(): bool {
-		return App_Manifest::can_view( 'storage-deletes' );
+		return App_Manifest::can_view( 'storage-queue' );
 	}
 
 	/**
@@ -50,7 +50,7 @@ final class Deletes_Controller {
 
 		register_rest_route(
 			self::NS,
-			'/storage/deletes',
+			'/storage/queue',
 			array(
 				'methods'             => WP_REST_Server::READABLE,
 				'callback'            => array( self::class, 'read' ),
@@ -61,7 +61,7 @@ final class Deletes_Controller {
 
 		register_rest_route(
 			self::NS,
-			'/storage/deletes/dispatch',
+			'/storage/queue/dispatch',
 			array(
 				'methods'             => WP_REST_Server::CREATABLE,
 				'callback'            => array( self::class, 'dispatch' ),
@@ -69,9 +69,25 @@ final class Deletes_Controller {
 			)
 		);
 
+		/*
+		 * Releasing a held reservation is an operator ASSERTION, not a retry:
+		 * the guard has no TTL, and neither a dead process nor HEAD proves a
+		 * remote request stopped. The endpoint therefore only clears the gate;
+		 * the operator re-sends from the upload block afterwards.
+		 */
 		register_rest_route(
 			self::NS,
-			'/storage/deletes/(?P<action>retry|drop)',
+			'/storage/queue/release',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( self::class, 'release' ),
+				'permission_callback' => array( self::class, 'can_manage' ),
+			)
+		);
+
+		register_rest_route(
+			self::NS,
+			'/storage/queue/(?P<action>retry|drop)',
 			array(
 				'methods'             => WP_REST_Server::CREATABLE,
 				'callback'            => array( self::class, 'mutate' ),
@@ -97,7 +113,7 @@ final class Deletes_Controller {
 	 * @return WP_REST_Response
 	 */
 	public static function read( WP_REST_Request $request ): WP_REST_Response {
-		$payload = new Deletes_Payload();
+		$payload = new Queue_Payload();
 
 		return rest_ensure_response(
 			$payload->snapshot(
@@ -130,7 +146,7 @@ final class Deletes_Controller {
 		}
 
 		$policy  = \Sakura\ImageOptimizer\S3\Delete_Batch::save( $input );
-		$payload = new Deletes_Payload();
+		$payload = new Queue_Payload();
 		$snap    = $payload->snapshot( 'all', 1, \Sakura\ImageOptimizer\S3\Delete_Batch::read()['batch_size'] );
 
 		return rest_ensure_response(
@@ -147,7 +163,7 @@ final class Deletes_Controller {
 
 		if ( array() === $ids ) {
 			return new WP_Error(
-				'sakura_deletes_none',
+				'sakura_queue_none',
 				__( '请先勾选要处理的队列记录。', 'sakura-imgopt' ),
 				array( 'status' => 400 )
 			);
@@ -155,7 +171,7 @@ final class Deletes_Controller {
 
 		$jobs     = new Delete_Jobs();
 		$affected = 'retry' === $action ? $jobs->retry_ids( $ids ) : $jobs->drop_ids( $ids );
-		$payload  = new Deletes_Payload( $jobs );
+		$payload  = new Queue_Payload( $jobs );
 		$snapshot = $payload->snapshot( self::state( $request ), self::page( $request ), self::per_page( $request ), self::sort( $request ), self::dir( $request ) );
 
 		if ( 'retry' === $action ) {
@@ -180,6 +196,45 @@ final class Deletes_Controller {
 	}
 
 	/**
+	 * Clear one held reservation after the operator asserts it settled.
+	 *
+	 * Deliberately narrow: it takes the exact (resource_hash, token) pair the
+	 * page displayed and deletes that one row. There is no bulk release and no
+	 * timeout-based reclamation, because a reservation has no TTL and HEAD is
+	 * not proof that a sent request stopped.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function release( WP_REST_Request $request ) {
+		$resource = strtolower( trim( (string) $request->get_param( 'resource' ) ) );
+		$token    = strtolower( trim( (string) $request->get_param( 'token' ) ) );
+
+		if ( ! preg_match( '/^[a-f0-9]{64}$/D', $resource ) || ! preg_match( '/^[a-f0-9]{64}$/D', $token ) ) {
+			return new WP_Error(
+				'sakura_queue_bad_reservation',
+				__( '这条待核对记录的标识不合法，请刷新页面后重试。', 'sakura-imgopt' ),
+				array( 'status' => 400 )
+			);
+		}
+
+		$guard    = new \Sakura\ImageOptimizer\S3\Remote_Operation_Guard( '' );
+		$released = $guard->acknowledge_settled( $resource, $token );
+		$payload  = new Queue_Payload();
+
+		return rest_ensure_response(
+			array(
+				'ok'       => $released,
+				'tone'     => $released ? 'ok' : 'warn',
+				'message'  => $released
+					? __( '已解除这道锁。对象没有被重传，请回到上传队列点重传。', 'sakura-imgopt' )
+					: __( '没有找到匹配的待核对记录，可能已经解除过了。', 'sakura-imgopt' ),
+				'snapshot' => $payload->snapshot( self::state( $request ), self::page( $request ), self::per_page( $request ), self::sort( $request ), self::dir( $request ) ),
+				'upload'   => $payload->upload_snapshot(),
+			)
+		);
+	}
+	/**
 	 * Query args accepted by both routes.
 	 *
 	 * @return array<string,array<string,mixed>>
@@ -198,7 +253,7 @@ final class Deletes_Controller {
 			),
 			'per_page' => array(
 				'type'    => 'integer',
-				'default' => Deletes_Payload::PER_PAGE,
+				'default' => Queue_Payload::PER_PAGE,
 				'enum'    => array( 25, 50, 100 ),
 			),
 			'sort'     => array(
@@ -242,7 +297,7 @@ final class Deletes_Controller {
 	private static function per_page( WP_REST_Request $request ): int {
 		$per_page = (int) $request->get_param( 'per_page' );
 
-		return in_array( $per_page, array( 25, 50, 100 ), true ) ? $per_page : Deletes_Payload::PER_PAGE;
+		return in_array( $per_page, array( 25, 50, 100 ), true ) ? $per_page : Queue_Payload::PER_PAGE;
 	}
 
 	/**

@@ -216,8 +216,8 @@ final class Storage_Payload {
 					'variant' => 'primary',
 				),
 				array(
-					'label'   => __( '删除队列', 'sakura-imgopt' ),
-					'url'     => Registry::url( 'storage', 'deletes' ),
+					'label'   => __( '队列控制', 'sakura-imgopt' ),
+					'url'     => Registry::url( 'storage', 'queue' ),
 					'variant' => 'ghost',
 				),
 			),

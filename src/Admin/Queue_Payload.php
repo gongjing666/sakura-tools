@@ -1,6 +1,11 @@
 <?php
 /**
- * Builds the delete-queue island payload and its polling snapshot.
+ * Builds the queue-control island payload and its polling snapshot.
+ *
+ * The screen owns two independent queues: uploads (local -> bucket) and
+ * deletes (bucket -> gone). Both live in one payload so the page cannot show
+ * a delete backlog while an upload is silently stuck behind a held
+ * reservation.
  *
  * The screen is a React island: PHP prints the shell and one bootstrap
  * document, then the client polls the snapshot endpoint. Every number, label
@@ -19,18 +24,20 @@ use Sakura\ImageOptimizer\Admin\UI;
 use Sakura\ImageOptimizer\Admin\UI\Modal;
 use Sakura\ImageOptimizer\S3\Delete_Jobs;
 use Sakura\ImageOptimizer\S3\Delete_Batch;
+use Sakura\ImageOptimizer\S3\Remote_Operation_Guard;
+use Sakura\ImageOptimizer\S3\Sync_Status;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Assembles everything the delete-queue island renders.
+ * Assembles everything the queue-control island renders.
  */
-final class Deletes_Payload {
+final class Queue_Payload {
 
 	/**
 	 * Page id, also the Layout and Page_Assets key.
 	 */
-	public const PAGE = 'storage-deletes';
+	public const PAGE = 'storage-queue';
 
 	/**
 	 * Default rows per page.
@@ -78,12 +85,12 @@ final class Deletes_Payload {
 			'version' => SAKURA_TOOLS_VERSION,
 			'page'    => $page_args,
 			'head'    => UI\Page::head_data( $page_args ),
-			'chrome'  => Shell::header_data( 'storage', 'deletes' ),
-			'cards'   => array( $this->card() ),
-			'data'    => $this->data( $snapshot ),
+			'chrome'  => Shell::header_data( 'storage', 'queue' ),
+			'cards'   => array( $this->upload_card(), $this->card() ),
+			'data'    => array_merge( $this->data( $snapshot ), array( 'upload' => $this->upload_snapshot() ) ),
 			'strings' => $this->strings(),
 			'rest'    => Payload_Contract::rest_for(
-				rest_url( Storage_Controller::NS . '/storage/deletes' ),
+				rest_url( Storage_Controller::NS . '/storage/queue' ),
 				self::PAGE
 			),
 		);
@@ -165,6 +172,102 @@ final class Deletes_Payload {
 		);
 	}
 
+
+	/**
+	 * Upload-side state: held reservations plus attachments waiting to be resent.
+	 *
+	 * Two different failures end up here on purpose. A held reservation is an
+	 * object whose remote outcome nobody knows, and the guard refuses every
+	 * later write for that key until an operator releases it; a failed
+	 * attachment is a file that is simply not in the bucket yet. Showing only
+	 * the second one is what made a stuck upload look like it was retrying and
+	 * never succeeding.
+	 *
+	 * @return array<string,mixed>
+	 */
+	public function upload_snapshot(): array {
+		$status = new Sync_Status();
+		$failed = $status->failed_attachments( 50 );
+
+		/*
+		 * The guard opens its own database connection and refuses to run when it
+		 * cannot prove that connection shares this request's ledger. That refusal
+		 * is correct — it must never write a reservation nobody can see — but it
+		 * must not take the whole page down with it: uploads would then be
+		 * unmanageable exactly when the database is already suspicious.
+		 */
+		$held    = array();
+		$guard_error = '';
+
+		try {
+			$held = ( new Remote_Operation_Guard( '' ) )->pending( 50 );
+		} catch ( \Throwable $e ) {
+			$guard_error = $e->getMessage();
+		}
+		$pending = array();
+
+		foreach ( $held as $row ) {
+			$key    = (string) ( $row['object_key'] ?? '' );
+			$state  = (string) ( $row['state'] ?? '' );
+			$action = (string) ( $row['action'] ?? '' );
+			$created = $this->timestamp( (string) ( $row['created_at'] ?? '' ) );
+
+			$pending[] = array(
+				'hash'          => (string) ( $row['resource_hash'] ?? '' ),
+				'token'         => (string) ( $row['token'] ?? '' ),
+				'key'           => $key,
+				'action'        => $action,
+				'action_label'  => 'upload' === $action ? __( '上传', 'sakura-imgopt' ) : __( '删除', 'sakura-imgopt' ),
+				'state'         => $state,
+				'state_label'   => 'uncertain' === $state ? __( '结果待核对', 'sakura-imgopt' ) : __( '仍在执行', 'sakura-imgopt' ),
+				'tone'          => 'uncertain' === $state ? 'warn' : 'info',
+				'error'         => (string) ( $row['last_error'] ?? '' ),
+				'created_label' => $created > 0 ? $this->date_label( 'Y-m-d H:i:s', $created ) : '—',
+				'updated_label' => (string) ( $row['updated_at'] ?? '' ),
+				// Only an uncertain row needs (and accepts) an operator assertion; an
+				// inflight row belongs to a process that may still be running.
+				'releasable'    => 'uncertain' === $state,
+			);
+		}
+
+		$rows = array();
+		foreach ( $failed as $attachment_id ) {
+			$file  = get_attached_file( (int) $attachment_id );
+			$name  = is_string( $file ) && '' !== $file ? wp_basename( $file ) : '';
+			$state = $status->status( (int) $attachment_id );
+			$size  = is_string( $file ) && is_file( $file ) ? (int) filesize( $file ) : 0;
+
+			$rows[] = array(
+				'attachment_id' => (int) $attachment_id,
+				'title'         => '' !== $name ? $name : sprintf( /* translators: %d: attachment id. */ __( '附件 #%d', 'sakura-imgopt' ), (int) $attachment_id ),
+				'key'           => $name,
+				'state'         => $state,
+				'state_label'   => Sync_Status::DEAD === $state ? __( '已停止重试', 'sakura-imgopt' ) : __( '等待重传', 'sakura-imgopt' ),
+				'tone'          => Sync_Status::DEAD === $state ? 'bad' : 'warn',
+				'error'         => $status->error( (int) $attachment_id ),
+				'size_label'    => $size > 0 ? size_format( $size ) : '—',
+				'edit_url'      => (string) get_edit_post_link( (int) $attachment_id, 'raw' ),
+			);
+		}
+
+		return array(
+			'held'    => $pending,
+			'failed'  => $rows,
+			'counts'  => array(
+				'held'   => count( $pending ),
+				'failed' => count( $rows ),
+				// Anything held blocks its own key only; the badge counts distinct keys.
+				'blocked' => count( array_unique( array_column( $pending, 'key' ) ) ),
+			),
+			'gate'    => ( new \Sakura\ImageOptimizer\S3\Options() )->reconcile_pending(),
+			// Empty when the reservation ledger is readable. Otherwise the block
+			// says so instead of rendering "0 待核对" and looking healthy.
+			'guard_error' => $guard_error,
+			// Uploads and deletes are separate engines: pointing this at the
+			// sync route keeps the retry button from rearranging delete rows.
+			'retry_url' => esc_url_raw( rest_url( Storage_Controller::NS . '/storage/sync/retry' ) ),
+		);
+	}
 	/**
 	 * Page arguments shared by the first paint and the React head.
 	 *
@@ -175,10 +278,10 @@ final class Deletes_Payload {
 		return array(
 			'id'       => self::PAGE,
 			'module'   => 'storage',
-			'tab'      => 'deletes',
+			'tab'      => 'queue',
 			'eyebrow'  => 'OBJECT STORAGE / ' . SAKURA_TOOLS_VERSION,
-			'title'    => __( '删除队列', 'sakura-imgopt' ),
-			'lede'     => __( '云端对象删除后进入这里，由 WP-Cron 逐条执行；排队、执行与完成状态实时更新，失败的记录按退避时间重试。', 'sakura-imgopt' ),
+			'title'    => __( '队列控制', 'sakura-imgopt' ),
+			'lede'     => __( '上传管「东西有没有到」，删除管「东西有没有走」。两块共用同一个存储桶，但只有删除会持续产生费用；被锁住的上传会挡掉该对象之后的每一次写入，需要人工确认后才能重传。', 'sakura-imgopt' ),
 			'status'   => (array) $snapshot['status'],
 			'actions'  => array(
 				array(
@@ -194,28 +297,43 @@ final class Deletes_Payload {
 			),
 			'island'   => true,
 			'skeleton' => array(
-				'cards' => array( 'queue' ),
+				'cards' => array( 'upload', 'delete' ),
 			),
 		);
 	}
 
 	/**
-	 * Card chrome for the one card this screen has.
+	 * Card chrome for the upload block.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function upload_card(): array {
+		return array(
+			'id'          => 'upload',
+			'kicker'      => 'UPLOAD QUEUE',
+			'title'       => __( '上传队列', 'sakura-imgopt' ),
+			'description' => __( '从本地到云端：失败的会重传，被锁住的要人确认。锁只作用在它自己的那个对象上，解除后请回到这里点重传。', 'sakura-imgopt' ),
+			'wide'        => true,
+			'placement'   => Layout::card( 'queue', 'upload' ),
+		);
+	}
+	/**
+	 * Card chrome for the delete block.
 	 *
 	 * @return array<string,mixed>
 	 */
 	private function card(): array {
 		return array(
-			'id'          => 'queue',
-			'kicker'      => 'QUEUE DETAIL',
-			'title'       => __( '队列明细', 'sakura-imgopt' ),
+			'id'          => 'delete',
+			'kicker'      => 'DELETE QUEUE',
+			'title'       => __( '删除队列', 'sakura-imgopt' ),
 			'description' => sprintf(
 				/* translators: %s: retention in days. */
 				__( '删除任务先排进这里，由 WP-Cron 逐条执行。排队、执行中、已完成与已放弃都会保留；完成的记录保留 %s 天后自动清理。', 'sakura-imgopt' ),
 				number_format_i18n( Delete_Jobs::DONE_RETENTION_DAYS )
 			),
 			'wide'        => true,
-			'placement'   => Layout::card( 'deletes', 'queue' ),
+			'placement'   => Layout::card( 'queue', 'delete' ),
 		);
 	}
 
@@ -259,6 +377,29 @@ final class Deletes_Payload {
 	 */
 	private function strings(): array {
 		return array(
+			'upload'           => array(
+				'kicker'       => 'UPLOAD QUEUE',
+				'heldTitle'    => __( '待核对（会挡掉该对象之后的写入）', 'sakura-imgopt' ),
+				'failedTitle'  => __( '失败的上传', 'sakura-imgopt' ),
+				/* translators: %s: number of objects whose remote outcome is unknown. */
+				'heldBadge'    => __( '待核对 %s', 'sakura-imgopt' ),
+				/* translators: %s: number of attachments waiting to be resent. */
+				'failedBadge'  => __( '待重传 %s', 'sakura-imgopt' ),
+				'colObject'    => __( '对象', 'sakura-imgopt' ),
+				'colSize'      => __( '大小', 'sakura-imgopt' ),
+				'colState'     => __( '状态', 'sakura-imgopt' ),
+				'colError'     => __( '原因', 'sakura-imgopt' ),
+				'colAction'    => __( '操作', 'sakura-imgopt' ),
+				'retry'        => __( '重传', 'sakura-imgopt' ),
+				'release'      => __( '已确认停止，解除', 'sakura-imgopt' ),
+				'inflightHint' => __( '仍在执行中，等它自己结束', 'sakura-imgopt' ),
+				'empty'        => __( '没有失败的上传。', 'sakura-imgopt' ),
+				'releaseTitle' => __( '解除这道锁', 'sakura-imgopt' ),
+				'releaseBody'  => __( '只有在确认旧请求已经停止时才解除。解除只清除这道闸，不会重传；之后请回到上面点重传。', 'sakura-imgopt' ),
+				'releaseConfirm' => __( '确认解除', 'sakura-imgopt' ),
+				'releasedTitle' => __( '已解除', 'sakura-imgopt' ),
+				'retriedTitle' => __( '已重排上传', 'sakura-imgopt' ),
+			),
 			'failed'           => __( '请求失败，请稍后重试。', 'sakura-imgopt' ),
 			'network'          => __( '网络请求失败，服务器没有响应。', 'sakura-imgopt' ),
 			'cancel'           => __( '取消', 'sakura-imgopt' ),

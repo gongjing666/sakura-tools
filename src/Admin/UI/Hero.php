@@ -42,7 +42,7 @@ final class Hero {
 			'image-stats'         => __( '<em>省下的空间会记账</em>：处理结果、节省与最近执行，都写在这本账上。', 'sakura-imgopt' ),
 			'media-progress'      => __( '<em>队列在跑，你可以先走</em>：进度、失败与重试都留在这一页。', 'sakura-imgopt' ),
 			'storage-connection'  => __( '<em>先连上，再谈同步</em>：厂商、密钥与存储桶，配对一次，处处可用。', 'sakura-imgopt' ),
-			'storage-deletes'     => __( '<em>删除也要排队</em>：云端对象按退避时间逐条清，失败的重试到放弃为止。', 'sakura-imgopt' ),
+			'storage-queue'     => __( '<em>两条队列，各管一头</em>：上传管有没有到，删除管有没有走；被锁住的那一条要人来解。', 'sakura-imgopt' ),
 			'storage-rewrite'     => __( '<em>换桶不换链接</em>：旧域名统一改写，先记账本，随时可回滚。', 'sakura-imgopt' ),
 			'storage-cost'        => __( '<em>先算清楚再上传</em>：存储、流量、请求与图片处理，按官方定价横向比。', 'sakura-imgopt' ),
 			'system-settings'     => __( '<em>先把底盘照清楚</em>：运行参数、图像引擎与版式外观，都在这里定。', 'sakura-imgopt' ),

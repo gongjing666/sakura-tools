@@ -60,7 +60,7 @@ final class AppManifestTest extends TestCase {
 				'image-stats',
 				'storage-connection',
 				'storage-sync',
-				'storage-deletes',
+				'storage-queue',
 				'storage-rewrite',
 				'storage-cost',
 				'files-settings',

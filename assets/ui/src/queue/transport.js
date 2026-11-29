@@ -92,6 +92,63 @@ export async function postAction( rest, action, body, strings, signal ) {
 }
 
 /**
+ * Release one held reservation.
+ *
+ * Only the exact (resource, token) pair the page displayed is sent; there is
+ * no bulk release, because a reservation has no TTL and HEAD is not proof
+ * that a sent request stopped.
+ *
+ * @param {Object} rest    Payload rest block.
+ * @param {string} resource Resource hash.
+ * @param {string} token   Reservation token.
+ * @param {Object} strings Payload strings.
+ * @return {Promise<Object>} Decoded answer.
+ */
+export async function postRelease( rest, resource, token, strings ) {
+	const response = await fetch( rest.url + '/release', {
+		method: 'POST',
+		credentials: 'same-origin',
+		headers: {
+			'Content-Type': 'application/json',
+			'X-WP-Nonce': rest.nonce,
+		},
+		body: JSON.stringify( { resource, token } ),
+	} );
+
+	return decode( response, strings );
+}
+
+/**
+ * Resend failed uploads through the sync retry route.
+ *
+ * Uploads and deletes are separate engines; this must not reuse the delete
+ * retry path, which only rearranges sio_s3_deletes rows.
+ *
+ * @param {Object} rest   Payload rest block.
+ * @param {Array}  ids    Attachment ids.
+ * @param {Object} strings Payload strings.
+ * @return {Promise<Object>} Decoded answer.
+ */
+export async function postUploadRetry( url, ids, strings ) {
+
+	if ( ! url ) {
+		throw new Error( strings.failed || '请求失败，请稍后重试。' );
+	}
+
+	const response = await fetch( url, {
+		method: 'POST',
+		credentials: 'same-origin',
+		headers: {
+			'Content-Type': 'application/json',
+			'X-WP-Nonce': rest.nonce,
+		},
+		body: JSON.stringify( { attachment_id: ids[0] } ),
+	} );
+
+	return decode( response, strings );
+}
+
+/**
  * Export URL for the selected rows; an empty selection exports everything.
  *
  * @param {string} base Absolute URL from the payload.

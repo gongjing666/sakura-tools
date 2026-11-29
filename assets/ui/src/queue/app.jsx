@@ -1,5 +1,10 @@
 /**
- * The delete-queue island.
+ * The queue-control island.
+ *
+ * Two blocks: the upload queue (held reservations + failed attachments) and
+ * the delete queue (everything that was already there). Each block owns its
+ * own actions; releasing a lock never resends, and retrying a delete never
+ * touches uploads.
  *
  * The first paint comes from the PHP bootstrap; every later number comes from
  * the polling snapshot. The server owns all derived values (states, rates,
@@ -15,7 +20,8 @@ import { Card, PageHead, Prompt } from '../shared/ui.jsx';
 import DispatchCard from './dispatch.jsx';
 import LivePanel from './live.jsx';
 import QueueTable from './table.jsx';
-import { exportHref, fetchSnapshot, postAction } from './transport.js';
+import UploadQueue from './upload.jsx';
+import { exportHref, fetchSnapshot, postAction, postRelease, postUploadRetry } from './transport.js';
 
 export default function App( { boot } ) {
 	const data = boot.data || {};
@@ -36,6 +42,7 @@ export default function App( { boot } ) {
 	const [ notice, setNotice ] = useState( null );
 	const [ error, setError ] = useState( '' );
 	const [ failures, setFailures ] = useState( 0 );
+	const [ upload, setUpload ] = useState( data.upload || {} );
 	const [ dropIds, setDropIds ] = useState( null );
 	const baseline = useRef( {
 		done: ( initial.counts || {} ).done || 0,
@@ -260,6 +267,79 @@ export default function App( { boot } ) {
 		}
 	};
 
+	/*
+	 * Release one held reservation. This only clears the guard; the operator
+	 * resends from the row below, which keeps "I assert it settled" and "send
+	 * it again" as two separate decisions.
+	 */
+	const release = async ( row ) => {
+		if ( busy || ! row ) {
+			return;
+		}
+
+		setBusy( 'release' );
+
+		try {
+			const answer = await postRelease( rest, row.hash, row.token, strings );
+
+			if ( answer.upload ) {
+				setUpload( answer.upload );
+			}
+
+			setNotice( {
+				tone: answer.tone || 'ok',
+				kicker: ( notices.kicker || '' ),
+				title: ( strings.upload || {} ).releasedTitle || '已解除',
+				message: answer.message || '',
+			} );
+		} catch ( failure ) {
+			setNotice( {
+				tone: 'bad',
+				kicker: notices.kicker,
+				title: notices.errorTitle,
+				message: failure.message,
+			} );
+		} finally {
+			setBusy( '' );
+		}
+	};
+
+	/*
+	 * Resend failed uploads. Uses the sync retry route: uploads and deletes are
+	 * different engines and must not share one button.
+	 */
+	const retryUpload = async ( attachmentIds ) => {
+		if ( busy || ! attachmentIds || ! attachmentIds.length ) {
+			return;
+		}
+
+		setBusy( 'upload-retry' );
+
+		try {
+			const answer = await postUploadRetry( upload.retry_url || '', attachmentIds, strings );
+
+			if ( answer.upload ) {
+				setUpload( answer.upload );
+			}
+
+			setNotice( {
+				tone: answer.tone || 'ok',
+				kicker: notices.kicker,
+				title: ( strings.upload || {} ).retriedTitle || '已重排上传',
+				message: answer.message || '',
+			} );
+		} catch ( failure ) {
+			setNotice( {
+				tone: 'bad',
+				kicker: notices.kicker,
+				title: notices.errorTitle,
+				message: failure.message,
+			} );
+		} finally {
+			setBusy( '' );
+		}
+	};
+
 	const drop = ( ids ) => {
 		if ( ! ids.length || busy ) {
 			return;
@@ -311,7 +391,17 @@ export default function App( { boot } ) {
 					}
 				/>
 
-				<Card card={ cards[0] || {} } titleProps={ { tabIndex: -1, 'data-sakura-return-target': '1' } }>
+				<Card card={ cards[0] || {} }>
+					<UploadQueue
+						upload={ upload }
+						strings={ strings }
+						busy={ busy }
+						onRelease={ release }
+						onRetry={ retryUpload }
+					/>
+				</Card>
+
+				<Card card={ cards[1] || {} } titleProps={ { tabIndex: -1, 'data-sakura-return-target': '1' } }>
 					<LivePanel
 						snapshot={ snapshot }
 						strings={ strings }

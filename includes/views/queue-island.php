@@ -19,7 +19,7 @@ if ( ! current_user_can( 'manage_options' ) ) {
 	return;
 }
 
-echo '<script type="application/json" id="sakura-deletes-bootstrap">';
+echo '<script type="application/json" id="sakura-queue-bootstrap">';
 echo wp_json_encode( $payload, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Encoded with JSON_HEX_TAG.
 echo '</script>';
 

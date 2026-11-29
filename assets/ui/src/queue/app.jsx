@@ -316,7 +316,7 @@ export default function App( { boot } ) {
 		setBusy( 'upload-retry' );
 
 		try {
-			const answer = await postUploadRetry( upload.retry_url || '', attachmentIds, strings );
+			const answer = await postUploadRetry( upload.retry_url || '', attachmentIds, strings, rest.nonce );
 
 			if ( answer.upload ) {
 				setUpload( answer.upload );

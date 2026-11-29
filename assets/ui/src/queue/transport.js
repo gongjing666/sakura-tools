@@ -124,12 +124,13 @@ export async function postRelease( rest, resource, token, strings ) {
  * Uploads and deletes are separate engines; this must not reuse the delete
  * retry path, which only rearranges sio_s3_deletes rows.
  *
- * @param {Object} rest   Payload rest block.
+ * @param {string} url    Absolute retry route from the payload.
  * @param {Array}  ids    Attachment ids.
  * @param {Object} strings Payload strings.
+ * @param {string} nonce  REST nonce.
  * @return {Promise<Object>} Decoded answer.
  */
-export async function postUploadRetry( url, ids, strings ) {
+export async function postUploadRetry( url, ids, strings, nonce ) {
 
 	if ( ! url ) {
 		throw new Error( strings.failed || '请求失败，请稍后重试。' );
@@ -140,7 +141,7 @@ export async function postUploadRetry( url, ids, strings ) {
 		credentials: 'same-origin',
 		headers: {
 			'Content-Type': 'application/json',
-			'X-WP-Nonce': rest.nonce,
+			'X-WP-Nonce': nonce,
 		},
 		body: JSON.stringify( { attachment_id: ids[0] } ),
 	} );

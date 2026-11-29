@@ -283,7 +283,10 @@ export default function SanctionDialog( { user, rest, strings, onClose, onSaved,
 						</div>
 
 						{ suggestion && suggestion.reason ? (
-							<p className="field__hint">{ fill( strings.sanctionSuggest || '', { reason: suggestion.reason } ) }</p>
+							<div className="dialog__note sanction-suggest">
+								<p className="sanction-suggest__label">{ strings.sanctionSuggestLabel || '' }</p>
+								<p className="sanction-suggest__text">{ fill( strings.sanctionSuggest || '', { reason: suggestion.reason } ) }</p>
+							</div>
 						) : null }
 
 						{ permanent ? (

@@ -19,12 +19,12 @@ final class UrlRewriteScopeTest extends TestCase {
 	 * The public URL path wins over the object-key prefix.
 	 */
 	public function test_public_url_path_wins(): void {
-		$scope = Url_Rewrite_Scope::from_values( 'https://bf.77il.cn/wp-content/uploads', 'wp-content/uploads' );
+		$scope = Url_Rewrite_Scope::from_values( 'https://cdn.example.com/wp-content/uploads', 'wp-content/uploads' );
 
 		$this->assertSame( 'wp-content/uploads', $scope->path_prefix() );
 		$this->assertSame( Url_Rewrite_Scope::SOURCE_URL, $scope->source() );
 		$this->assertSame( '/wp-content/uploads/', $scope->display_path() );
-		$this->assertSame( 'https://bf.77il.cn/wp-content/uploads', $scope->url_base() );
+		$this->assertSame( 'https://cdn.example.com/wp-content/uploads', $scope->url_base() );
 	}
 
 	/**

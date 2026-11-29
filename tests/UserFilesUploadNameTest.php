@@ -48,7 +48,7 @@ final class UserFilesUploadNameTest extends TestCase {
 	public function test_the_uploaded_path_yields_the_renamed_basename(): void {
 		$this->assertSame(
 			'20261118-234452-TX8uy.webp',
-			$this->display( '/www/wwwroot/www.nboke.com/wp-content/uploads/2026/11/20261118-234452-TX8uy.webp' )
+			$this->display( '/path/to/wordpress/wp-content/uploads/2026/11/20261118-234452-TX8uy.webp' )
 		);
 	}
 

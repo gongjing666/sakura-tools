@@ -62,7 +62,7 @@ final class ThemeCacheTest extends TestCase {
 	}
 
 	public function test_guard_does_not_touch_external_url(): void {
-		$url = 'https://bf.77il.cn/wp-content/uploads/2024/08/20240804171208635.webp';
+		$url = 'https://cdn.example.com/wp-content/uploads/2024/08/20240804171208635.webp';
 		wp_cache_set( 44, $url, 'post_thumbnail_url_large' );
 
 		Theme_Cache::guard( 44 );

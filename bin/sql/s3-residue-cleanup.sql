@@ -10,19 +10,19 @@
 -- 第 0 段：备份（必做，且必须在这之前做）
 -- 下面几条是命令行，不是在 MySQL 里跑：
 --
---   cd /www/wwwroot/www.nboke.com
+--   cd /path/to/wordpress
 --   mysqldump -u nboke -p --no-data --skip-lock-tables nboke nb_sio_s3_uploads \
---       > /root/backup-sio-schema-$(date +%Y%m%d-%H%M%S).sql
+--       > $HOME/backup-sio-schema-$(date +%Y%m%d-%H%M%S).sql
 --   （-p 后面不要挨着写密码，会当场提示你输入；MariaDB 会警告
 --    "Deprecated program name... use mariadb-dump"，可忽略，导出正常）
 --
 --   wp option get sakura_imgopt_s3_queue_schema \
---       --url=https://www.nboke.com --allow-root \
---       > /root/backup-sio-queue-schema.txt
+--       --url=https://example.com --allow-root \
+--       > $HOME/backup-sio-queue-schema.txt
 --
 -- 该表 0 行，备份结构即可。想更稳就整库导出：
---   wp db export /root/backup-nboke-$(date +%Y%m%d-%H%M%S).sql \
---       --url=https://www.nboke.com --allow-root
+--   wp db export $HOME/backup-nboke-$(date +%Y%m%d-%H%M%S).sql \
+--       --url=https://example.com --allow-root
 -- -----------------------------------------------------------------------
 
 
@@ -70,7 +70,7 @@ SHOW TABLES LIKE 'nb_sio_s3_uploads';
 --
 --    若你已经手滑用 SQL 删了，用这条补清缓存（按 option 名 + options 组）：
 --      wp cache delete sakura_imgopt_s3_queue_schema options \
---          --url=https://www.nboke.com --allow-root
+--          --url=https://example.com --allow-root
 --    注意 wp cache delete alloptions 在这里无效（split_alloptions 下每个
 --    option 是独立缓存条目，会报 "The object was not deleted"）。
 --
@@ -84,13 +84,13 @@ SELECT option_id, option_name, option_value, autoload
  WHERE option_name = 'sakura_imgopt_s3_queue_schema';
 
 -- 执行（命令行）：
---   cd /www/wwwroot/www.nboke.com
+--   cd /path/to/wordpress
 --   wp option delete sakura_imgopt_s3_queue_schema \
---       --url=https://www.nboke.com --allow-root
+--       --url=https://example.com --allow-root
 --
 -- 验证（命令行，应输出 "Could not get 'sakura_imgopt_s3_queue_schema'."）：
 --   wp option get sakura_imgopt_s3_queue_schema \
---       --url=https://www.nboke.com --allow-root
+--       --url=https://example.com --allow-root
 
 
 -- #######################################################################

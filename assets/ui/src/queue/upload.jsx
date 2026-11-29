@@ -78,7 +78,7 @@ function HeldRow( { row, onAsk, strings } ) {
  * @param {string}   props.busy     Busy action name.
  * @return {JSX.Element} Block.
  */
-export default function UploadQueue( { upload, strings, onRelease, onRetry, busy } ) {
+export default function UploadQueue( { upload, strings, onRelease, onRetry, busy, upPerPage, onUploadPage, onUploadPerPage } ) {
 	const copy = strings.upload || {};
 	const held = upload.held || [];
 	const failed = upload.failed || [];

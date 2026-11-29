@@ -78,7 +78,7 @@ function HeldRow( { row, onAsk, strings } ) {
  * @param {string}   props.busy     Busy action name.
  * @return {JSX.Element} Block.
  */
-export default function UploadQueue( { upload, strings, onRelease, onRetry, busy, upPerPage, onUploadPage, onUploadPerPage } ) {
+export default function UploadQueue( { upload, strings, onRelease, onRetry, busy, upPerPage, onUploadPage, onUploadPerPage, onUploadFilter } ) {
 	const copy = strings.upload || {};
 	const held = upload.held || [];
 	const failed = upload.failed || [];
@@ -148,8 +148,9 @@ export default function UploadQueue( { upload, strings, onRelease, onRetry, busy
 
 
 			<section className="queue-upload__section">
-				<h3 className="queue-upload__title">
-					{ copy.activityTitle || '最近上传' }
+				<div className="queue-upload__head">
+					<h3 className="queue-upload__title">
+						{ copy.activityTitle || '最近上传' }
 					<span className="queue-upload__count">
 						{ fill( copy.activityTotal || '共 %1$s 条 · 成功 %2$s · 失败 %3$s', [
 							activity.total || 0,
@@ -157,7 +158,26 @@ export default function UploadQueue( { upload, strings, onRelease, onRetry, busy
 							activity.fail || 0,
 						] ) }
 					</span>
-				</h3>
+					</h3>
+				</div>
+
+				<div className="filter-chips" role="tablist" aria-label={ copy.filterAria || '上传结果筛选' }>
+					{ [ [ 'all', copy.filterAll || '全部' ], [ 'ok', copy.filterOk || '成功' ], [ 'fail', copy.filterFail || '失败' ] ].map( ( [ value, label ] ) => (
+						<button
+							key={ value }
+							type="button"
+							role="tab"
+							aria-selected={ ( activity.filter || 'all' ) === value }
+							className={ 'filter-chip' + ( ( activity.filter || 'all' ) === value ? ' is-active' : '' ) }
+							onClick={ () => onUploadFilter( value ) }
+						>
+							{ label }
+							<span className="filter-chip__count">
+								{ 'all' === value ? ( activity.ok || 0 ) + ( activity.fail || 0 ) : ( 'ok' === value ? ( activity.ok || 0 ) : ( activity.fail || 0 ) ) }
+							</span>
+						</button>
+					) ) }
+				</div>
 
 				{ activity.rows && activity.rows.length ? (
 					<table className="queue-table">
@@ -165,6 +185,7 @@ export default function UploadQueue( { upload, strings, onRelease, onRetry, busy
 							<tr>
 								<th>{ copy.colObject || '对象' }</th>
 								<th>{ copy.colSize || '大小' }</th>
+								<th>{ copy.colType || '类型' }</th>
 								<th>{ copy.colState || '状态' }</th>
 								<th>{ copy.colDuration || '耗时' }</th>
 								<th>{ copy.colTime || '时间' }</th>
@@ -178,6 +199,7 @@ export default function UploadQueue( { upload, strings, onRelease, onRetry, busy
 										{ row.result !== 'ok' && row.error ? <span className="queue-table__sub">{ row.error }</span> : null }
 									</td>
 									<td>{ row.size_label }</td>
+									<td className="queue-table__type">{ row.type }</td>
 									<td><span className={ 'badge badge--' + ( row.tone || 'neutral' ) }>{ row.result_label }</span></td>
 									<td>{ row.duration_label }</td>
 									<td>{ row.time_label }</td>

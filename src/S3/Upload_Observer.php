@@ -27,8 +27,8 @@ final class Upload_Observer implements Module {
 	}
 
 	public function register_hooks( Hook_Loader $hooks ): void {
-		$hooks->add_action( 'sakura_imgopt_s3_uploaded', array( $this, 'record_uploaded' ), 10, 4 );
-		$hooks->add_action( 'sakura_imgopt_s3_upload_failed', array( $this, 'record_failed' ), 10, 4 );
+		$hooks->add_action( 'sakura_imgopt_s3_uploaded', array( $this, 'record_uploaded' ), 10, 5 );
+		$hooks->add_action( 'sakura_imgopt_s3_upload_failed', array( $this, 'record_failed' ), 10, 5 );
 	}
 
 	/**
@@ -38,8 +38,9 @@ final class Upload_Observer implements Module {
 	 * @param string $filename Local path.
 	 * @param string $md5 MD5, empty for multipart uploads.
 	 * @param string $etag Remote ETag.
+	 * @param int    $ms   Transfer duration reported by Object_Store, in ms.
 	 */
-	public function record_uploaded( $key, $filename, $md5, $etag = '' ): void {
+	public function record_uploaded( $key, $filename, $md5, $etag = '', $ms = 0 ): void {
 		$key     = (string) $key;
 		$md5     = strtolower( (string) $md5 );
 		$profile = (string) $this->options->active_profile_id();
@@ -49,7 +50,7 @@ final class Upload_Observer implements Module {
 		$bytes = is_string( $filename ) && is_file( $filename ) ? (int) filesize( $filename ) : 0;
 		$this->metrics->record_batch(
 			array(
-				array( 'ok' => true, 'ms' => 0, 'bytes' => $bytes, 'attachment' => 0, 'key' => $key, 'profile' => $profile ),
+				array( 'ok' => true, 'ms' => max( 0, (int) $ms ), 'bytes' => $bytes, 'attachment' => 0, 'key' => $key, 'profile' => $profile ),
 			)
 		);
 		$file = is_string( $filename ) ? $filename : '';
@@ -74,8 +75,9 @@ final class Upload_Observer implements Module {
 	 * @param string         $filename      Local path.
 	 * @param \WP_Error|mixed $error         Transfer error.
 	 * @param int            $attachment_id Attachment ID, or 0.
+	 * @param int            $ms            Transfer duration in ms, when known.
 	 */
-	public function record_failed( $key, $filename, $error, $attachment_id = 0 ): void {
+	public function record_failed( $key, $filename, $error, $attachment_id = 0, $ms = 0 ): void {
 		$key      = (string) $key;
 		$filename = is_string( $filename ) ? $filename : '';
 		$profile  = (string) $this->options->active_profile_id();
@@ -93,7 +95,7 @@ final class Upload_Observer implements Module {
 			array(
 				array(
 					'ok'         => false,
-					'ms'         => 0,
+					'ms'         => max( 0, (int) $ms ),
 					'bytes'      => $bytes,
 					'error'      => $message,
 					'error_code' => $code,

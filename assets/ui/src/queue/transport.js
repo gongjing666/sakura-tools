@@ -54,7 +54,7 @@ export async function fetchSnapshot( rest, params, strings, signal ) {
 		query.set( 'uper_page', String( params.uper_page ) );
 	}
 
-	if ( params.uresult && 'all' !== params.uresult ) {
+	if ( params.uresult ) {
 		query.set( 'uresult', String( params.uresult ) );
 	}
 

@@ -90,7 +90,7 @@ namespace Sakura\ImageOptimizer\Tests {
 			$hooks = new Hook_Loader();
 			( new Upload_Observer() )->register_hooks( $hooks );
 			$this->assertSame( array( 'sakura_imgopt_s3_uploaded', 'sakura_imgopt_s3_upload_failed' ), array_column( $hooks->actions(), 'hook' ) );
-			$this->assertSame( array( 4, 4 ), array_column( $hooks->actions(), 'accepted_args' ) );
+			$this->assertSame( array( 5, 5 ), array_column( $hooks->actions(), 'accepted_args' ) );
 			$this->assertSame( array(), $hooks->filters() );
 		}
 

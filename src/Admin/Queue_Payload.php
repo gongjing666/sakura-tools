@@ -284,6 +284,21 @@ final class Queue_Payload {
 	 * @return array<string,mixed>
 	 */
 	/**
+	 * Display label for a file type, from the object key's extension.
+	 *
+	 * @param string $key Object key.
+	 * @return string
+	 */
+	private function file_type( string $key ): string {
+		$ext = strtolower( (string) pathinfo( $key, PATHINFO_EXTENSION ) );
+		if ( '' === $ext ) {
+			return '—';
+		}
+		// Compressed image neighbours read better upper-case (WEBP/JPG/PNG) and
+		// archive/script types are conventionally upper-case too.
+		return strtoupper( $ext );
+	}
+	/**
 	 * One slice of the upload log, for the client's pager.
 	 *
 	 * @param int    $page     1-based page.
@@ -314,6 +329,10 @@ final class Queue_Payload {
 				'id'             => (int) ( $row['id'] ?? 0 ),
 				'key'            => (string) ( $row['object_key'] ?? '' ),
 				'name'           => wp_basename( (string) ( $row['object_key'] ?? '' ) ),
+				// Type is derived from the key rather than stored: the event row is
+				// written by the transfer path, which should not grow a column just
+				// to duplicate what the extension already says.
+				'type'           => $this->file_type( (string) ( $row['object_key'] ?? '' ) ),
 				'attachment_id'  => (int) ( $row['attachment_id'] ?? 0 ),
 				'result'         => $state,
 				'result_label'   => 'ok' === $state ? __( '已上传', 'sakura-imgopt' ) : ( 'dead' === $state ? __( '已放弃', 'sakura-imgopt' ) : __( '失败', 'sakura-imgopt' ) ),
@@ -474,6 +493,11 @@ final class Queue_Payload {
 				'activityTotal'  => __( '共 %1$s 条 · 成功 %2$s · 失败 %3$s', 'sakura-imgopt' ),
 				'activityEmpty'  => __( '还没有上传记录。', 'sakura-imgopt' ),
 				'colDuration'    => __( '耗时', 'sakura-imgopt' ),
+				'colType'        => __( '类型', 'sakura-imgopt' ),
+				'filterAria'     => __( '上传结果筛选', 'sakura-imgopt' ),
+				'filterAll'      => __( '全部', 'sakura-imgopt' ),
+				'filterOk'       => __( '成功', 'sakura-imgopt' ),
+				'filterFail'     => __( '失败', 'sakura-imgopt' ),
 				'colTime'        => __( '时间', 'sakura-imgopt' ),
 			),
 			'failed'           => __( '请求失败，请稍后重试。', 'sakura-imgopt' ),

@@ -102,6 +102,7 @@ export default function App( { boot } ) {
 					dir: latest.current.sort.dir,
 					upage: ( overrides && overrides.upage ) || ( uploadRef.current.activity || {} ).page || 1,
 					uper_page: ( overrides && overrides.uper_page ) || upPerPage,
+					uresult: ( overrides && overrides.uresult ) || ( uploadRef.current.activity || {} ).filter || 'all',
 				},
 				strings,
 				controller.signal
@@ -372,6 +373,23 @@ export default function App( { boot } ) {
 		load( { upage: target } ).finally( () => setBusy( '' ) );
 	};
 
+	/*
+	 * Filtering mirrors the sync centre's reconcile chips: the server owns the
+	 * counts and the row window, the client only names the slice it wants.
+	 */
+	const onUploadFilter = ( value ) => {
+		const activity = upload.activity || {};
+		const next = [ 'ok', 'fail', 'dead' ].indexOf( value ) >= 0 ? value : 'all';
+
+		if ( next === ( activity.filter || 'all' ) || busy ) {
+			return;
+		}
+
+		setUpload( ( current ) => ( { ...current, activity: { ...( current.activity || {} ), page: 1 } } ) );
+		setBusy( 'upload-filter' );
+		load( { upage: 1, uresult: next } ).finally( () => setBusy( '' ) );
+	};
+
 	const onUploadPerPage = ( size ) => {
 		if ( busy ) {
 			return;
@@ -444,6 +462,7 @@ export default function App( { boot } ) {
 						upPerPage={ upPerPage }
 						onUploadPage={ onUploadPage }
 						onUploadPerPage={ onUploadPerPage }
+						onUploadFilter={ onUploadFilter }
 					/>
 				</Card>
 

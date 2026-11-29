@@ -110,6 +110,13 @@ final class Object_Store {
 		$local_md5     = '';
 		$expected_etag = '';
 
+		/*
+		 * Time the transfer itself. The started-at stamp sits after hashing and
+		 * the size/type probes so the number reports network time, not local
+		 * disk work, and it is measured on every path that emits the hook.
+		 */
+		$started_at = microtime( true );
+
 		if ( $verify && ! $multipart ) {
 			$local_md5 = md5_file( $filename );
 			if ( false === $local_md5 ) {
@@ -206,8 +213,9 @@ final class Object_Store {
 		 * @param string $filename Local file.
 		 * @param string $md5      Local MD5 for single-part uploads, else ''.
 		 * @param string $etag     ETag used for verification.
+		 * @param int    $ms       Transfer duration in milliseconds.
 		 */
-		do_action( 'sakura_imgopt_s3_uploaded', $key, $filename, $local_md5, $expected_etag );
+		do_action( 'sakura_imgopt_s3_uploaded', $key, $filename, $local_md5, $expected_etag, (int) round( ( microtime( true ) - $started_at ) * 1000 ) );
 
 		// Only remove the local copy after a confirmed remote success.
 		if ( $delete_local && ! \Sakura\ImageOptimizer\Filesystem\File_System::delete( $filename ) ) {
@@ -333,6 +341,11 @@ final class Object_Store {
 		}
 		$args['Body'] = $handle;
 
+		// The multipart path emits its own hook from a promise callback, so it
+		// needs its own clock: the stream is open and the args are built by now,
+		// which leaves the network round trip as the measured interval.
+		$started_at = microtime( true );
+
 		try {
 			$client  = call_user_func( $this->client );
 			$promise = $client->executeAsync( $client->getCommand( 'PutObject', $args ) );
@@ -343,11 +356,11 @@ final class Object_Store {
 		}
 
 		return $promise->then(
-			function ( $result ) use ( $handle, $client, $key, $filename, $size, $md5, $verify, $options ) {
+			function ( $result ) use ( $handle, $client, $key, $filename, $size, $md5, $verify, $options, $started_at ) {
 				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- The PUT has been sent.
 				fclose( $handle );
 				if ( ! $verify ) {
-					do_action( 'sakura_imgopt_s3_uploaded', $key, $filename, $md5, $md5 );
+					do_action( 'sakura_imgopt_s3_uploaded', $key, $filename, $md5, $md5, (int) round( ( microtime( true ) - $started_at ) * 1000 ) );
 					return true;
 				}
 				try {
@@ -370,7 +383,7 @@ final class Object_Store {
 					call_user_func( $this->log, $mismatch . ' [' . $key . ']' );
 					return new \WP_Error( 'sakura_s3_verify_failed', $mismatch );
 				}
-				do_action( 'sakura_imgopt_s3_uploaded', $key, $filename, $md5, $md5 );
+				do_action( 'sakura_imgopt_s3_uploaded', $key, $filename, $md5, $md5, (int) round( ( microtime( true ) - $started_at ) * 1000 ) );
 				return true;
 			},
 			function ( $reason ) use ( $handle, $key ) {

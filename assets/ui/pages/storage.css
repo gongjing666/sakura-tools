@@ -2313,3 +2313,26 @@
 	white-space: nowrap;
 	font-size: 12px;
 }
+
+/* Title and the "共 N 条" counter sit on one line above the chips. */
+.sakura-admin[data-sakura-page="storage-queue"] .queue-upload__head {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 12px;
+	flex-wrap: wrap;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-upload__head .queue-upload__title {
+	margin-bottom: 6px;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .filter-chips {
+	margin: 0 0 10px;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table__type {
+	font-size: 11.5px;
+	letter-spacing: .04em;
+	color: var(--g-ink-soft);
+}

@@ -208,6 +208,50 @@ final class Upload_Metrics {
 	}
 
 	/**
+	 * Extensions actually present in the log, for the type dropdown.
+	 *
+	 * Read from the data instead of a fixed list: the log only ever holds what
+	 * this site uploaded, and a hardcoded list would offer filters that match
+	 * nothing while hiding types that do exist.
+	 *
+	 * @param int $limit Max options.
+	 * @return array<int,array{value:string,label:string}>
+	 */
+	public function upload_types( int $limit = 12 ): array {
+		self::maybe_install();
+
+		global $wpdb;
+
+		$table = self::table_name();
+		$limit = max( 1, min( 24, $limit ) );
+
+		// SUBSTRING_INDEX on the last dot is the cheapest way to group by the
+		// extension without pulling every key into PHP.
+		$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed table name.
+			$wpdb->prepare(
+				"SELECT LOWER( SUBSTRING_INDEX( object_key, '.', -1 ) ) AS ext, COUNT(*) AS n FROM {$table} WHERE object_key LIKE %s GROUP BY ext ORDER BY n DESC LIMIT %d",
+				'%.%',
+				$limit
+			),
+			'ARRAY_A'
+		);
+
+		$out = array();
+		foreach ( (array) $rows as $row ) {
+			$ext = strtolower( (string) ( $row['ext'] ?? '' ) );
+			if ( '' === $ext || strlen( $ext ) > 8 || ! preg_match( '/^[a-z0-9]+$/', $ext ) ) {
+				continue;
+			}
+			$out[] = array(
+				'value' => $ext,
+				'label' => strtoupper( $ext ),
+				'count' => (int) ( $row['n'] ?? 0 ),
+			);
+		}
+
+		return $out;
+	}
+	/**
 	 * One page of raw upload events, newest first.
 	 *
 	 * snapshot() is a rollup: it answers "how many, how fast" but cannot show
@@ -217,9 +261,12 @@ final class Upload_Metrics {
 	 * @param int    $page     1-based page.
 	 * @param int    $per_page Rows per page, clamped to 25/50/100.
 	 * @param string $result   Filter: all|ok|fail|dead.
+	 * @param string $search   Substring of the object key, '' for any.
+	 * @param string $type     Extension without the dot, '' for any.
+	 * @param int    $days     Only the most recent N days, 0 for any.
 	 * @return array{rows:array<int,array<string,mixed>>,total:int,ok:int,fail:int}
 	 */
-	public function recent( int $page = 1, int $per_page = 25, string $result = 'all' ): array {
+	public function recent( int $page = 1, int $per_page = 25, string $result = 'all', string $search = '', string $type = '', int $days = 0 ): array {
 		self::maybe_install();
 
 		global $wpdb;
@@ -228,21 +275,55 @@ final class Upload_Metrics {
 		$per_page = in_array( $per_page, array( 25, 50, 100 ), true ) ? $per_page : 25;
 		$page     = max( 1, $page );
 		$result   = in_array( $result, array( 'ok', 'fail', 'dead' ), true ) ? $result : 'all';
+		$search   = trim( $search );
+		$type     = strtolower( ltrim( trim( $type ), '.' ) );
+		$days     = in_array( $days, array( 7, 30, 90 ), true ) ? $days : 0;
 
-		$where = '';
+		/*
+		 * Build the predicate from its parts so any combination works. Every
+		 * fragment carries its own placeholder and they are merged in a fixed
+		 * order, which keeps prepare() paired with a stable argument list.
+		 */
+		$clauses = array();
+		$args    = array();
+
 		if ( 'all' !== $result ) {
-			$where = $wpdb->prepare( ' WHERE result = %s', $result );
+			$clauses[] = 'result = %s';
+			$args[]    = $result;
 		}
 
-		$total = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table}{$where}" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed table name; filter is prepared above.
+		if ( '' !== $search ) {
+			$clauses[] = 'object_key LIKE %s';
+			$args[]    = '%' . $wpdb->esc_like( $search ) . '%';
+		}
+
+		if ( '' !== $type ) {
+			// Match the trailing extension so "zip" does not hit a directory
+			// such as zip-archive/ inside the key.
+			$clauses[] = 'object_key LIKE %s';
+			$args[]    = '%' . $wpdb->esc_like( '.' . $type );
+		}
+
+		if ( $days > 0 ) {
+			$clauses[] = 'created_at >= %s';
+			$args[]    = gmdate( 'Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS );
+		}
+
+		$where = $clauses ? ' WHERE ' . implode( ' AND ', $clauses ) : '';
+
+		$total = (int) ( $args
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Fixed table name; the predicate list is built above from placeholders and its args always match.
+			? $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table}{$where}", $args ) )
+			: $wpdb->get_var( "SELECT COUNT(*) FROM {$table}" ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed table name.
 		$pages = max( 1, (int) ceil( $total / $per_page ) );
 		$page  = min( $page, $pages );
 
-		$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed table name; filter is prepared above.
+		$select = "SELECT id, created_at, user_id, attachment_id, object_key, result, error_message, bytes, duration_ms, profile_id FROM {$table}{$where} ORDER BY id DESC LIMIT %d OFFSET %d";
+
+		$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed table name; predicates prepared above.
 			$wpdb->prepare(
-				"SELECT id, created_at, user_id, attachment_id, object_key, result, error_message, bytes, duration_ms, profile_id FROM {$table}{$where} ORDER BY id DESC LIMIT %d OFFSET %d",
-				$per_page,
-				( $page - 1 ) * $per_page
+				$select,
+				array_merge( $args, array( $per_page, ( $page - 1 ) * $per_page ) )
 			),
 			'ARRAY_A'
 		);

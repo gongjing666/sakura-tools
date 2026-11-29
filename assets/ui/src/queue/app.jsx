@@ -103,6 +103,9 @@ export default function App( { boot } ) {
 					upage: ( overrides && overrides.upage ) || ( uploadRef.current.activity || {} ).page || 1,
 					uper_page: ( overrides && overrides.uper_page ) || upPerPage,
 					uresult: ( overrides && overrides.uresult ) || ( uploadRef.current.activity || {} ).filter || 'all',
+					uq: ( overrides && undefined !== overrides.uq ) ? overrides.uq : ( ( uploadRef.current.activity || {} ).q || '' ),
+					utype: ( overrides && undefined !== overrides.utype ) ? overrides.utype : ( ( uploadRef.current.activity || {} ).type || '' ),
+					udays: ( overrides && undefined !== overrides.udays ) ? overrides.udays : ( ( uploadRef.current.activity || {} ).days || 0 ),
 				},
 				strings,
 				controller.signal
@@ -390,6 +393,28 @@ export default function App( { boot } ) {
 		load( { upage: 1, uresult: next } ).finally( () => setBusy( '' ) );
 	};
 
+	/*
+	 * Search / type / days all reshape the same slice, so they share one
+	 * helper: reset to page 1, hand the server the new value, refresh once.
+	 * Keeping them out of the poll params would make the next tick undo them.
+	 */
+	const applyUploadFilter = ( patch ) => {
+		if ( busy ) {
+			return;
+		}
+
+		setUpload( ( current ) => ( {
+			...current,
+			activity: { ...( current.activity || {} ), ...patch, page: 1 },
+		} ) );
+		setBusy( 'upload-filter' );
+		load( { upage: 1, ...patch } ).finally( () => setBusy( '' ) );
+	};
+
+	const onUploadSearch = ( value ) => applyUploadFilter( { uq: String( value || '' ) } );
+	const onUploadType = ( value ) => applyUploadFilter( { utype: String( value || '' ) } );
+	const onUploadDays = ( value ) => applyUploadFilter( { udays: Number( value ) || 0 } );
+
 	const onUploadPerPage = ( size ) => {
 		if ( busy ) {
 			return;
@@ -463,6 +488,9 @@ export default function App( { boot } ) {
 						onUploadPage={ onUploadPage }
 						onUploadPerPage={ onUploadPerPage }
 						onUploadFilter={ onUploadFilter }
+						onUploadSearch={ onUploadSearch }
+						onUploadType={ onUploadType }
+						onUploadDays={ onUploadDays }
 					/>
 				</Card>
 

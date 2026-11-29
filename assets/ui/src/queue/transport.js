@@ -58,6 +58,18 @@ export async function fetchSnapshot( rest, params, strings, signal ) {
 		query.set( 'uresult', String( params.uresult ) );
 	}
 
+	if ( params.uq ) {
+		query.set( 'uq', String( params.uq ) );
+	}
+
+	if ( params.utype ) {
+		query.set( 'utype', String( params.utype ) );
+	}
+
+	if ( params.udays ) {
+		query.set( 'udays', String( params.udays ) );
+	}
+
 	query.set( 'state', params.state || 'all' );
 	query.set( 'page', String( params.page || 1 ) );
 	query.set( 'per_page', String( params.per_page || 25 ) );

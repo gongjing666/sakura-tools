@@ -304,19 +304,25 @@ final class Queue_Payload {
 	 * @param int    $page     1-based page.
 	 * @param int    $per_page Rows per page.
 	 * @param string $result   all|ok|fail|dead.
+	 * @param string $search   Object key substring.
+	 * @param string $type     Extension without the dot.
+	 * @param int    $days     Only the most recent N days, 0 for any.
 	 * @return array<string,mixed>
 	 */
-	public function upload_page( int $page = 1, int $per_page = 25, string $result = 'all' ): array {
-		return $this->upload_activity( max( 1, $page ), $per_page, $result );
+	public function upload_page( int $page = 1, int $per_page = 25, string $result = 'all', string $search = '', string $type = '', int $days = 0 ): array {
+		return $this->upload_activity( max( 1, $page ), $per_page, $result, $search, $type, $days );
 	}
-	private function upload_activity( ?int $page = null, ?int $per_page = null, ?string $result_filter = null ): array {
+	private function upload_activity( ?int $page = null, ?int $per_page = null, ?string $result_filter = null, ?string $search = null, ?string $type = null, ?int $days = null ): array {
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only screen state.
 		$result = null !== $result_filter ? $result_filter : ( isset( $_GET['uresult'] ) ? sanitize_key( wp_unslash( (string) $_GET['uresult'] ) ) : 'all' );
 		$page   = null !== $page ? $page : ( isset( $_GET['upaged'] ) ? max( 1, absint( wp_unslash( $_GET['upaged'] ) ) ) : 1 );
 		$size   = null !== $per_page ? $per_page : 25;
+		$q      = null !== $search ? $search : ( isset( $_GET['uq'] ) ? sanitize_text_field( wp_unslash( (string) $_GET['uq'] ) ) : '' );
+		$t      = null !== $type ? $type : ( isset( $_GET['utype'] ) ? sanitize_key( wp_unslash( (string) $_GET['utype'] ) ) : '' );
+		$d      = null !== $days ? $days : ( isset( $_GET['udays'] ) ? absint( wp_unslash( $_GET['udays'] ) ) : 0 );
 		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 
-		$data = ( new Upload_Metrics() )->recent( $page, $size, $result );
+		$data = ( new Upload_Metrics() )->recent( $page, $size, $result, $q, $t, $d );
 
 		$rows = array();
 		foreach ( (array) ( $data['rows'] ?? array() ) as $row ) {
@@ -355,6 +361,12 @@ final class Queue_Payload {
 			'to'     => min( (int) ( $data['total'] ?? 0 ), ( (int) ( $data['page'] ?? 1 ) ) * $size ),
 			'per_page' => $size,
 			'filter' => in_array( $result, array( 'ok', 'fail', 'dead' ), true ) ? $result : 'all',
+			'q'      => $q,
+			'type'   => $t,
+			'days'   => $d,
+			// Options come from the data so the dropdown never offers a type the
+			// site never uploaded, and never hides one it did.
+			'types'  => ( new Upload_Metrics() )->upload_types(),
 		);
 	}
 	/**
@@ -498,6 +510,15 @@ final class Queue_Payload {
 				'filterAll'      => __( '全部', 'sakura-imgopt' ),
 				'filterOk'       => __( '成功', 'sakura-imgopt' ),
 				'filterFail'     => __( '失败', 'sakura-imgopt' ),
+				'searchLabel'    => __( '搜索对象名', 'sakura-imgopt' ),
+				'searchPlaceholder' => __( '搜索文件名或路径，如：20261129', 'sakura-imgopt' ),
+				'typeLabel'      => __( '文件类型', 'sakura-imgopt' ),
+				'allTypes'       => __( '全部类型', 'sakura-imgopt' ),
+				'dateLabel'      => __( '时间范围', 'sakura-imgopt' ),
+				'allDates'       => __( '全部时间', 'sakura-imgopt' ),
+				'last7'          => __( '近 7 天', 'sakura-imgopt' ),
+				'last30'         => __( '近 30 天', 'sakura-imgopt' ),
+				'last90'         => __( '近 90 天', 'sakura-imgopt' ),
 				'colTime'        => __( '时间', 'sakura-imgopt' ),
 			),
 			'failed'           => __( '请求失败，请稍后重试。', 'sakura-imgopt' ),

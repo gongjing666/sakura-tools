@@ -78,13 +78,16 @@ function HeldRow( { row, onAsk, strings } ) {
  * @param {string}   props.busy     Busy action name.
  * @return {JSX.Element} Block.
  */
-export default function UploadQueue( { upload, strings, onRelease, onRetry, busy, upPerPage, onUploadPage, onUploadPerPage, onUploadFilter } ) {
+export default function UploadQueue( { upload, strings, onRelease, onRetry, busy, upPerPage, onUploadPage, onUploadPerPage, onUploadFilter, onUploadSearch, onUploadType, onUploadDays } ) {
 	const copy = strings.upload || {};
 	const held = upload.held || [];
 	const failed = upload.failed || [];
 	const activity = upload.activity || {};
 	const counts = upload.counts || {};
 	const [ confirm, setConfirm ] = useState( null );
+	// Kept local: the server only hears about it on Enter, so typing does not
+	// fire a request per keystroke.
+	const [ search, setSearch ] = useState( activity.q || '' );
 
 	return (
 		<>
@@ -177,6 +180,47 @@ export default function UploadQueue( { upload, strings, onRelease, onRetry, busy
 							</span>
 						</button>
 					) ) }
+				</div>
+
+				<div className="queue-upload__tools">
+					<label className="queue-upload__search">
+						<span className="screen-reader-text">{ copy.searchLabel || '搜索对象名' }</span>
+						<input
+							type="search"
+							value={ search }
+							placeholder={ copy.searchPlaceholder || '搜索文件名或路径，如：20261129' }
+							onChange={ ( event ) => setSearch( event.target.value ) }
+							onKeyDown={ ( event ) => {
+								if ( 'Enter' === event.key ) {
+									onUploadSearch( event.currentTarget.value );
+								}
+							} }
+						/>
+					</label>
+
+					<label className="screen-reader-text" htmlFor="queue-upload-type">{ copy.typeLabel || '文件类型' }</label>
+					<select
+						id="queue-upload-type"
+						value={ activity.type || '' }
+						onChange={ ( event ) => onUploadType( event.target.value ) }
+					>
+						<option value="">{ copy.allTypes || '全部类型' }</option>
+						{ ( activity.types || [] ).map( ( item ) => (
+							<option key={ item.value } value={ item.value }>{ item.label }</option>
+						) ) }
+					</select>
+
+					<label className="screen-reader-text" htmlFor="queue-upload-days">{ copy.dateLabel || '时间范围' }</label>
+					<select
+						id="queue-upload-days"
+						value={ String( activity.days || 0 ) }
+						onChange={ ( event ) => onUploadDays( event.target.value ) }
+					>
+						<option value="0">{ copy.allDates || '全部时间' }</option>
+						<option value="7">{ copy.last7 || '近 7 天' }</option>
+						<option value="30">{ copy.last30 || '近 30 天' }</option>
+						<option value="90">{ copy.last90 || '近 90 天' }</option>
+					</select>
 				</div>
 
 				{ activity.rows && activity.rows.length ? (

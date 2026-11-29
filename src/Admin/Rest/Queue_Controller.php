@@ -150,7 +150,10 @@ final class Queue_Controller {
 						'activity' => $payload->upload_page(
 							max( 1, (int) $request->get_param( 'upage' ) ),
 							in_array( (int) $request->get_param( 'uper_page' ), array( 25, 50, 100 ), true ) ? (int) $request->get_param( 'uper_page' ) : 25,
-							sanitize_key( (string) $request->get_param( 'uresult' ) )
+							sanitize_key( (string) $request->get_param( 'uresult' ) ),
+							sanitize_text_field( (string) $request->get_param( 'uq' ) ),
+							sanitize_key( (string) $request->get_param( 'utype' ) ),
+							absint( $request->get_param( 'udays' ) )
 						),
 					)
 				),

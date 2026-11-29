@@ -2346,3 +2346,46 @@
 }
 
 
+
+/* Filter toolbar (search 240px / selects 160px per 03-后台UI §4.4 §10.2).
+ * Never flex:1 and never width:100%: these are filter controls, not fields, so
+ * they keep their own width and the row is allowed to run out of space. */
+.sakura-admin[data-sakura-page="storage-queue"] .queue-upload__tools {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin: 0 0 12px;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-upload__search {
+	flex: 0 1 240px;
+	max-width: 280px;
+	min-width: 0;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-upload__search input {
+	width: 100%;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-upload__tools select {
+	flex: 0 0 auto;
+	width: 160px;
+	max-width: 180px;
+}
+
+/* ≤782px: each control takes the full row, which is the only width where
+ * 100% is allowed. */
+@media (max-width: 782px) {
+	.sakura-admin[data-sakura-page="storage-queue"] .queue-upload__tools {
+		flex-direction: column;
+		align-items: stretch;
+	}
+
+	.sakura-admin[data-sakura-page="storage-queue"] .queue-upload__search,
+	.sakura-admin[data-sakura-page="storage-queue"] .queue-upload__tools select {
+		flex: 1 1 100%;
+		width: 100%;
+		max-width: none;
+	}
+}

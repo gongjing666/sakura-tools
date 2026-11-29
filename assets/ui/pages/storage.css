@@ -2336,3 +2336,37 @@
 	letter-spacing: .04em;
 	color: var(--g-ink-soft);
 }
+
+/* Six columns now (object, size, type, state, duration, time). The earlier
+ * five-column widths summed to 100% with no room for the type column, which
+ * pushed the time column past the card edge and wrapped it mid-timestamp.
+ * These add up to 100% with the type column included. */
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table th:nth-child(1),
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table td:nth-child(1) {
+	width: 38%;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table th:nth-child(2),
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table td:nth-child(2) {
+	width: 9%;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table th:nth-child(3),
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table td:nth-child(3) {
+	width: 8%;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table th:nth-child(4),
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table td:nth-child(4) {
+	width: 10%;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table th:nth-child(5),
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table td:nth-child(5) {
+	width: 11%;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table th:nth-child(6),
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table td:nth-child(6) {
+	width: 24%;
+}

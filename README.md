@@ -6,7 +6,7 @@
 
 图片压缩 · 缩略图治理 · S3 对象存储 · 同步索引 · 用户文件空间
 
-[![版本](https://img.shields.io/badge/version-1.31.0-e85d8b?style=flat-square)](https://github.com/gongjing666/sakura-tools/releases/latest)
+[![版本](https://img.shields.io/badge/version-1.31.1-e85d8b?style=flat-square)](https://github.com/gongjing666/sakura-tools/releases/latest)
 [![PHPUnit](https://img.shields.io/badge/PHPUnit-10.5-4c1?style=flat-square)](https://github.com/gongjing666/sakura-tools/actions/workflows/tests.yml)
 [![PHPStan](https://img.shields.io/badge/PHPStan-level%205-4c1?style=flat-square)](https://github.com/gongjing666/sakura-tools/actions/workflows/phpstan.yml)
 ![WordPress](https://img.shields.io/badge/WordPress-6.4%2B-21759b?style=flat-square&logo=wordpress&logoColor=white)
@@ -41,6 +41,7 @@
 
 ## 最近更新
 
+- **1.31.1** — 修复「用户与审核 → 用户管理」处罚弹窗的排版：阶梯建议行原先渲染成字段说明、没有左右内边距，紧贴弹窗左缘并与上方下拉框错开 26px，现改为弹窗级说明块（标签「阶梯建议」+ 正文两行），与字段共用同一条内边距；永久处罚档位的确认输入框左缘偏移 4px 一并修正。文案键拆出 `sanctionSuggestLabel`，避免「阶梯建议：建议：…」重复冒号。仅调整渲染与文案，不改数据、路由与钩子语义。
 - **1.31.0** — 后台列表能力与文件空间导航重整：优化统计、同步中心「文件核对」、删除队列新增统一升降序；删除队列的批量调度补齐失败重试次数/首次重试间隔/上限，队列明细增加入队时间并把更新时间改为结束时间，五个状态入口合并为一张票根卡。
   「文件空间 → 审核与处置」更名为「用户与审核」，URL 改为 `t=review`；卡片顺序改为权限设置、删除申请队列、待执行删除、用户管理并全部铺满宽度，用户容量卡更名为用户管理。删除申请队列的对象/提交时间、用户管理的容量使用/文件数支持服务端排序。React 源码目录同步改为 `assets/ui/src/files-review/`。 同期媒体库「用户文件夹」支持按新增/待审数量与时间窗排序并显示待办徽标；对象存储分片上传按厂商 ETag 能力分级校验，切桶后附件显示「待核对」状态。
 - **1.29.0** — 后台 16 个页面的内容区全部迁为 React 岛（13 个 bundle）：顶栏、页签条、页头与首帧仍由 PHP 输出，内容区由 `*_Payload` + bootstrap JSON 挂载；旧 PHP 视图和 `assets/ui/js/pages/*.js` 只在 bundle 不可读时回退，正常请求不再下载旧页脚本。对象存储五页（连接、同步中心、删除队列、链接改写、费用估算）、文件空间五页（样式与策略、用户容量、审核与执行、最近操作、子比专属）与子比增强「性能优化」完成迁岛；同步中心数字实时派生、删除队列完成态/实时进度、链接改写作用域筛选与费用估算保留。顺带补回汽水进度条气泡注入器、修复风险开关取消后未恢复原值，并移除 1.28.8 短暂上线的「文件空间 → 媒体管理」页签。不新增表结构，不改既有 option 键、钩子语义与数据格式；升级无需手工迁移。
@@ -109,7 +110,7 @@ flowchart LR
 | 兼容层 | `includes/`、`includes/views/` | 旧实现与后台视图/岛挂载壳，仍由启动流程加载，不能盲删；bundle 不可读时回退 |
 
 <details>
-<summary><strong>代码规模与仓库结构（1.31.0）</strong></summary>
+<summary><strong>代码规模与仓库结构（1.31.1）</strong></summary>
 
 | 指标 | 数值 |
 | --- | --- |
@@ -280,7 +281,7 @@ git clone https://github.com/gongjing666/sakura-tools.git
 | 文档 | 内容 |
 | --- | --- |
 | [开发规则索引](docs/开发规则/00-索引.md) | **改代码从这里开始**：五分钟上手路径、按任务找文档、十条铁律 |
-| [代码结构文档](docs/sakura-tools-代码结构-1.28.3.md) | 文件树、类职责、依赖矩阵、钩子分布；生成物停在 1.28.3，1.28.4–1.31.0 新增类以 `src/` 为准 |
+| [代码结构文档](docs/sakura-tools-代码结构-1.28.3.md) | 文件树、类职责、依赖矩阵、钩子分布；生成物停在 1.28.3，1.28.4–1.31.1 新增类以 `src/` 为准 |
 | [DECISIONS.md](DECISIONS.md) | 关键设计取舍与已知边界，记录「为什么」而不是「现在有什么」 |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | 环境、提交前必跑的命令、提交信息与 PR 要求 |
 
@@ -346,7 +347,7 @@ npm run build          # 重打单一 admin-app.js 并提交 assets/ui/dist/
 本地构建（默认当前 HEAD）：
 
 ```bash
-bin/build-plugin-zip.sh --version 1.31.0 --out dist
+bin/build-plugin-zip.sh --version 1.31.1 --out dist
 ```
 
 补建历史版本包：

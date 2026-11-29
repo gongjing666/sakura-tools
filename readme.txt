@@ -4,7 +4,7 @@ Tags: image optimization, webp, avif, imagick, media library
 Requires at least: 6.4
 Tested up to: 7.1.5
 Requires PHP: 8.2
-Stable tag: 1.31.0
+Stable tag: 1.31.1
 License: GPLv2 or later
 License URI: https://path.gnu.org/licenses/gpl-2.0.html
 
@@ -79,6 +79,15 @@ Access Key 和 Secret 会加密后存进数据库，页面和源码都不会显�
 插件目前没有接管这个跳转。等出现「既要防直链、又要保留购买校验」的需求时再研发，方向是在主题之前拦截下载请求，由插件代理输出或签发短时有效的预签名地址；若暂时需要这层保护，请关闭「上传后删除本地文件」，让文件保留在本地。
 
 == Changelog ==
+
+= 1.31.1 =
+
+* 修复：**处罚弹窗的「阶梯建议」贴边**——该行原先渲染成字段说明（`.field__hint`），没有左右内边距，紧贴弹窗左缘、与上方下拉框错开 26px；改为弹窗级说明块（`.dialog__note`，标签「阶梯建议」+ 正文两行），与字段同一条 26px 内边线（≤782px 为 18px）。三种阶梯文案（首次 / 30 天内第 2 次 / 第 3 次或性质严重）均已验证。
+* 修复：**永久处罚档位的确认输入框左缘偏移 4px**——`.dialog__gate` 的 22px 内边距原本用于补偿 `.dialog__body` 的 26px，在此弹窗里它是表单网格的兄弟节点，实际左缘落在 472px 而字段是 476px；已按弹窗作用域覆盖为 26px，不改动共享 `confirm()` 的几何。
+* 调整：**文案键拆分**——新增 `sanctionSuggestLabel`，`sanctionSuggest` 改为纯 `{reason}` 占位，避免「阶梯建议：建议：…」重复冒号；键名不破坏旧值，未改数据、路由与钩子语义。
+* 调整：**文档订正**——`docs/开发规则/` 里 23 处把 React 目录写成不存在的 `assets/ui/src/files-queue/`，改为真实的 `assets/ui/src/files-review/`（`files-queue` 是页面 id，不是目录）；03 篇新增 §5.2.1「表单型弹窗」的三条内边距规则。
+* 调整：**仓库脱敏**——测试与辅助 SQL 中的实验站域名、生产站绝对路径与 home 目录路径替换为 `example.com` / `/path/to/wordpress` / $HOME 占位；不改插件运行逻辑。
+* 测试：1021 tests / 4638 assertions / 5 skipped，PHPStan level 5 `[OK]`，PHPCS 与 PHPCompatibility 均 0 error / 0 warning；后台在 1440 与 390 宽度实测弹窗对齐、点取消与 Esc 关闭、滚动位置不位移、console 无报错。
 
 = 1.31.0 =
 

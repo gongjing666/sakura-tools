@@ -65,7 +65,7 @@ assets/ui/src/
   rewrite/            ← app.jsx target.jsx scan.jsx preview.jsx run.jsx history.jsx status.js transport.js
   cost/               ← app.jsx transport.js
   files/              ← app.jsx form.jsx policy.jsx appearance.jsx color.js entry-gate.jsx shared/{EmptyState,Pager,transport}
-  files-queue/        ← app.jsx drawer.jsx users.jsx sanction.jsx caps.jsx
+  files-review/       ← app.jsx drawer.jsx users.jsx sanction.jsx caps.jsx status.js
   files-log/          ← app.jsx
   zibll/              ← app.jsx diagnostics.jsx payment.jsx entry.jsx gate.jsx bonus.jsx plans.jsx grants.jsx reconcile.jsx controls.jsx form.jsx
   performance/        ← app.jsx
@@ -198,7 +198,7 @@ git diff --check
 
 | 项 | 数量 | 结论 |
 |---|---|---|
-| 文件 / 行数 | 78 个（2026-11-27 复核；行数随开发变化，以 `find` / `wc` 为准） | 1 个壳入口 + 1 个产物：`admin-app/` 5 个文件，12 个页面目录（image 7、storage 6、sync 11、deletes 5、rewrite 8、cost 2、files 7、files-queue 6、files-log 1、system 3、zibll 12、performance 1），shared 4 |
+| 文件 / 行数 | 78 个（2026-11-27 复核；行数随开发变化，以 `find` / `wc` 为准） | 1 个壳入口 + 1 个产物：`admin-app/` 5 个文件，12 个页面目录（image 7、storage 6、sync 11、deletes 5、rewrite 8、cost 2、files 7、files-review 6、files-log 1、system 3、zibll 12、performance 1），shared 4 |
 | `useState` | 246（含 import；实际调用 209） | 集中在各页 `app.jsx` 与卡片的 draft/saved |
 | `useEffect` | 62 | 全部带清理或只读依赖键（click / popstate / keydown / 定时器 / 值变化） |
 | `useRef` / `useCallback` | 65 / 13 | 合理个例 |
@@ -267,7 +267,7 @@ git diff --check
 
 - **一个 payload，两个入口**：`src/UserFiles/Admin/Files_Admin_Payload.php` 按 `files-queue` / `files-log` 输出六键 `page/head/chrome/cards/strings/rest` + `data`；`files-queue` 额外并入内部数据键 `files-users` 的全部 strings 与默认容量（`files-users` 不是路由，别去找页面）。`includes/views/files-admin-island.php` 打印同一个 bootstrap id，两个入口分别打 `files-queue.js` / `files-log.js`。
 - **业务逻辑仍走原 REST**：用户容量、处罚、审核、预览、批次执行、停止、审计都在 `sufm/v1/admin/*`；权限矩阵改为 `POST sufm/v1/admin/caps`，与旧 `admin-post.php` 共用 `Capability_Matrix::apply()`，不再有 options.php 表单。
-- **用户容量与处罚**：`assets/ui/src/files-queue/users.jsx` 复用原列表（搜索、25/50/100 分页、刷新、同步容量 1.2s 轮询、重置容量确认、每行 MB 输入与保存、用法条、处罚徽标）；`sanction.jsx` 仍是 `<dialog>`，保留服务端下发的类型/期限/理由/建议，永久禁上传必须输入登录名，撤销走 `admin/sanctions/{id}/revoke`；关闭（取消 / Esc / 加载失败 / 保存成功）统一走同一个 `close()`，在下一拍把焦点交还触发按钮，找不到则回卡片标题。
+- **用户容量与处罚**：`assets/ui/src/files-review/users.jsx` 复用原列表（搜索、25/50/100 分页、刷新、同步容量 1.2s 轮询、重置容量确认、每行 MB 输入与保存、用法条、处罚徽标）；`sanction.jsx` 仍是 `<dialog>`，保留服务端下发的类型/期限/理由/建议，永久禁上传必须输入登录名，撤销走 `admin/sanctions/{id}/revoke`；关闭（取消 / Esc / 加载失败 / 保存成功）统一走同一个 `close()`，在下一拍把焦点交还触发按钮，找不到则回卡片标题。
 - **删除申请与详情抽屉**：`app.jsx` 的队列表格保留筛选/分页/批准/驳回/撤销；每行「详情」打开 `drawer.jsx`，展示申请范围、附件缩略图（点击走 `admin.ui.mediaPreview` 大图）、申请人容量与用量，并可直接批准/驳回/处罚（`SanctionDialog`）。抽屉的「加入执行」把申请加入现有勾选集合，滚到执行卡。
 - **执行与权限**：执行卡仍是已批准申请的批量视图，保留范围预览哈希与「删除」确认短语；权限矩阵在卡内 `<details>` 默认折叠，保存走 REST。卡片顺序由 `Layout::PAGES['files-queue']` 决定：`queue → execute → users → capability-matrix`；1440 下 queue/execute 按 6/6 一行，users 与 capability-matrix 各占整行（12 列），1100px 以下退回单列。权限矩阵全宽时首列 22%，表头「角色」与行标题在卡片内横向滚动时 sticky；处罚列的表头与行内按钮共用右基线。用户容量卡在 ≤782px 不堆叠表格，改用独立 `.users-mobile` 用户卡列表：身份与处罚同排、容量/文件两列、容量输入与保存一行；桌面表格不变。
 - **旧地址**：`t=users` 由 `Menu::redirect_legacy()` 302 到 `t=queue&view=users`；`view=users` 只在首帧给用户容量卡加静态描边（`card--target`），**不再延迟滚动**，避免进入后 1 秒内上滚又被拉回。1100px 以下额外显示「跳到用户容量卡」按钮，点击才滚动；不保留第二个页签。

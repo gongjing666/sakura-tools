@@ -43,28 +43,40 @@ export default function App( { boot } ) {
 	const [ error, setError ] = useState( '' );
 	const [ failures, setFailures ] = useState( 0 );
 	const [ upload, setUpload ] = useState( data.upload || {} );
+	const [ upPerPage, setUpPerPage ] = useState( ( data.upload || {} ).per_page || 25 );
 	const [ dropIds, setDropIds ] = useState( null );
 	const baseline = useRef( {
 		done: ( initial.counts || {} ).done || 0,
 		pending: ( ( initial.counts || {} ).queued || 0 ) + ( ( initial.counts || {} ).running || 0 ),
 	} );
 	const latest = useRef( { state, page } );
+	const uploadRef = useRef( upload );
 	const inflight = useRef( null );
 	const timer = useRef( null );
 	const alive = useRef( true );
 	const firstEffect = useRef( true );
 
 	latest.current = { state, page, sort };
+	uploadRef.current = upload;
 
 	const apply = useCallback( ( next ) => {
 		if ( ! next ) {
 			return;
 		}
 
-		setSnapshot( next );
+		// The poll answers with the delete snapshot, plus an upload slice when the
+		// request carried pager params. Both blocks stay on one tick.
+		if ( next.upload ) {
+			setUpload( next.upload );
+			setSnapshot( next.snapshot || {} );
+		} else {
+			setSnapshot( next );
+		}
 
-		if ( next.status ) {
-			setHead( ( current ) => ( { ...current, status: { ...current.status, ...next.status } } ) );
+		const status = next.status || ( next.snapshot || {} ).status;
+
+		if ( status ) {
+			setHead( ( current ) => ( { ...current, status: { ...current.status, ...status } } ) );
 		}
 
 		setFailures( 0 );
@@ -88,6 +100,8 @@ export default function App( { boot } ) {
 					per_page: perPage,
 					sort: latest.current.sort.key,
 					dir: latest.current.sort.dir,
+					upage: ( uploadRef.current.activity || {} ).page || 1,
+					uper_page: upPerPage,
 				},
 				strings,
 				controller.signal
@@ -112,7 +126,7 @@ export default function App( { boot } ) {
 				inflight.current = null;
 			}
 		}
-	}, [ apply, perPage, rest, notices.refreshFail, strings ] );
+	}, [ apply, perPage, upPerPage, rest, notices.refreshFail, strings ] );
 
 	useEffect( () => {
 		alive.current = true;
@@ -340,6 +354,33 @@ export default function App( { boot } ) {
 		}
 	};
 
+	/*
+	 * Paging the upload log must not touch the delete queue: it only swaps the
+	 * upload slice, then asks for the next poll. Page numbers live in the
+	 * payload, so the server stays the single source of the row window.
+	 */
+	const onUploadPage = ( next ) => {
+		const activity = upload.activity || {};
+		const target = Math.min( Math.max( 1, Number( next ) || 1 ), activity.pages || 1 );
+
+		if ( target === ( activity.page || 1 ) || busy ) {
+			return;
+		}
+
+		setUpload( ( current ) => ( { ...current, activity: { ...( current.activity || {} ), page: target } } ) );
+		setBusy( 'upload-page' );
+		load().finally( () => setBusy( '' ) );
+	};
+
+	const onUploadPerPage = ( size ) => {
+		if ( busy ) {
+			return;
+		}
+
+		setUpPerPage( Number( size ) );
+		setUpload( ( current ) => ( { ...current, activity: { ...( current.activity || {} ), page: 1 } } ) );
+	};
+
 	const drop = ( ids ) => {
 		if ( ! ids.length || busy ) {
 			return;
@@ -398,6 +439,9 @@ export default function App( { boot } ) {
 						busy={ busy }
 						onRelease={ release }
 						onRetry={ retryUpload }
+						upPerPage={ upPerPage }
+						onUploadPage={ onUploadPage }
+						onUploadPerPage={ onUploadPerPage }
 					/>
 				</Card>
 

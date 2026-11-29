@@ -44,6 +44,20 @@ async function decode( response, strings ) {
 export async function fetchSnapshot( rest, params, strings, signal ) {
 	const query = new URLSearchParams();
 
+	// Upload pager state travels with the delete poll so one request refreshes
+	// both blocks; the server only wraps the response when these are present.
+	if ( params.upage ) {
+		query.set( 'upage', String( params.upage ) );
+	}
+
+	if ( params.uper_page ) {
+		query.set( 'uper_page', String( params.uper_page ) );
+	}
+
+	if ( params.uresult && 'all' !== params.uresult ) {
+		query.set( 'uresult', String( params.uresult ) );
+	}
+
 	query.set( 'state', params.state || 'all' );
 	query.set( 'page', String( params.page || 1 ) );
 	query.set( 'per_page', String( params.per_page || 25 ) );

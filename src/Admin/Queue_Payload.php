@@ -283,13 +283,25 @@ final class Queue_Payload {
 	 *
 	 * @return array<string,mixed>
 	 */
-	private function upload_activity(): array {
+	/**
+	 * One slice of the upload log, for the client's pager.
+	 *
+	 * @param int    $page     1-based page.
+	 * @param int    $per_page Rows per page.
+	 * @param string $result   all|ok|fail|dead.
+	 * @return array<string,mixed>
+	 */
+	public function upload_page( int $page = 1, int $per_page = 25, string $result = 'all' ): array {
+		return $this->upload_activity( max( 1, $page ), $per_page, $result );
+	}
+	private function upload_activity( ?int $page = null, ?int $per_page = null, ?string $result_filter = null ): array {
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only screen state.
-		$result = isset( $_GET['uresult'] ) ? sanitize_key( wp_unslash( (string) $_GET['uresult'] ) ) : 'all';
-		$page   = isset( $_GET['upaged'] ) ? max( 1, absint( wp_unslash( $_GET['upaged'] ) ) ) : 1;
+		$result = null !== $result_filter ? $result_filter : ( isset( $_GET['uresult'] ) ? sanitize_key( wp_unslash( (string) $_GET['uresult'] ) ) : 'all' );
+		$page   = null !== $page ? $page : ( isset( $_GET['upaged'] ) ? max( 1, absint( wp_unslash( $_GET['upaged'] ) ) ) : 1 );
+		$size   = null !== $per_page ? $per_page : 25;
 		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 
-		$data = ( new Upload_Metrics() )->recent( $page, 25, $result );
+		$data = ( new Upload_Metrics() )->recent( $page, $size, $result );
 
 		$rows = array();
 		foreach ( (array) ( $data['rows'] ?? array() ) as $row ) {
@@ -320,6 +332,9 @@ final class Queue_Payload {
 			'fail'   => (int) ( $data['fail'] ?? 0 ),
 			'page'   => (int) ( $data['page'] ?? 1 ),
 			'pages'  => (int) ( $data['pages'] ?? 1 ),
+			'from'   => ( (int) ( $data['total'] ?? 0 ) ) > 0 ? ( ( (int) ( $data['page'] ?? 1 ) ) - 1 ) * $size + 1 : 0,
+			'to'     => min( (int) ( $data['total'] ?? 0 ), ( (int) ( $data['page'] ?? 1 ) ) * $size ),
+			'per_page' => $size,
 			'filter' => in_array( $result, array( 'ok', 'fail', 'dead' ), true ) ? $result : 'all',
 		);
 	}

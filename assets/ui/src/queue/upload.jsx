@@ -190,6 +190,37 @@ export default function UploadQueue( { upload, strings, onRelease, onRetry, busy
 				) }
 			</section>
 
+
+			{ activity.total > 0 ? (
+				<div className="pagination">
+					<div className="pagination__sizes" role="group" aria-label={ ( strings.pagination || {} ).perPage || '每页' }>
+						<span>{ ( strings.pagination || {} ).perPage || '每页' }</span>
+						{ [ 25, 50, 100 ].map( ( size ) => (
+							<button
+								key={ size }
+								type="button"
+								className={ 'pagination__link' + ( Number( upPerPage ) === size ? ' is-current' : '' ) }
+								onClick={ () => onUploadPerPage( size ) }
+							>
+								{ size }
+							</button>
+						) ) }
+					</div>
+					<span className="pagination__summary">
+						{ fill( ( strings.pagination || {} ).summary || '显示 %1$s–%2$s 项，共 %3$s 项', [
+							activity.from || 0,
+							activity.to || 0,
+							activity.total || 0,
+						] ) }
+					</span>
+					<div className="pagination__pages" aria-label={ ( strings.pagination || {} ).label || '分页' }>
+						<button type="button" className="pagination__link" disabled={ ( activity.page || 1 ) <= 1 } onClick={ () => onUploadPage( ( activity.page || 1 ) - 1 ) } aria-label={ ( strings.pagination || {} ).prev || '上一页' }>‹</button>
+						<span className="pagination__link is-current">{ activity.page || 1 } / { activity.pages || 1 }</span>
+						<button type="button" className="pagination__link" disabled={ ( activity.page || 1 ) >= ( activity.pages || 1 ) } onClick={ () => onUploadPage( ( activity.page || 1 ) + 1 ) } aria-label={ ( strings.pagination || {} ).next || '下一页' }>›</button>
+					</div>
+				</div>
+			) : null }
+
 			{ confirm ? (
 				<Dialog
 					tone="warn"

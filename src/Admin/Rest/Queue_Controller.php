@@ -115,13 +115,38 @@ final class Queue_Controller {
 	public static function read( WP_REST_Request $request ): WP_REST_Response {
 		$payload = new Queue_Payload();
 
+		$per_page = self::per_page( $request );
+		$snapshot = $payload->snapshot(
+			self::state( $request ),
+			self::page( $request ),
+			$per_page,
+			self::sort( $request ),
+			self::dir( $request )
+		);
+
+		// Backwards compatible: the delete poller still reads the snapshot at the
+		// top level. Only a caller that asks for an upload slice gets the wrapped
+		// shape, so adding the pager cannot change the existing JSON contract.
+		if ( ! $request->get_param( 'upage' ) && ! $request->get_param( 'uper_page' ) && ! $request->get_param( 'uresult' ) ) {
+			return rest_ensure_response( $snapshot );
+		}
+
 		return rest_ensure_response(
-			$payload->snapshot(
-				self::state( $request ),
-				self::page( $request ),
-				self::per_page( $request ),
-				self::sort( $request ),
-				self::dir( $request )
+			array(
+				'snapshot' => $payload->snapshot(
+					self::state( $request ),
+					self::page( $request ),
+					$per_page,
+					self::sort( $request ),
+					self::dir( $request )
+				),
+				// The upload pager rides the same poll: one request keeps both
+				// blocks consistent, and paging uploads never reloads the page.
+				'upload'   => $payload->upload_page(
+					max( 1, (int) $request->get_param( 'upage' ) ),
+					in_array( (int) $request->get_param( 'uper_page' ), array( 25, 50, 100 ), true ) ? (int) $request->get_param( 'uper_page' ) : 25,
+					sanitize_key( (string) $request->get_param( 'uresult' ) )
+				),
 			)
 		);
 	}

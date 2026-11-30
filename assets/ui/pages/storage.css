@@ -2433,6 +2433,11 @@
 	width: 100%;
 	height: var(--g-btn-h);
 	box-sizing: border-box;
+	/* Match the chip's vertical padding so the text baselines agree even though
+	 * the two controls are built from different shared rules. */
+	padding-top: 0;
+	padding-bottom: 0;
+	line-height: calc(var(--g-btn-h) - 2px);
 }
 
 .sakura-admin[data-sakura-page="storage-queue"] .queue-upload__tools select {
@@ -2441,6 +2446,8 @@
 	max-width: 180px;
 	height: var(--g-btn-h);
 	box-sizing: border-box;
+	padding-top: 0;
+	padding-bottom: 0;
 }
 
 @media (max-width: 1180px) {

@@ -264,7 +264,9 @@ final class Queue_Payload {
 			// The two blocks above only exist while something is wrong. A screen
 			// that says nothing after a successful upload is what made this card
 			// read as an empty shell, so the event log is part of the snapshot.
-			'activity' => $this->upload_activity(),
+			// Held rows are the only uploads whose next write is blocked, so they
+			// are what the panel's 待重传 block reports.
+			'activity' => $this->upload_activity( null, null, null, null, null, null, count( $pending ) ),
 			// Empty when the reservation ledger is readable. Otherwise the block
 			// says so instead of rendering "0 待核对" and looking healthy.
 			'guard_error' => $guard_error,
@@ -336,7 +338,7 @@ final class Queue_Payload {
 	public function upload_page( int $page = 1, int $per_page = 25, string $result = 'all', string $search = '', string $type = '', int $days = 0 ): array {
 		return $this->upload_activity( max( 1, $page ), $per_page, $result, $search, $type, $days );
 	}
-	private function upload_activity( ?int $page = null, ?int $per_page = null, ?string $result_filter = null, ?string $search = null, ?string $type = null, ?int $days = null ): array {
+	private function upload_activity( ?int $page = null, ?int $per_page = null, ?string $result_filter = null, ?string $search = null, ?string $type = null, ?int $days = null, ?int $held_count = null ): array {
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only screen state.
 		$result = null !== $result_filter ? $result_filter : ( isset( $_GET['uresult'] ) ? sanitize_key( wp_unslash( (string) $_GET['uresult'] ) ) : 'all' );
 		$page   = null !== $page ? $page : ( isset( $_GET['upaged'] ) ? max( 1, absint( wp_unslash( $_GET['upaged'] ) ) ) : 1 );
@@ -364,6 +366,7 @@ final class Queue_Payload {
 			}
 		}
 		$superseded = $probe ? array_flip( ( new Upload_Metrics() )->superseded_rows( $probe ) ) : array();
+
 
 		$rows = array();
 		foreach ( $raw_rows as $row ) {
@@ -422,7 +425,9 @@ final class Queue_Payload {
 			'activity'      => array(
 				// Rows recorded in the last RECENT_MINUTES, counted from the page
 				// slice: cheap and accurate for a window this short.
-				'pending'        => 0,
+				// "Pending" on the upload side means held reservations: those are the
+				// only objects whose next write is blocked until a human acts.
+				'pending'        => (int) ( $held_count ?? 0 ),
 				'done_recent'    => $this->recent_uploads( $raw_rows ),
 				'recent_minutes' => self::RECENT_MINUTES,
 				'done_hour'      => 0,

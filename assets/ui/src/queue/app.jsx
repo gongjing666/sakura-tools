@@ -51,6 +51,12 @@ export default function App( { boot } ) {
 	} );
 	const latest = useRef( { state, page } );
 	const uploadRef = useRef( upload );
+	// Completed count when the card first rendered, so the live panel can show
+	// progress since the operator started watching — same idea as the delete queue.
+	const uploadBaseline = useRef( {
+		done: ( ( ( data.upload || {} ).counts ) || {} ).ok || 0,
+		pending: 0,
+	} );
 	const inflight = useRef( null );
 	const timer = useRef( null );
 	const alive = useRef( true );
@@ -514,6 +520,10 @@ export default function App( { boot } ) {
 						onUploadSearch={ onUploadSearch }
 						onUploadType={ onUploadType }
 						onUploadDays={ onUploadDays }
+						auto={ auto }
+						onToggleAuto={ () => setAuto( ( value ) => ! value ) }
+						onRefresh={ refresh }
+						baseline={ uploadBaseline.current }
 					/>
 				</Card>
 

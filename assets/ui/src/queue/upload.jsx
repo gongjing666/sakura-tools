@@ -8,6 +8,7 @@
  */
 import { useState } from 'react';
 import { Dialog } from '../shared/Dialog.jsx';
+import LivePanel from './live.jsx';
 
 /**
  * Substitute positional placeholders (%1$s, %2$s …).
@@ -78,7 +79,7 @@ function HeldRow( { row, onAsk, strings } ) {
  * @param {string}   props.busy     Busy action name.
  * @return {JSX.Element} Block.
  */
-export default function UploadQueue( { upload, strings, onRelease, onRetry, busy, upPerPage, onUploadPage, onUploadPerPage, onUploadFilter, onUploadSearch, onUploadType, onUploadDays } ) {
+export default function UploadQueue( { upload, strings, onRelease, onRetry, busy, upPerPage, onUploadPage, onUploadPerPage, onUploadFilter, onUploadSearch, onUploadType, onUploadDays, auto, onToggleAuto, onRefresh, baseline } ) {
 	const copy = strings.upload || {};
 	const held = upload.held || [];
 	const failed = upload.failed || [];
@@ -104,6 +105,16 @@ export default function UploadQueue( { upload, strings, onRelease, onRetry, busy
 					) ) }
 				</section>
 			) : null }
+
+			<LivePanel
+				snapshot={ upload }
+				strings={ strings }
+				auto={ auto }
+				busy={ busy }
+				onToggle={ onToggleAuto }
+				onRefresh={ onRefresh }
+				baseline={ baseline }
+			/>
 
 			<section className="queue-upload__section">
 				<div className="queue-upload__bar">

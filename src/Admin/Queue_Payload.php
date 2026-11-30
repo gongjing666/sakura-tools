@@ -309,6 +309,30 @@ final class Queue_Payload {
 	 * @param int    $days     Only the most recent N days, 0 for any.
 	 * @return array<string,mixed>
 	 */
+	/**
+	 * Successful rows inside the activity window, from this page's slice.
+	 *
+	 * @param array<int,array<string,mixed>> $rows Raw rows.
+	 * @return int
+	 */
+	private function recent_uploads( array $rows ): int {
+		$cut  = time() - self::RECENT_MINUTES * MINUTE_IN_SECONDS;
+		$hits = 0;
+
+		foreach ( $rows as $row ) {
+			if ( 'ok' !== (string) ( $row['result'] ?? '' ) ) {
+				continue;
+			}
+
+			$stamp = $this->timestamp( (string) ( $row['created_at'] ?? '' ) );
+			if ( $stamp > 0 && $stamp >= $cut ) {
+				$hits++;
+			}
+		}
+
+		return $hits;
+	}
+
 	public function upload_page( int $page = 1, int $per_page = 25, string $result = 'all', string $search = '', string $type = '', int $days = 0 ): array {
 		return $this->upload_activity( max( 1, $page ), $per_page, $result, $search, $type, $days );
 	}
@@ -379,6 +403,34 @@ final class Queue_Payload {
 			'from'   => ( (int) ( $data['total'] ?? 0 ) ) > 0 ? ( ( (int) ( $data['page'] ?? 1 ) ) - 1 ) * $size + 1 : 0,
 			'to'     => min( (int) ( $data['total'] ?? 0 ), ( (int) ( $data['page'] ?? 1 ) ) * $size ),
 			'per_page' => $size,
+			/*
+			 * The live panel is shared with the delete queue, so the upload side
+			 * publishes the same shape: counts, an activity window and the
+			 * generation stamp. Uploads run inside the request that creates the
+			 * attachment, so there is no running set — only settled outcomes.
+			 */
+			'counts'        => array(
+				'queued'  => 0,
+				'running' => 0,
+				'ok'      => (int) ( $data['ok'] ?? 0 ),
+				'failed'  => (int) ( $data['fail'] ?? 0 ),
+				'done'    => (int) ( $data['ok'] ?? 0 ),
+				// Every failure is a settled outcome, so the fourth block counts them;
+				// superseded rows are already excluded from the retry count.
+				'dead'    => (int) ( $data['fail'] ?? 0 ),
+			),
+			'activity'      => array(
+				// Rows recorded in the last RECENT_MINUTES, counted from the page
+				// slice: cheap and accurate for a window this short.
+				'pending'        => 0,
+				'done_recent'    => $this->recent_uploads( $raw_rows ),
+				'recent_minutes' => self::RECENT_MINUTES,
+				'done_hour'      => 0,
+				'stalled'        => false,
+				'stalled_label'  => '',
+			),
+			'running'       => array(),
+			'generated_label' => $this->date_label( 'H:i:s', time() ),
 			'filter' => in_array( $result, array( 'ok', 'fail', 'dead' ), true ) ? $result : 'all',
 			'q'      => $q,
 			'type'   => $t,
@@ -662,7 +714,11 @@ final class Queue_Payload {
 				'keyTitle'    => __( '对象 key', 'sakura-imgopt' ),
 			),
 			'live'             => array(
-				'title'        => __( '实时队列', 'sakura-imgopt' ),
+				// Uploads settle inside the request that creates the attachment,
+				// so there is no running set: the four blocks read as
+				// 待重传 / 上传中 / 已上传 / 已补上 instead of the delete queue's
+				// 待处理 / 执行中 / 已完成 / 已放弃.
+				'title'        => __( '实时上传', 'sakura-imgopt' ),
 				'auto'         => __( '自动更新中', 'sakura-imgopt' ),
 				'paused'       => __( '已暂停自动更新', 'sakura-imgopt' ),
 				'pause'        => __( '暂停更新', 'sakura-imgopt' ),
@@ -670,10 +726,10 @@ final class Queue_Payload {
 				'refresh'      => __( '立即刷新', 'sakura-imgopt' ),
 				/* translators: %s: time of the last refresh. */
 				'lastUpdated'  => __( '最后更新 %s', 'sakura-imgopt' ),
-				'pending'      => __( '待处理', 'sakura-imgopt' ),
-				'running'      => __( '执行中', 'sakura-imgopt' ),
-				'done'         => __( '已完成', 'sakura-imgopt' ),
-				'dead'         => __( '已放弃', 'sakura-imgopt' ),
+				'pending'      => __( '待重传', 'sakura-imgopt' ),
+				'running'      => __( '上传中', 'sakura-imgopt' ),
+				'done'         => __( '已上传', 'sakura-imgopt' ),
+				'dead'         => __( '失败', 'sakura-imgopt' ),
 				/* translators: %s: queued rows. */
 				'queuedShort'  => __( '排队 %s', 'sakura-imgopt' ),
 				/* translators: %s: rows waiting to retry. */
@@ -697,7 +753,7 @@ final class Queue_Payload {
 				'retention'    => __( '已完成记录保留 %s 天，可导出 CSV 归档。', 'sakura-imgopt' ),
 				/* translators: %s: retention in days. */
 				'purgeAfter'   => __( '%s 天后清理', 'sakura-imgopt' ),
-				'noRunning'    => __( '目前没有正在执行的任务。', 'sakura-imgopt' ),
+				'noRunning'    => __( '上传在产生附件的请求内完成，没有排队中的任务。', 'sakura-imgopt' ),
 			),
 			'actions'          => array(
 				'retry'       => __( '重试选中', 'sakura-imgopt' ),

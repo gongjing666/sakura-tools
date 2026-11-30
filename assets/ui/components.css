@@ -1732,6 +1732,7 @@
 	font-weight: 800;
 	letter-spacing: -.01em;
 	line-height: 1.3;
+	text-align: center;
 }
 
 .sakura-admin .dialog__message {
@@ -2016,7 +2017,7 @@
 	font-size: 20px;
 	font-weight: 800;
 	letter-spacing: -.01em;
-	text-align: left;
+	text-align: center;
 }
 
 .sakura-admin .sakura-modal__kicker + h2 {

@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Card } from '../shared/ui.jsx';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Card, mascotMarkup } from '../shared/ui.jsx';
 import { request, post } from '../shared/transport.js';
 import { errorText, toast } from './controls.jsx';
 
@@ -7,6 +7,7 @@ function GrantDialog( { mode, strings, onCancel, onDone } ) {
 	const [ value, setValue ] = useState( 'extend' === mode ? '30' : '' );
 	const [ busy, setBusy ] = useState( false );
 	const dialogRef = useRef( null );
+	const mascot = useMemo( () => mascotMarkup(), [] );
 
 	useEffect( () => {
 		if ( dialogRef.current && ! dialogRef.current.open ) {
@@ -47,6 +48,7 @@ function GrantDialog( { mode, strings, onCancel, onDone } ) {
 		<dialog
 			ref={ dialogRef }
 			className={ 'sakura-dialog' + ( 'revoke' === mode ? ' sakura-dialog--danger' : '' ) }
+			data-mascot={ mascot ? '1' : undefined }
 			onCancel={ ( event ) => {
 				event.preventDefault();
 				onCancel();
@@ -54,6 +56,13 @@ function GrantDialog( { mode, strings, onCancel, onDone } ) {
 		>
 			<form className="sakura-dialog__form" onSubmit={ ( event ) => event.preventDefault() }>
 				<div className="dialog__body">
+					{ mascot ? (
+						<span
+							className="dialog__mascot"
+							aria-hidden="true"
+							dangerouslySetInnerHTML={ { __html: mascot } }
+						/>
+					) : null }
 					<div className="dialog__text">
 						<h2 className="dialog__title">{ title }</h2>
 						<p className="dialog__message">{ prompt }</p>

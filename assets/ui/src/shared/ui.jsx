@@ -14,6 +14,28 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import ErrorBoundary from './error-boundary.jsx';
 
+/**
+ * The whale every prompt dialog carries, as inner markup for a
+ * `.sakura-modal__mascot` / `.dialog__mascot` container.
+ *
+ * The artwork lives in `SakuraAdmin.ui.mascot()` (ui.js) so PHP, the legacy
+ * confirm dialog and React cannot drift apart. A stale cached ui.js yields an
+ * empty string: the dialog then renders without the whale instead of throwing.
+ *
+ * @return {string} SVG markup, or an empty string.
+ */
+export function mascotMarkup() {
+	const api = window.SakuraAdmin && window.SakuraAdmin.ui;
+
+	if ( ! api || typeof api.mascot !== 'function' ) {
+		return '';
+	}
+
+	const node = api.mascot();
+
+	return node ? node.innerHTML : '';
+}
+
 export function Badge( { tone = 'neutral', children } ) {
 	return <span className={ `badge badge--${ tone }` }>{ children }</span>;
 }

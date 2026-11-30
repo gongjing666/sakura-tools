@@ -9,6 +9,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { mascotMarkup } from './ui.jsx';
 
 /**
  * @param {Object}   props                Dialog props.
@@ -61,17 +62,7 @@ export function Dialog( {
 	 * innerHTML is what goes into the span. An explicit prop still wins, and an
 	 * older cached ui.js simply yields no mascot rather than breaking the dialog.
 	 */
-	const whale = mascot !== undefined
-		? mascot
-		: ( () => {
-			const api = window.SakuraAdmin && window.SakuraAdmin.ui;
-			if ( ! api || typeof api.mascot !== 'function' ) {
-				return '';
-			}
-
-			const node = api.mascot();
-			return node ? node.innerHTML : '';
-		} )();
+	const whale = mascot !== undefined ? mascot : mascotMarkup();
 	const card = useRef( null );
 	const host = document.querySelector( '.sakura-admin' );
 	const opener = returnFocus && returnFocus.current;

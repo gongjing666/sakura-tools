@@ -109,6 +109,8 @@ final class Files_Admin_Payload {
 		$strings['perPage'] = __( '每页', 'sakura-imgopt' );
 		$strings['prevPage'] = __( '上一页', 'sakura-imgopt' );
 		$strings['nextPage'] = __( '下一页', 'sakura-imgopt' );
+		$strings['closeIcon'] = UI\Modal::close_icon();
+		$strings['mascot'] = UI\Modal::mascot();
 
 		return array(
 			'version' => defined( 'SAKURA_TOOLS_VERSION' ) ? (string) SAKURA_TOOLS_VERSION : '0',

@@ -3547,10 +3547,16 @@ html.sakura-media-open {
  * 「最少尝试次数」onto a second line and left the three inputs at different
  * heights, so each field now owns a full row and the input+unit pair lines up
  * vertically across all three. */
-.sakura-admin .monitor-fields {
+/* The block sits inside .field-list, which is a two-column grid; without the
+ * full-span it was squeezed into one 101px column and each threshold got 67px,
+ * which is why 「最少尝试次数」wrapped and the three inputs sat at different
+ * heights. Spanning both columns gives the row the width it needs. */
+.sakura-admin .field-list > .monitor-fields {
+	grid-column: 1 / -1;
 	display: grid;
-	grid-template-columns: minmax(0, 1fr);
-	gap: 14px;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 14px 18px;
+	min-width: 0;
 }
 
 .sakura-admin .monitor-fields .field {

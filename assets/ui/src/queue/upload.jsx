@@ -207,6 +207,11 @@ export default function UploadQueue( { upload, strings, onRelease, onRetry, busy
 												{ copy.retry || '重传' }
 											</button>
 										) : null }
+										{ row.result !== 'ok' && ! row.superseded && ! row.attachment_id ? (
+											<span className="queue-table__superseded" title={ copy.noAttachmentHint || '' }>
+												{ copy.noAttachment || '无附件' }
+											</span>
+										) : null }
 									</td>
 								</tr>
 							) ) }

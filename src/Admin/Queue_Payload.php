@@ -512,6 +512,8 @@ final class Queue_Payload {
 				'colAction'    => __( '操作', 'sakura-imgopt' ),
 				'retry'        => __( '重传', 'sakura-imgopt' ),
 				'superseded'   => __( '已补上', 'sakura-imgopt' ),
+				'noAttachment' => __( '无附件', 'sakura-imgopt' ),
+				'noAttachmentHint' => __( '这条记录没有关联附件，无法按附件重传；请从同步中心处理对应文件。', 'sakura-imgopt' ),
 				'release'      => __( '已确认停止，解除', 'sakura-imgopt' ),
 				'inflightHint' => __( '仍在执行中，等它自己结束', 'sakura-imgopt' ),
 				'empty'        => __( '没有失败的上传。', 'sakura-imgopt' ),

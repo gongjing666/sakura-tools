@@ -117,14 +117,16 @@ export function Dialog( {
 	};
 
 	/*
-	 * The portal lands on <body>, outside .sakura-admin, and most component
-	 * styles (.btn, .field, the dialog list) are scoped to that root. Carrying the
-	 * class onto the portal container is what keeps a dialog looking like a dialog
-	 * instead of a bare browser form.
+	 * The portal lands on <body>, outside the page root, and every component style
+	 * (.btn, .field, .sakura-modal, the dialog list) is written as
+	 * `.sakura-admin .something`. That is a descendant selector, so the wrapper has
+	 * to be an ancestor of the dialog — not the dialog itself, which is why the
+	 * modal opened unstyled when the class sat on the same element.
 	 */
 	return createPortal(
+		<div className="sakura-admin">
 		<div
-			className="sakura-admin sakura-modal"
+			className="sakura-modal"
 			data-sakura-modal-open="1"
 			role="presentation"
 			onMouseDown={ ( event ) => {
@@ -205,6 +207,7 @@ export function Dialog( {
 					) }
 				</div>
 			</div>
+		</div>
 		</div>,
 		host
 	);

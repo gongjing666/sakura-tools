@@ -2558,9 +2558,12 @@
 		width: 100%;
 	}
 
+	/* 03-后台UI §4.4: the search box may go full width below 782px, but it still
+	 * must not exceed its 280px ceiling — a 322px box on a 390px phone is a text
+	 * field pretending to be a button. */
 	.sakura-admin[data-sakura-page="storage-queue"] .queue-upload__search {
 		width: 100%;
-		max-width: none;
+		max-width: 280px;
 		min-width: 0;
 	}
 

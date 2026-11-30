@@ -713,11 +713,7 @@ final class Queue_Payload {
 				'ref'         => __( '附件 #%1$s · 配置 %2$s', 'sakura-imgopt' ),
 				'keyTitle'    => __( '对象 key', 'sakura-imgopt' ),
 			),
-			'live'             => array(
-				// Uploads settle inside the request that creates the attachment,
-				// so there is no running set: the four blocks read as
-				// 待重传 / 上传中 / 已上传 / 已补上 instead of the delete queue's
-				// 待处理 / 执行中 / 已完成 / 已放弃.
+'uploadLive'       => array(
 				'title'        => __( '实时上传', 'sakura-imgopt' ),
 				'auto'         => __( '自动更新中', 'sakura-imgopt' ),
 				'paused'       => __( '已暂停自动更新', 'sakura-imgopt' ),
@@ -730,6 +726,41 @@ final class Queue_Payload {
 				'running'      => __( '上传中', 'sakura-imgopt' ),
 				'done'         => __( '已上传', 'sakura-imgopt' ),
 				'dead'         => __( '失败', 'sakura-imgopt' ),
+				/* translators: %s: queued rows. */
+				'queuedShort'  => __( '排队 %s', 'sakura-imgopt' ),
+				/* translators: %s: rows waiting to retry. */
+				'retryingShort' => __( '其中 %s 个等待重试', 'sakura-imgopt' ),
+				/* translators: 1: window in minutes, 2: completed rows. */
+				'recent'       => __( '近 %1$s 分钟上传 %2$s 个', 'sakura-imgopt' ),
+				'rate'         => __( '%s 个/分', 'sakura-imgopt' ),
+				'eta'          => __( '预计剩余 %s', 'sakura-imgopt' ),
+				'next'         => __( '下一批：%s', 'sakura-imgopt' ),
+				'session'      => __( '本次打开后上传 %1$s / %2$s', 'sakura-imgopt' ),
+				'sessionEmpty' => __( '打开时没有待处理任务', 'sakura-imgopt' ),
+				'stalledTitle' => __( '上传可能停滞', 'sakura-imgopt' ),
+				'stalledHint'  => __( '请检查上传统计与服务连接。', 'sakura-imgopt' ),
+				'runningNow'   => __( '正在上传 #%1$s · %2$s', 'sakura-imgopt' ),
+				'retention'    => __( '上传记录保留 %s 天，可导出 CSV 归档。', 'sakura-imgopt' ),
+				'purgeAfter'   => __( '%s 天后清理', 'sakura-imgopt' ),
+				'noRunning'    => __( '上传在产生附件的请求内完成，没有排队中的任务。', 'sakura-imgopt' ),
+			),
+			'live'             => array(
+				// Uploads settle inside the request that creates the attachment,
+				// so there is no running set: the four blocks read as
+				// 待重传 / 上传中 / 已上传 / 已补上 instead of the delete queue's
+				// 待处理 / 执行中 / 已完成 / 已放弃.
+				'title'        => __( '实时队列', 'sakura-imgopt' ),
+				'auto'         => __( '自动更新中', 'sakura-imgopt' ),
+				'paused'       => __( '已暂停自动更新', 'sakura-imgopt' ),
+				'pause'        => __( '暂停更新', 'sakura-imgopt' ),
+				'resume'       => __( '继续更新', 'sakura-imgopt' ),
+				'refresh'      => __( '立即刷新', 'sakura-imgopt' ),
+				/* translators: %s: time of the last refresh. */
+				'lastUpdated'  => __( '最后更新 %s', 'sakura-imgopt' ),
+				'pending'      => __( '待处理', 'sakura-imgopt' ),
+				'running'      => __( '执行中', 'sakura-imgopt' ),
+				'done'         => __( '已完成', 'sakura-imgopt' ),
+				'dead'         => __( '已放弃', 'sakura-imgopt' ),
 				/* translators: %s: queued rows. */
 				'queuedShort'  => __( '排队 %s', 'sakura-imgopt' ),
 				/* translators: %s: rows waiting to retry. */
@@ -753,7 +784,7 @@ final class Queue_Payload {
 				'retention'    => __( '已完成记录保留 %s 天，可导出 CSV 归档。', 'sakura-imgopt' ),
 				/* translators: %s: retention in days. */
 				'purgeAfter'   => __( '%s 天后清理', 'sakura-imgopt' ),
-				'noRunning'    => __( '上传在产生附件的请求内完成，没有排队中的任务。', 'sakura-imgopt' ),
+				'noRunning'    => __( '目前没有正在执行的任务。', 'sakura-imgopt' ),
 			),
 			'actions'          => array(
 				'retry'       => __( '重试选中', 'sakura-imgopt' ),

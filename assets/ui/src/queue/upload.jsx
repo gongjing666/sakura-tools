@@ -108,6 +108,7 @@ export default function UploadQueue( { upload, strings, onRelease, onRetry, busy
 
 			<LivePanel
 				snapshot={ upload }
+				labels={ strings.uploadLive || strings.live }
 				strings={ strings }
 				auto={ auto }
 				busy={ busy }

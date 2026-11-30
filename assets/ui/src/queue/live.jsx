@@ -6,10 +6,12 @@
  * baseline captured when the page opened with the current completed count, so
  * the reader can see progress since they started watching.
  */
-export default function LivePanel( { snapshot, strings, auto, busy, onToggle, onRefresh, baseline } ) {
+export default function LivePanel( { snapshot, strings, auto, busy, onToggle, onRefresh, baseline, labels } ) {
 	const counts = snapshot.counts || {};
 	const activity = snapshot.activity || {};
-	const live = strings.live || {};
+	// Two cards on one page describe the same panel in their own words, so the
+	// wording arrives as an explicit bag; strings.live stays the default.
+	const live = labels || strings.live || {};
 	const format = ( value ) => Number( value || 0 ).toLocaleString();
 
 	const total = ( counts.queued || 0 ) + ( counts.running || 0 ) + ( counts.done || 0 ) + ( counts.dead || 0 ) + ( counts.failed || 0 );

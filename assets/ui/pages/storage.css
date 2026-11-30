@@ -2846,3 +2846,15 @@
 .sakura-admin[data-sakura-page="storage-connection"] .card__savebar {
 	margin-top: auto;
 }
+
+/* card__body 是 grid，form 只是其中一行，默认高度由内容决定（实测 235px，
+ * 而 body 有 646px），所以 margin-top:auto 没有可吃掉的空间。把 body 的
+ * 行分配改成「内容行 + 撑满行」，form 就能吃到剩余高度，savebar 贴底。 */
+.sakura-admin[data-sakura-page="storage-connection"] .card__body {
+	grid-template-rows: auto 1fr;
+}
+
+.sakura-admin[data-sakura-page="storage-connection"] .card__body > .card__form {
+	min-height: 0;
+	height: 100%;
+}

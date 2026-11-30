@@ -2432,6 +2432,9 @@
 .sakura-admin[data-sakura-page="storage-queue"] .queue-upload__search input {
 	width: 100%;
 	height: var(--g-btn-h);
+	/* The shared field rule pins min-height to --g-ctl-h (38px), which silently
+	 * wins over this height and leaves the row 2px out of line with the chip. */
+	min-height: var(--g-btn-h);
 	box-sizing: border-box;
 	/* Match the chip's vertical padding so the text baselines agree even though
 	 * the two controls are built from different shared rules. */
@@ -2445,6 +2448,7 @@
 	width: 160px;
 	max-width: 180px;
 	height: var(--g-btn-h);
+	min-height: var(--g-btn-h);
 	box-sizing: border-box;
 	padding-top: 0;
 	padding-bottom: 0;

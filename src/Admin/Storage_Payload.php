@@ -89,6 +89,7 @@ final class Storage_Payload {
 			$this->profiles(),
 			$this->connection(),
 			$this->behaviour(),
+			$this->resilience(),
 			self::section( 'Sakura\\ImageOptimizer\\Admin\\Storage_Metrics_Card' ),
 			self::section( 'Sakura\\ImageOptimizer\\Admin\\Storage_Monitoring_Card' ),
 		);
@@ -223,7 +224,7 @@ final class Storage_Payload {
 			),
 			'island'   => true,
 			'skeleton' => array(
-				'cards' => array( 'profiles', 'connection', 'behaviour', 'upload-metrics', 'monitoring' ),
+				'cards' => array( 'profiles', 'connection', 'behaviour', 'resilience', 'upload-metrics', 'monitoring' ),
 			),
 		);
 	}
@@ -597,6 +598,58 @@ final class Storage_Payload {
 				'endpoint'      => '',
 				'uploadPath'    => $upload_path,
 				'uploadUrlPath' => (string) ( $options['upload_url_path'] ?? '' ),
+			),
+		);
+	}
+
+	/**
+	 * Upload resilience card: retries, pause and the per-request ceiling.
+	 *
+	 * Separate from the behaviour card on purpose. Those two switches change what
+	 * ends up in the bucket and are frozen once a bucket binds; these only change
+	 * how hard the site tries, and must stay editable forever.
+	 *
+	 * @return array<string,mixed>
+	 */
+	public function resilience(): array {
+		$policy = $this->options->upload_retry_policy();
+
+		return array(
+			'id'          => 'resilience',
+			'kicker'      => 'RESILIENCE',
+			'wide'        => false,
+			'placement'   => Layout::card( Layout::layout_for_page( 'storage-connection' ), 'resilience' ),
+			'title'       => __( '上传高级设置', 'sakura-imgopt' ),
+			'description' => __( '上传在产生附件的请求里当场完成。这些设置决定失败后还要试几次、每次之间停多久，改完立即生效。', 'sakura-imgopt' ),
+			'save'        => __( '保存设置', 'sakura-imgopt' ),
+			'fields'      => array(
+				array(
+					'name'  => 'upload_retry_attempts',
+					'label' => __( '失败后重试次数', 'sakura-imgopt' ),
+					'hint'  => __( '0 = 只试一次。最多 5 次；只重试失败的那个对象，不会重传已成功的。', 'sakura-imgopt' ),
+					'value' => (string) $policy['attempts'],
+					'min'   => 0,
+					'max'   => 5,
+					'unit'  => __( '次', 'sakura-imgopt' ),
+				),
+				array(
+					'name'  => 'upload_retry_delay_ms',
+					'label' => __( '首次重试等待', 'sakura-imgopt' ),
+					'hint'  => __( '每次重试按倍数递增，给 DNS 或 TLS 的短暂抖动留时间。', 'sakura-imgopt' ),
+					'value' => (string) $policy['delay_ms'],
+					'min'   => 0,
+					'max'   => 5000,
+					'unit'  => __( '毫秒', 'sakura-imgopt' ),
+				),
+				array(
+					'name'  => 'upload_timeout_seconds',
+					'label' => __( '单次上传超时', 'sakura-imgopt' ),
+					'hint'  => __( '0 = 交给 HTTP 客户端默认值。大文件多时适当放宽，但不要超过 PHP 的 max_execution_time。', 'sakura-imgopt' ),
+					'value' => (string) $policy['timeout'],
+					'min'   => 0,
+					'max'   => 600,
+					'unit'  => __( '秒', 'sakura-imgopt' ),
+				),
 			),
 		);
 	}

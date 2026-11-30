@@ -111,46 +111,6 @@ export default function UploadQueue( { upload, strings, onRelease, onRetry, busy
 			) : null }
 
 			<section className="queue-upload__section">
-				<h3 className="queue-upload__title">{ copy.failedTitle || '失败的上传' }</h3>
-				{ failed.length ? (
-					<table className="queue-table">
-						<thead>
-							<tr>
-								<th>{ copy.colObject || '对象' }</th>
-								<th>{ copy.colSize || '大小' }</th>
-								<th>{ copy.colState || '状态' }</th>
-								<th>{ copy.colError || '原因' }</th>
-								<th>{ copy.colAction || '操作' }</th>
-							</tr>
-						</thead>
-						<tbody>
-							{ failed.map( ( row ) => (
-								<tr key={ row.attachment_id }>
-									<td><code>{ row.title }</code></td>
-									<td>{ row.size_label }</td>
-									<td><span className={ 'badge badge--' + ( row.tone || 'warn' ) }>{ row.state_label }</span></td>
-									<td className="queue-table__error">{ row.error || '—' }</td>
-									<td>
-										<button
-											type="button"
-											className="btn btn--ghost btn--small"
-											disabled={ !! busy }
-											onClick={ () => onRetry( [ row.attachment_id ] ) }
-										>
-											{ copy.retry || '重传' }
-										</button>
-									</td>
-								</tr>
-							) ) }
-						</tbody>
-					</table>
-				) : (
-					<p className="queue-empty">{ copy.empty || '没有失败的上传。' }</p>
-				) }
-			</section>
-
-
-			<section className="queue-upload__section">
 				<div className="queue-upload__head">
 					<h3 className="queue-upload__title">
 						{ copy.activityTitle || '最近上传' }
@@ -164,6 +124,7 @@ export default function UploadQueue( { upload, strings, onRelease, onRetry, busy
 					</h3>
 				</div>
 
+				<div className="queue-upload__bar">
 				<div className="filter-chips" role="tablist" aria-label={ copy.filterAria || '上传结果筛选' }>
 					{ [ [ 'all', copy.filterAll || '全部' ], [ 'ok', copy.filterOk || '成功' ], [ 'fail', copy.filterFail || '失败' ] ].map( ( [ value, label ] ) => (
 						<button
@@ -222,6 +183,7 @@ export default function UploadQueue( { upload, strings, onRelease, onRetry, busy
 						<option value="90">{ copy.last90 || '近 90 天' }</option>
 					</select>
 				</div>
+				</div>
 
 				{ activity.rows && activity.rows.length ? (
 					<table className="queue-table">
@@ -233,6 +195,7 @@ export default function UploadQueue( { upload, strings, onRelease, onRetry, busy
 								<th>{ copy.colState || '状态' }</th>
 								<th>{ copy.colDuration || '耗时' }</th>
 								<th>{ copy.colTime || '时间' }</th>
+								<th>{ copy.colAction || '操作' }</th>
 							</tr>
 						</thead>
 						<tbody>
@@ -247,6 +210,18 @@ export default function UploadQueue( { upload, strings, onRelease, onRetry, busy
 									<td><span className={ 'badge badge--' + ( row.tone || 'neutral' ) }>{ row.result_label }</span></td>
 									<td>{ row.duration_label }</td>
 									<td>{ row.time_label }</td>
+									<td>
+										{ row.result !== 'ok' && row.attachment_id ? (
+											<button
+												type="button"
+												className="btn btn--ghost btn--small"
+												disabled={ !! busy }
+												onClick={ () => onRetry( [ row.attachment_id ] ) }
+											>
+												{ copy.retry || '重传' }
+											</button>
+										) : null }
+									</td>
 								</tr>
 							) ) }
 						</tbody>

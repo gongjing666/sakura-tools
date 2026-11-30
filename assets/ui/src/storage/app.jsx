@@ -13,6 +13,7 @@ import { post } from '../shared/transport.js';
 import { PageHead, Prompt } from '../shared/ui.jsx';
 import ErrorBoundary from '../shared/error-boundary.jsx';
 import BehaviourCard from './behaviour.jsx';
+import ResilienceCard from './resilience.jsx';
 import ConnectionCard from './connection.jsx';
 import MetricsCard from './metrics.jsx';
 import MonitoringCard from './monitoring.jsx';
@@ -55,6 +56,7 @@ export default function App( { boot } ) {
 	const profiles = cardById( cards, 'profiles' );
 	const connection = cardById( cards, 'connection' );
 	const behaviour = cardById( cards, 'behaviour' );
+	const resilience = cardById( cards, 'resilience' );
 	const metrics = cardById( cards, 'upload-metrics' );
 	const monitoring = cardById( cards, 'monitoring' );
 
@@ -495,6 +497,14 @@ export default function App( { boot } ) {
 						/>
 					</ErrorBoundary>
 					<ErrorBoundary>
+						{ resilience ? (
+							<ResilienceCard
+								card={ resilience }
+								saving={ 'resilience' === savingCard }
+								onSave={ ( body ) => saveCard( 'resilience', body ) }
+							/>
+						) : null }
+
 						<BehaviourCard
 							card={ behaviour }
 							strings={ strings }

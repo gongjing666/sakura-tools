@@ -58,15 +58,16 @@ final class Layout {
 	 */
 	public const PAGES = array(
 		's3' => array(
-			'order' => array( 'profiles', 'connection', 'behaviour', 'upload-metrics', 'monitoring' ),
+			'order' => array( 'profiles', 'connection', 'behaviour', 'resilience', 'upload-metrics', 'monitoring' ),
 			'cards' => array(
 				'profiles' => array( 1, 1, 12 ),
 				// Connection owns a full row: it is still the tallest card, and a
 				// half-width column forced its fields into one long strip.
 				'connection' => array( 2, 1, 12 ),
 				'behaviour' => array( 3, 1, 6 ),
-				'upload-metrics' => array( 3, 7, 6 ),
-				'monitoring' => array( 4, 1, 12 ),
+				'resilience' => array( 3, 7, 6 ),
+				'upload-metrics' => array( 4, 1, 6 ),
+				'monitoring' => array( 4, 7, 6 ),
 			),
 		),
 		// Single- and two-card screens. Written out so a card added to the view

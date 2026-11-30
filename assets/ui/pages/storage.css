@@ -2389,3 +2389,80 @@
 		max-width: none;
 	}
 }
+
+/* One toolbar row above the table: chips on the left, search and selects on
+ * the right. Everything shares --g-btn-h so the chip border, the input border
+ * and the select border sit on the same two horizontal lines; the gaps come
+ * from --g-space-2 (10px) so this row matches every other control group in
+ * the admin instead of inventing its own rhythm. */
+.sakura-admin[data-sakura-page="storage-queue"] .queue-upload__bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--g-space-2);
+	margin: 0 0 12px;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-upload__bar .filter-chips {
+	margin: 0;
+	gap: var(--g-space-1);
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-upload__tools {
+	display: flex;
+	flex-wrap: nowrap;
+	align-items: center;
+	gap: var(--g-space-2);
+	margin: 0;
+	flex: 0 1 auto;
+	min-width: 0;
+}
+
+/* Equal heights: the chip already uses --g-btn-h; the input and selects are
+ * pinned to the same value here so a row of them reads as one control strip. */
+.sakura-admin[data-sakura-page="storage-queue"] .queue-upload__search {
+	flex: 0 1 240px;
+	max-width: 280px;
+	min-width: 140px;
+	display: flex;
+	align-items: center;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-upload__search input {
+	width: 100%;
+	height: var(--g-btn-h);
+	box-sizing: border-box;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-upload__tools select {
+	flex: 0 0 auto;
+	width: 160px;
+	max-width: 180px;
+	height: var(--g-btn-h);
+	box-sizing: border-box;
+}
+
+@media (max-width: 1180px) {
+	.sakura-admin[data-sakura-page="storage-queue"] .queue-upload__tools {
+		flex-wrap: wrap;
+	}
+}
+
+@media (max-width: 782px) {
+	.sakura-admin[data-sakura-page="storage-queue"] .queue-upload__bar {
+		flex-direction: column;
+		align-items: stretch;
+	}
+
+	.sakura-admin[data-sakura-page="storage-queue"] .queue-upload__tools {
+		flex-wrap: wrap;
+	}
+
+	.sakura-admin[data-sakura-page="storage-queue"] .queue-upload__search,
+	.sakura-admin[data-sakura-page="storage-queue"] .queue-upload__tools select {
+		flex: 1 1 100%;
+		width: 100%;
+		max-width: none;
+	}
+}

@@ -133,6 +133,56 @@ final class Synchronous_Uploader {
 	}
 
 	/**
+	 * Upload with the configured in-request retry policy.
+	 *
+	 * Only failed keys are re-sent, so a batch where one object fails does not
+	 * re-upload the ones that already landed. The pause grows linearly with the
+	 * attempt number to let a transient DNS/TLS hiccup settle, and the whole
+	 * policy is bounded by Options::upload_retry_policy().
+	 *
+	 * @param array<int,array{key:string,path:string}> $files       Files to send.
+	 * @param int                                      $concurrency Effective 1-4.
+	 * @param int                                      $attachment_id Attachment ID, or 0.
+	 * @return array<string,true|\WP_Error> Per-key outcomes.
+	 */
+	private function upload_with_retries( array $files, int $concurrency, int $attachment_id ): array {
+		$policy   = $this->options->upload_retry_policy();
+		$attempts = (int) $policy['attempts'];
+		$delay    = (int) $policy['delay_ms'];
+
+		$results = $this->adapter->upload_many( $files, $concurrency, $attachment_id );
+
+		for ( $attempt = 0; $attempt < $attempts; $attempt++ ) {
+			$retry = array();
+			foreach ( $files as $file ) {
+				$key     = (string) ( $file['key'] ?? '' );
+				$outcome = $results[ $key ] ?? null;
+
+				if ( '' !== $key && is_wp_error( $outcome ) ) {
+					$retry[] = $file;
+				}
+			}
+
+			if ( ! $retry ) {
+				break;
+			}
+
+			if ( $delay > 0 ) {
+				// Linear backoff: 1x, 2x, 3x … keeps the last attempt from
+				// stalling the request while still giving the network time.
+				usleep( (int) min( 5000000, $delay * ( $attempt + 1 ) ) * 1000 );
+			}
+
+			$again = $this->adapter->upload_many( $retry, $concurrency, $attachment_id );
+			foreach ( $again as $key => $outcome ) {
+				$results[ (string) $key ] = $outcome;
+			}
+		}
+
+		return $results;
+	}
+
+	/**
 	 * Absolute paths described by metadata (whether or not they still exist).
 	 *
 	 * @param int        $attachment_id Attachment ID.
@@ -290,7 +340,7 @@ final class Synchronous_Uploader {
 
 		if ( $upload ) {
 			$concurrency = Upload_Capabilities::effective( Upload_Capabilities::requested() );
-			$results     = $this->adapter->upload_many( $upload, $concurrency, $attachment_id );
+			$results     = $this->upload_with_retries( $upload, $concurrency, $attachment_id );
 			foreach ( $upload as $file ) {
 				$key       = (string) $file['key'];
 				$cache_key = md5( $key . '|' . $manifest[ $key ]['version'] );

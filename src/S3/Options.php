@@ -106,6 +106,12 @@ class Options {
 			'secret'          => '',
 			'no_thumb'        => 'false',
 			'no_local_saving' => 'false',
+			// Upload resilience, adjustable per site. Retries are in-request: a
+			// failed object is attempted again right away, with a growing pause,
+			// before the attachment is marked failed. Zero means "try once".
+			'upload_retry_attempts' => 2,
+			'upload_retry_delay_ms' => 500,
+			'upload_timeout_seconds' => 0,
 			'upload_url_path' => '',
 			'object_acl'      => 'public-read',
 			'active_profile_id' => '',
@@ -118,6 +124,27 @@ class Options {
 			// Reconcile gate (07-S3存储生命周期 R18): set when the storage
 			// target moves, cleared only by a finished full reconciliation.
 			'reconcile_pending' => array(),
+		);
+	}
+
+	/**
+	 * Upload retry policy.
+	 *
+	 * Bounded on read, not on save: an operator can store anything through a
+	 * crafted POST and the upload path must still behave. Attempts are capped so
+	 * one bad object cannot hold a request open indefinitely.
+	 *
+	 * @return array{attempts:int,delay_ms:int,timeout:int}
+	 */
+	public function upload_retry_policy(): array {
+		$attempts = (int) ( $this->options['upload_retry_attempts'] ?? 2 );
+		$delay    = (int) ( $this->options['upload_retry_delay_ms'] ?? 500 );
+		$timeout  = (int) ( $this->options['upload_timeout_seconds'] ?? 0 );
+
+		return array(
+			'attempts' => max( 0, min( 5, $attempts ) ),
+			'delay_ms' => max( 0, min( 5000, $delay ) ),
+			'timeout'  => max( 0, min( 600, $timeout ) ),
 		);
 	}
 

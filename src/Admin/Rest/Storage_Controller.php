@@ -39,7 +39,7 @@ final class Storage_Controller {
 	public const NS = 'sakura-tools/v1';
 
 	/** Cards the save route accepts. */
-	public const CARDS = array( 'connection', 'behaviour' );
+	public const CARDS = array( 'connection', 'behaviour', 'resilience' );
 
 	/**
 	 * Register every route this controller owns.
@@ -198,6 +198,7 @@ final class Storage_Controller {
 					'profiles'   => $payload->profiles(),
 					'connection' => $payload->connection(),
 					'behaviour'  => $payload->behaviour(),
+					'resilience' => $payload->resilience(),
 				),
 			)
 		);

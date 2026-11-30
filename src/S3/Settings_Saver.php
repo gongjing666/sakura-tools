@@ -204,6 +204,10 @@ final class Settings_Saver {
 			return $this->apply_behaviour( $input );
 		}
 
+		if ( 'resilience' === $card ) {
+			return $this->apply_resilience( $input );
+		}
+
 		$post = static function ( string $key ) use ( $input ): string {
 			return isset( $input[ $key ] ) && is_scalar( $input[ $key ] ) ? (string) $input[ $key ] : '';
 		};
@@ -495,6 +499,39 @@ final class Settings_Saver {
 	 * @param array<string,mixed> $input Request fields, already unslashed.
 	 * @return array<string,string> Redirect arguments describing the outcome.
 	 */
+	/**
+	 * Save the upload resilience numbers.
+	 *
+	 * Deliberately tiny: these three values never touch the bucket identity, so
+	 * they stay editable after a binding. Each is clamped here and again on read,
+	 * because a crafted POST must not be able to hold a request open forever.
+	 *
+	 * @param array<string,mixed> $input Submitted values.
+	 * @return array<string,mixed> Saved values.
+	 */
+	private function apply_resilience( array $input ): array {
+		$num = static function ( string $key ) use ( $input ): int {
+			return isset( $input[ $key ] ) && is_scalar( $input[ $key ] ) ? (int) $input[ $key ] : 0;
+		};
+
+		$saved = array(
+			'upload_retry_attempts'  => max( 0, min( 5, $num( 'upload_retry_attempts' ) ) ),
+			'upload_retry_delay_ms'  => max( 0, min( 5000, $num( 'upload_retry_delay_ms' ) ) ),
+			'upload_timeout_seconds' => max( 0, min( 600, $num( 'upload_timeout_seconds' ) ) ),
+		);
+
+		$raw = get_option( Options::OPTION, array() );
+		$raw = is_array( $raw ) ? $raw : array();
+
+		foreach ( $saved as $key => $value ) {
+			$raw[ $key ] = $value;
+		}
+
+		update_option( Options::OPTION, $raw, false );
+
+		return $saved;
+	}
+
 	private function apply_behaviour( array $input ): array {
 		$raw = get_option( Options::OPTION, array() );
 		$raw = is_array( $raw ) ? $raw : array();

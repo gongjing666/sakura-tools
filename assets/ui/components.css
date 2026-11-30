@@ -1744,7 +1744,7 @@
 
 /* Risk list and the typed-name gate inside confirm(). */
 /* 后果清单按视觉稿的 .filelist 做成一块淡粉便签，虚线分隔。 */
-.sakura-modal__card .dialog__list {
+.sakura-modal .dialog__list {
 	margin: 16px 26px 0;
 	padding: 10px 14px;
 	border: 0;
@@ -1757,7 +1757,7 @@
 	list-style: none;
 }
 
-.sakura-modal__card .dialog__list li {
+.sakura-modal .dialog__list li {
 	display: flex;
 	align-items: center;
 	gap: 10px;
@@ -1765,7 +1765,7 @@
 	border-bottom: 1px dashed rgba(243, 219, 230, .85);
 }
 
-.sakura-modal__card .dialog__list li:last-child {
+.sakura-modal .dialog__list li:last-child {
 	border-bottom: 0;
 }
 
@@ -1776,13 +1776,13 @@
 	line-height: 0;
 }
 
-.sakura-modal__card .dialog__list-name {
+.sakura-modal .dialog__list-name {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
-.sakura-modal__card .dialog__list li em {
+.sakura-modal .dialog__list li em {
 	margin-left: auto;
 	color: var(--g-faint);
 	font-size: 12px;
@@ -2038,7 +2038,7 @@
  * which already owns its spacing, so these only describe the shape of the
  * content. The list is a dot list rather than the bordered .dialog__list used
  * by confirm(): a prompt body has no fieldset around it to sit inside. */
-.sakura-modal__card .dialog__list {
+.sakura-admin .sakura-modal__card .dialog__list {
 	margin: 0;
 	padding: 0;
 	list-style: none;
@@ -2046,7 +2046,7 @@
 	gap: var(--g-space-2);
 }
 
-.sakura-modal__card .dialog__list li {
+.sakura-admin .sakura-modal__card .dialog__list li {
 	position: relative;
 	padding-left: 18px;
 	color: var(--g-ink);
@@ -2054,7 +2054,7 @@
 	line-height: var(--g-lh-body);
 }
 
-.sakura-modal__card .dialog__list li::before {
+.sakura-admin .sakura-modal__card .dialog__list li::before {
 	content: "";
 	position: absolute;
 	left: 2px;

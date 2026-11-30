@@ -2820,3 +2820,29 @@
 	max-width: 100%;
 	flex: none;
 }
+
+/* 上传高级设置的字段提示长短不一（2–4 行）。共享 .field 用
+ * justify-content:flex-end 让控件贴底，这在标签等高时正好，但提示行数不同
+ * 时会把短提示那一列的标题往下推（实测差 21px，标题看起来没对齐）。
+ * 这张卡改成顶部对齐：标题各自落在网格行首，控件跟在提示后面。 */
+.sakura-admin[data-sakura-page="storage-connection"] .card[data-sakura-card="resilience"] .field {
+	justify-content: flex-start;
+}
+
+/* 标题固定单行，避免长标题在窄列里折行再把控件推走。 */
+.sakura-admin[data-sakura-page="storage-connection"] .card[data-sakura-card="resilience"] .field__label {
+	line-height: 1.4;
+}
+
+/* 卡片内的保存条贴到卡片底部：card__form 撑满卡片高度，savebar 用
+ * margin-top:auto 吃掉剩余空间，按钮因此停在右下角而不是跟着内容走。 */
+.sakura-admin[data-sakura-page="storage-connection"] .card__form {
+	display: flex;
+	flex-direction: column;
+	flex: 1 1 auto;
+	min-height: 100%;
+}
+
+.sakura-admin[data-sakura-page="storage-connection"] .card__savebar {
+	margin-top: auto;
+}

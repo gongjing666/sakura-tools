@@ -2748,7 +2748,7 @@
 
 .sakura-admin[data-sakura-page="storage-queue"] .queue-table th:nth-child(3),
 .sakura-admin[data-sakura-page="storage-queue"] .queue-table td:nth-child(3) {
-	width: 24%;
+	width: 34%;
 }
 
 .sakura-admin[data-sakura-page="storage-queue"] .queue-table th:nth-child(4),
@@ -2769,7 +2769,7 @@
 
 .sakura-admin[data-sakura-page="storage-queue"] .queue-table th:nth-child(7),
 .sakura-admin[data-sakura-page="storage-queue"] .queue-table td:nth-child(7) {
-	width: 26%;
+	width: 20%;
 }
 
 .sakura-admin[data-sakura-page="storage-queue"] .queue-table th:nth-child(8),

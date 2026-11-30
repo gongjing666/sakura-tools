@@ -23,6 +23,8 @@ import { createPortal } from 'react-dom';
  * @param {string}   props.confirmHref    When set, the primary button is a link.
  * @param {string}   props.cancelLabel    Secondary button; omitted hides it.
  * @param {string}   props.listVariant    Optional list modifier (e.g. steps).
+ * @param {string}   props.mascot         Whale SVG markup; every prompt dialog
+ *                                        carries the same one (03-后台UI §825).
  * @param {string}   props.size           compact (default) or wide.
  * @param {boolean}  props.busy           Disables the primary button.
  * @param {Function} props.onConfirm      Called when the primary button is pressed.
@@ -43,6 +45,7 @@ export function Dialog( {
 	confirmHref = '',
 	cancelLabel,
 	listVariant = '',
+	mascot,
 	size = 'compact',
 	busy = false,
 	onConfirm,
@@ -50,6 +53,25 @@ export function Dialog( {
 	returnFocus,
 } ) {
 	const [ typed, setTyped ] = useState( '' );
+
+	/*
+	 * The whale is mandated on every prompt dialog (03-后台UI §825) and must come
+	 * from SakuraAdmin.ui.mascot() — the same artwork ui.js and Modal.php draw —
+	 * never a second copy of the paths. That helper returns a DOM node, so its
+	 * innerHTML is what goes into the span. An explicit prop still wins, and an
+	 * older cached ui.js simply yields no mascot rather than breaking the dialog.
+	 */
+	const whale = mascot !== undefined
+		? mascot
+		: ( () => {
+			const api = window.SakuraAdmin && window.SakuraAdmin.ui;
+			if ( ! api || typeof api.mascot !== 'function' ) {
+				return '';
+			}
+
+			const node = api.mascot();
+			return node ? node.innerHTML : '';
+		} )();
 	const card = useRef( null );
 	const host = document.querySelector( '.sakura-admin' );
 	const opener = returnFocus && returnFocus.current;
@@ -146,6 +168,13 @@ export function Dialog( {
 				data-tone={ tone }
 			>
 				<div className="sakura-modal__head">
+					{ whale ? (
+						<span
+							className="sakura-modal__mascot"
+							aria-hidden="true"
+							dangerouslySetInnerHTML={ { __html: whale } }
+						/>
+					) : null }
 					<div className="sakura-modal__copy">
 						{ kicker ? <p className="sakura-modal__kicker">{ kicker }</p> : null }
 						<h2 id="sakura-dialog-title">{ title }</h2>

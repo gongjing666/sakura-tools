@@ -3574,3 +3574,12 @@ html.sakura-media-open {
 	margin-left: 0;
 	margin-right: 0;
 }
+
+/* List to the block under it. The shared .dialog__list has no bottom margin —
+ * inside .dialog__body the next element usually carries its own top margin, but
+ * a Dialog puts a plain <p> right after the list and the two touched (measured
+ * gap 0). 14px is the same beat .dialog__note and .dialog__list use above, so
+ * the card keeps one rhythm instead of gaining a new number. */
+.sakura-admin .sakura-modal__card > .dialog__list + * {
+	margin-top: var(--g-space-3);
+}

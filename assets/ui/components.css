@@ -3539,12 +3539,14 @@ html.sakura-media-open {
 	font-weight: 600;
 }
 
-/* Three thresholds sit side by side; each keeps its own input+unit pair and
- * the groups align on one row when the card is wide enough. */
+/* The thresholds live in a half-width card, so three columns squeezed each
+ * label onto two lines and left the inputs at different heights. Two columns
+ * give every label one line and keep the input+unit pairs aligned; the third
+ * field wraps to the next row on its own. */
 .sakura-admin .monitor-fields {
 	display: grid;
-	grid-template-columns: repeat(3, minmax(0, 1fr));
-	gap: 18px 26px;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 16px 20px;
 }
 
 .sakura-admin .monitor-fields .field {

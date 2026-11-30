@@ -2669,3 +2669,16 @@
 	flex: 1 1 auto;
 	min-width: 0;
 }
+
+/* The select column is a checkbox, not a content column: pin it so the table's
+ * auto layout does not hand it a share of the free width. */
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table col.cell-select,
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table th.cell-select,
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table td.cell-select {
+	width: 34px;
+	max-width: 34px;
+	min-width: 34px;
+	padding-left: 0;
+	padding-right: 0;
+	text-align: center;
+}

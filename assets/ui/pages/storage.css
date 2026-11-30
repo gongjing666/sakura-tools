@@ -2494,3 +2494,42 @@
 	min-height: var(--g-ctl-h);
 	box-sizing: border-box;
 }
+
+/* Seven columns now: object, size, type, state, duration, time, action.
+ * The six-column widths summed to 100% before the action column existed,
+ * which pushed it past the card edge. These total 100% with room for it. */
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table th:nth-child(1),
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table td:nth-child(1) {
+	width: 36%;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table th:nth-child(2),
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table td:nth-child(2) {
+	width: 8%;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table th:nth-child(3),
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table td:nth-child(3) {
+	width: 7%;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table th:nth-child(4),
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table td:nth-child(4) {
+	width: 9%;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table th:nth-child(5),
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table td:nth-child(5) {
+	width: 9%;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table th:nth-child(6),
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table td:nth-child(6) {
+	width: 21%;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table th:nth-child(7),
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table td:nth-child(7) {
+	width: 10%;
+	white-space: nowrap;
+}

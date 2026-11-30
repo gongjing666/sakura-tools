@@ -208,6 +208,48 @@ final class Upload_Metrics {
 	}
 
 	/**
+	 * Object keys that succeeded at least once at or after a given row.
+	 *
+	 * A failed row is only actionable while nothing has landed for that key since.
+	 * Once a later upload of the same object succeeded, re-sending the old row
+	 * cannot help: the object is already in the bucket, so the retry endpoint
+	 * answers "nothing to retry" and the operator learns nothing.
+	 *
+	 * @param array<int,array{key:string,id:int}> $rows Rows to check (key + id).
+	 * @return array<int,int> Ids whose key succeeded later.
+	 */
+	public function superseded_rows( array $rows ): array {
+		self::maybe_install();
+
+		global $wpdb;
+
+		$table = self::table_name();
+		$out   = array();
+
+		foreach ( $rows as $row ) {
+			$key = (string) ( $row['key'] ?? '' );
+			$id  = (int) ( $row['id'] ?? 0 );
+
+			if ( '' === $key || $id <= 0 ) {
+				continue;
+			}
+
+			$later = (int) $wpdb->get_var( // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed table name; values prepared.
+				$wpdb->prepare(
+					"SELECT COUNT(*) FROM {$table} WHERE object_key = %s AND result = 'ok' AND id > %d",
+					$key,
+					$id
+				)
+			);
+
+			if ( $later > 0 ) {
+				$out[] = $id;
+			}
+		}
+
+		return $out;
+	}
+	/**
 	 * Extensions actually present in the log, for the type dropdown.
 	 *
 	 * Read from the data instead of a fixed list: the log only ever holds what

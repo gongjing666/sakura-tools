@@ -2590,3 +2590,11 @@
 		max-width: 200px;
 	}
 }
+
+/* A failed row whose object later landed stays in the log — it is real history —
+ * but it carries a quiet note instead of a button that can only fail. */
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table__superseded {
+	font-size: 11.5px;
+	color: var(--g-ok);
+	white-space: nowrap;
+}

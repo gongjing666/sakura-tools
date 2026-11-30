@@ -194,7 +194,10 @@ export default function UploadQueue( { upload, strings, onRelease, onRetry, busy
 									<td>{ row.duration_label }</td>
 									<td>{ row.time_label }</td>
 									<td>
-										{ row.result !== 'ok' && row.attachment_id ? (
+										{ row.result !== 'ok' && row.superseded ? (
+											<span className="queue-table__superseded">{ copy.superseded || '已补上' }</span>
+										) : null }
+										{ row.result !== 'ok' && ! row.superseded && row.attachment_id ? (
 											<button
 												type="button"
 												className="btn btn--ghost btn--small"

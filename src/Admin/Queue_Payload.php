@@ -324,8 +324,25 @@ final class Queue_Payload {
 
 		$data = ( new Upload_Metrics() )->recent( $page, $size, $result, $q, $t, $d );
 
+		$raw_rows = (array) ( $data['rows'] ?? array() );
+
+		/*
+		 * Which failures are still worth retrying. A row is stale once the same
+		 * object key landed later: the bucket already holds it, so offering 重传
+		 * would send the operator to an action that can only answer "nothing to
+		 * retry". Computed server-side so paging and filtering cannot change the
+		 * answer.
+		 */
+		$probe = array();
+		foreach ( $raw_rows as $raw ) {
+			if ( 'ok' !== (string) ( $raw['result'] ?? '' ) ) {
+				$probe[] = array( 'key' => (string) ( $raw['object_key'] ?? '' ), 'id' => (int) ( $raw['id'] ?? 0 ) );
+			}
+		}
+		$superseded = $probe ? array_flip( ( new Upload_Metrics() )->superseded_rows( $probe ) ) : array();
+
 		$rows = array();
-		foreach ( (array) ( $data['rows'] ?? array() ) as $row ) {
+		foreach ( $raw_rows as $row ) {
 			$created = $this->timestamp( (string) ( $row['created_at'] ?? '' ) );
 			$bytes   = max( 0, (int) ( $row['bytes'] ?? 0 ) );
 			$ms      = max( 0, (int) ( $row['duration_ms'] ?? 0 ) );
@@ -347,6 +364,8 @@ final class Queue_Payload {
 				'duration_label' => $ms > 0 ? sprintf( /* translators: %s: milliseconds. */ __( '%s ms', 'sakura-imgopt' ), number_format_i18n( $ms ) ) : '—',
 				'time_label'     => $created > 0 ? $this->date_label( 'm-d H:i:s', $created ) : '—',
 				'error'          => (string) ( $row['error_message'] ?? '' ),
+				// True when a later upload of this same key succeeded.
+				'superseded'     => isset( $superseded[ (int) ( $row['id'] ?? 0 ) ] ),
 			);
 		}
 
@@ -492,6 +511,7 @@ final class Queue_Payload {
 				'colError'     => __( '原因', 'sakura-imgopt' ),
 				'colAction'    => __( '操作', 'sakura-imgopt' ),
 				'retry'        => __( '重传', 'sakura-imgopt' ),
+				'superseded'   => __( '已补上', 'sakura-imgopt' ),
 				'release'      => __( '已确认停止，解除', 'sakura-imgopt' ),
 				'inflightHint' => __( '仍在执行中，等它自己结束', 'sakura-imgopt' ),
 				'empty'        => __( '没有失败的上传。', 'sakura-imgopt' ),

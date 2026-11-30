@@ -2477,3 +2477,20 @@
 		max-width: none;
 	}
 }
+
+/* One height for the whole row: the shared field rule already pins inputs and
+ * selects to --g-ctl-h (38px) with min-height, and overriding min-height from
+ * here loses to that specificity. Rather than fight it with !important, the
+ * chip in this toolbar is promoted to the same 38px so every border in the row
+ * lands on the same two lines. The chip stays a button everywhere else. */
+.sakura-admin[data-sakura-page="storage-queue"] .queue-upload__bar .filter-chip {
+	height: var(--g-ctl-h);
+	min-height: var(--g-ctl-h);
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-upload__bar .queue-upload__search input,
+.sakura-admin[data-sakura-page="storage-queue"] .queue-upload__bar .queue-upload__tools select {
+	height: var(--g-ctl-h);
+	min-height: var(--g-ctl-h);
+	box-sizing: border-box;
+}

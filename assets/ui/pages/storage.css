@@ -2783,3 +2783,12 @@
 	width: 122px;
 	white-space: nowrap;
 }
+
+/* The name is the only thing left in this cell now that the reason moved out,
+ * so it may use the whole column. The earlier 60% cap was from when the two
+ * shared one line. */
+.sakura-admin[data-sakura-page="storage-queue"] .queue-object-cell .queue-object-name {
+	display: block;
+	width: 100%;
+	max-width: 100%;
+}

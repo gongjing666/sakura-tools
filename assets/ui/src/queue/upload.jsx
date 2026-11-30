@@ -106,6 +106,7 @@ export default function UploadQueue( { upload, strings, onRelease, onRetry, busy
 			) : null }
 
 			<section className="queue-upload__section">
+				<div className="queue-upload__bar">
 				<div className="filter-chips" role="tablist" aria-label={ copy.filterAria || '上传结果筛选' }>
 					{ [ [ 'all', copy.filterAll || '全部' ], [ 'ok', copy.filterOk || '成功' ], [ 'fail', copy.filterFail || '失败' ] ].map( ( [ value, label ] ) => (
 						<button
@@ -163,6 +164,7 @@ export default function UploadQueue( { upload, strings, onRelease, onRetry, busy
 						<option value="30">{ copy.last30 || '近 30 天' }</option>
 						<option value="90">{ copy.last90 || '近 90 天' }</option>
 					</select>
+				</div>
 				</div>
 
 				{ activity.rows && activity.rows.length ? (

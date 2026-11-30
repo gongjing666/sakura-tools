@@ -2858,3 +2858,22 @@
 	min-height: 0;
 	height: 100%;
 }
+
+/* card__body 的 grid 行分配由别处决定，改行高没赢过它（实测仍是两行内容高）。
+ * 换个不依赖行分配的做法：卡片本身相对定位，保存条绝对贴在右下角。
+ * 这样与内容高度无关，两张卡行为一致。 */
+.sakura-admin[data-sakura-page="storage-connection"] .card {
+	position: relative;
+}
+
+.sakura-admin[data-sakura-page="storage-connection"] .card__savebar {
+	position: absolute;
+	right: 20px;
+	bottom: 16px;
+	margin: 0;
+}
+
+/* 内容区给保存条让出空间，避免长字段被按钮压住。 */
+.sakura-admin[data-sakura-page="storage-connection"] .card__body {
+	padding-bottom: 64px;
+}

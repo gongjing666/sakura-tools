@@ -116,9 +116,15 @@ export function Dialog( {
 		}
 	};
 
+	/*
+	 * The portal lands on <body>, outside .sakura-admin, and most component
+	 * styles (.btn, .field, the dialog list) are scoped to that root. Carrying the
+	 * class onto the portal container is what keeps a dialog looking like a dialog
+	 * instead of a bare browser form.
+	 */
 	return createPortal(
 		<div
-			className="sakura-modal"
+			className="sakura-admin sakura-modal"
 			data-sakura-modal-open="1"
 			role="presentation"
 			onMouseDown={ ( event ) => {

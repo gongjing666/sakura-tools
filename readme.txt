@@ -4,7 +4,7 @@ Tags: image optimization, webp, avif, imagick, media library
 Requires at least: 6.4
 Tested up to: 7.1.5
 Requires PHP: 8.2
-Stable tag: 1.31.3-beta-6
+Stable tag: 1.31.3-beta-7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -80,7 +80,7 @@ Access Key 和 Secret 会加密后存进数据库，页面和源码都不会显�
 
 == Changelog ==
 
-= 1.31.3-beta-6 =
+= 1.31.3-beta-7 =
 
 * 新增：**同步中心的「删除队列」页改为「队列控制」**——同一页上下两块：上传队列（本地→云端）与删除队列（云端→清走）。页签、页面 id、Payload、控制器、React 目录与 98 处分页样式同步更名，旧 `t=deletes` 不保留、插件内引用全部改到 `t=queue`。
 * 新增：**上传队列卡片**——「待核对」锁（远程操作结果不明的对象，解除需管理员断言）与「最近上传」流水（对象/大小/类型/状态/耗时/时间/操作）。支持按结果/搜索/类型/时间筛选，条件写入 URL，刷新与分享均保留；每页 25/50/100 分页。

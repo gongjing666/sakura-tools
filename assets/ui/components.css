@@ -1744,7 +1744,7 @@
 
 /* Risk list and the typed-name gate inside confirm(). */
 /* 后果清单按视觉稿的 .filelist 做成一块淡粉便签，虚线分隔。 */
-.sakura-modal .dialog__list {
+.sakura-admin .dialog__list {
 	margin: 16px 26px 0;
 	padding: 10px 14px;
 	border: 0;
@@ -1757,7 +1757,7 @@
 	list-style: none;
 }
 
-.sakura-modal .dialog__list li {
+.sakura-admin .dialog__list li {
 	display: flex;
 	align-items: center;
 	gap: 10px;
@@ -1765,7 +1765,7 @@
 	border-bottom: 1px dashed rgba(243, 219, 230, .85);
 }
 
-.sakura-modal .dialog__list li:last-child {
+.sakura-admin .dialog__list li:last-child {
 	border-bottom: 0;
 }
 
@@ -1776,13 +1776,13 @@
 	line-height: 0;
 }
 
-.sakura-modal .dialog__list-name {
+.sakura-admin .dialog__list-name {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
-.sakura-modal .dialog__list li em {
+.sakura-admin .dialog__list li em {
 	margin-left: auto;
 	color: var(--g-faint);
 	font-size: 12px;
@@ -1790,7 +1790,7 @@
 	font-variant-numeric: tabular-nums;
 }
 
-.sakura-modal__card .dialog__list li + li {
+.sakura-admin .dialog__list li + li {
 	margin-top: 4px;
 }
 
@@ -1866,7 +1866,7 @@
  * readable, clickable and scrollable. A dimmed, blurred full-page overlay did
  * no work a prompt needs and cost a full-viewport composite on every open.
  */
-.sakura-modal {
+.sakura-admin .sakura-modal {
 	position: fixed;
 	inset: 0;
 	z-index: 100000;
@@ -1879,7 +1879,7 @@
 /* 2026-11-20：提示框要和删除确认长得一样，所以补上同一层遮罩（rgba(74,43,58,.38)
  * + 6px 模糊）。原先是「无遮罩、背后可点」——那是 V1 的取舍；既然要统一成
  * 删除确认的样子，遮罩就必须在：它也是「先停一下再答」的一部分。 */
-.sakura-modal[data-sakura-modal-open="1"] {
+.sakura-admin .sakura-modal[data-sakura-modal-open="1"] {
 	background: rgba(74, 43, 58, .14);
 	backdrop-filter: blur(3px) saturate(1.02);
 	-webkit-backdrop-filter: blur(3px) saturate(1.02);
@@ -1888,7 +1888,7 @@
 	pointer-events: auto;
 }
 
-.sakura-modal[hidden] {
+.sakura-admin .sakura-modal[hidden] {
 	display: none;
 }
 
@@ -1914,7 +1914,7 @@
 
 /* 卡片按视觉稿（docs/设计稿/s3-sync-center-sakura.html 的 .modal__card）：
  * 26px 圆角、右上角一团樱雾、白底、落得很低的投影。 */
-.sakura-modal__card {
+.sakura-admin .sakura-modal__card {
 	position: relative;
 	pointer-events: auto;
 	width: min(560px, 100%);
@@ -1929,31 +1929,31 @@
 	animation: sakura-modal-fade-in 240ms cubic-bezier(.16, 1, .3, 1) both;
 }
 
-.sakura-modal.is-closing .sakura-modal__card {
+.sakura-admin .sakura-modal.is-closing .sakura-modal__card {
 	animation: sakura-modal-fade-out 140ms cubic-bezier(.4, 0, 1, 1) both;
 }
 
 /* An autoshow prompt is mounted by PHP and opened before the first paint: it
  * did not follow a click, so it simply is there. */
-.sakura-modal[data-sakura-modal-instant] .sakura-modal__card,
-.sakura-modal[data-sakura-modal-instant].is-closing .sakura-modal__card {
+.sakura-admin .sakura-modal[data-sakura-modal-instant] .sakura-modal__card,
+.sakura-admin .sakura-modal[data-sakura-modal-instant].is-closing .sakura-modal__card {
 	animation: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.sakura-modal__card,
-	.sakura-modal.is-closing .sakura-modal__card {
+	.sakura-admin .sakura-modal__card,
+	.sakura-admin .sakura-modal.is-closing .sakura-modal__card {
 		animation: none;
 	}
 }
 
 /* A prompt that only reports ("saved", "connection ok") is narrower than the
  * setup prompt, which carries a chip panel and a primary action. */
-.sakura-modal__card[data-modal-size="compact"] {
+.sakura-admin .sakura-modal__card[data-modal-size="compact"] {
 	width: min(440px, 100%);
 }
 
-.sakura-modal__close {
+.sakura-admin .sakura-modal__close {
 	position: absolute;
 	top: 14px;
 	right: 14px;
@@ -1973,8 +1973,8 @@
 	cursor: pointer;
 }
 
-.sakura-modal__close:hover,
-.sakura-modal__close:focus-visible {
+.sakura-admin .sakura-modal__close:hover,
+.sakura-admin .sakura-modal__close:focus-visible {
 	background: var(--g-accent-soft);
 	color: var(--g-ink);
 }
@@ -1982,25 +1982,25 @@
 /* 2026-11-20：提示框统一成「删除确认」那一副样子——小鲸鱼在左，标题与正文
  * 在右；不再有按 tone 换色的方形图标，那套配色已经删掉（`tone` 参数仍被
  * 接受，只是不再影响外观）。 */
-.sakura-modal__head {
+.sakura-admin .sakura-modal__head {
 	display: flex;
 	align-items: flex-start;
 	gap: 14px;
 	padding-right: 30px;
 }
 
-.sakura-modal__mascot {
+.sakura-admin .sakura-modal__mascot {
 	flex: none;
 	margin-top: 2px;
 	line-height: 0;
 }
 
-.sakura-modal__copy {
+.sakura-admin .sakura-modal__copy {
 	flex: 1;
 	min-width: 0;
 }
 
-.sakura-modal__kicker {
+.sakura-admin .sakura-modal__kicker {
 	margin: 0;
 	color: var(--g-accent);
 	font-size: var(--g-fs-eyebrow);
@@ -2011,7 +2011,7 @@
 	text-transform: uppercase;
 }
 
-.sakura-modal__card h2 {
+.sakura-admin .sakura-modal__card h2 {
 	margin: var(--g-space-1) 0 var(--g-space-2);
 	font-size: 20px;
 	font-weight: 800;
@@ -2019,11 +2019,11 @@
 	text-align: left;
 }
 
-.sakura-modal__kicker + h2 {
+.sakura-admin .sakura-modal__kicker + h2 {
 	margin-top: var(--g-space-2);
 }
 
-.sakura-modal__card > p:not(.sakura-modal__kicker) {
+.sakura-admin .sakura-modal__card > p:not(.sakura-modal__kicker) {
 	margin: 0;
 	color: var(--g-muted);
 	font-size: var(--g-fs-body);
@@ -2068,7 +2068,7 @@
 /* Switch notice: ordered consequences. The number sits in its own 26px
  * column so the text never touches the badge or the card edge (the card
  * already keeps 26px padding); 12px is the badge-to-text gap. */
-.sakura-modal__card .dialog__list--steps {
+.sakura-admin .sakura-modal__card .dialog__list--steps {
 	counter-reset: dialog-step;
 	margin: 16px 0 0;
 	padding: 0;
@@ -2081,7 +2081,7 @@
 	gap: 10px;
 }
 
-.sakura-modal__card .dialog__list--steps li {
+.sakura-admin .sakura-modal__card .dialog__list--steps li {
 	counter-increment: dialog-step;
 	display: grid;
 	grid-template-columns: 26px minmax(0, 1fr);
@@ -2095,15 +2095,15 @@
 	border-bottom: 0;
 }
 
-.sakura-modal__card .dialog__list--steps li + li {
+.sakura-admin .sakura-modal__card .dialog__list--steps li + li {
 	margin-top: 0;
 }
 
-.sakura-modal__card .dialog__list--steps li > span {
+.sakura-admin .sakura-modal__card .dialog__list--steps li > span {
 	min-width: 0;
 }
 
-.sakura-modal__card .dialog__list--steps li::before {
+.sakura-admin .sakura-modal__card .dialog__list--steps li::before {
 	content: counter(dialog-step);
 	position: static;
 	display: grid;
@@ -2121,7 +2121,7 @@
 	font-variant-numeric: tabular-nums;
 }
 
-.sakura-modal__card .switch-host {
+.sakura-admin .sakura-modal__card .switch-host {
 	display: grid;
 	gap: 2px;
 	margin: 0;
@@ -2131,21 +2131,21 @@
 	background: var(--g-paper);
 }
 
-.sakura-modal__card .switch-host span {
+.sakura-admin .sakura-modal__card .switch-host span {
 	color: var(--g-muted);
 	font-size: var(--g-fs-eyebrow);
 	letter-spacing: .06em;
 	text-transform: uppercase;
 }
 
-.sakura-modal__card .switch-host code {
+.sakura-admin .sakura-modal__card .switch-host code {
 	color: var(--g-ink);
 	font-family: var(--g-font-mono);
 	font-size: var(--g-fs-small);
 	word-break: break-all;
 }
 
-.sakura-modal__actions {
+.sakura-admin .sakura-modal__actions {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
@@ -2156,20 +2156,20 @@
 
 /* A prompt that puts something on the left (a "不再提示" checkbox) keeps the
  * two ends apart; the default is the draft's right-aligned pair of buttons. */
-.sakura-modal__actions:has(> :first-child:not(.btn)) {
+.sakura-admin .sakura-modal__actions:has(> :first-child:not(.btn)) {
 	justify-content: space-between;
 }
 
 /* A prompt with a single acknowledge button puts it on the right where the
  * primary action always sits. */
-.sakura-modal__actions[data-align="end"] {
+.sakura-admin .sakura-modal__actions[data-align="end"] {
 	justify-content: flex-end;
 }
 
 /* The heading takes focus when the dialog opens so screen readers announce the
  * prompt; the browser ring on a non-interactive heading reads as a bug. */
-.sakura-modal__card:focus,
-.sakura-modal__card h2:focus {
+.sakura-admin .sakura-modal__card:focus,
+.sakura-admin .sakura-modal__card h2:focus {
 	outline: none;
 }
 
@@ -2185,12 +2185,12 @@
 @media (max-width: 520px) {
 	/* Stacked, the mute checkbox belongs above the buttons: the primary action
 	 * has to stay the last thing in the reading order, not the first. */
-	.sakura-modal__actions {
+	.sakura-admin .sakura-modal__actions {
 		flex-direction: column;
 		align-items: stretch;
 	}
 
-	.sakura-modal__actions .btn {
+	.sakura-admin .sakura-modal__actions .btn {
 		width: 100%;
 	}
 }

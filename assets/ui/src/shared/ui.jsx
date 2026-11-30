@@ -375,7 +375,7 @@ export function Field( { field, value, onChange, disabled } ) {
 					</p>
 				) : null }
 			</div>
-			<div className="field__control">
+			<div className={ 'field__control' + ( field.unit ? ' field__inline-part' : '' ) }>
 				{ 'select' === field.type ? (
 					<select
 						id={ field.id }
@@ -410,6 +410,7 @@ export function Field( { field, value, onChange, disabled } ) {
 						onChange={ ( event ) => onChange( field.key, event.target.value ) }
 					/>
 				) }
+				{ field.unit ? <span className="field__unit">{ field.unit }</span> : null }
 			</div>
 		</div>
 	);

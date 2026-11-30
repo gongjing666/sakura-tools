@@ -2650,3 +2650,22 @@
 	padding-top: var(--g-space-3);
 	border-top: 1px solid var(--g-line-soft);
 }
+
+/* The object cell holds a name plus a failure reason. With table-layout:auto
+ * the longest reason widened the table past the card, pushing 大小/类型/状态
+ * off-screen. A max-width on the cell bounds the column; the two children then
+ * ellipsise instead of stretching. */
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table td.queue-object-cell,
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table th.queue-object-head {
+	max-width: 420px;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-object-cell .queue-object-name {
+	flex: 0 1 auto;
+	max-width: 60%;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-object-cell .queue-object-error {
+	flex: 1 1 auto;
+	min-width: 0;
+}

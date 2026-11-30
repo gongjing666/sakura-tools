@@ -2567,6 +2567,9 @@
 		width: 100%;
 		max-width: none;
 		min-width: 0;
+		/* Reset the desktop basis too: flex-basis 240px plus max-width 280px
+		 * kept the box narrower than the selects beside it. */
+		flex: 1 1 100%;
 	}
 
 	.sakura-admin[data-sakura-page="storage-queue"] .queue-upload__tools select {

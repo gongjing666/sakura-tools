@@ -2792,3 +2792,17 @@
 	width: 100%;
 	max-width: 100%;
 }
+
+/* Under table-layout:fixed only the header cells decide the shares; the body
+ * cells inherit them. Later `.queue-object-head { max-width: none }` rules
+ * were cancelling the th share, so the column collapsed to 67px and every
+ * name truncated. Pin the header explicitly, last. */
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table > thead > tr > th:nth-child(1) { width: 34px; }
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table > thead > tr > th:nth-child(2) { width: 68px; }
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table > thead > tr > th:nth-child(3) { width: 34%; max-width: none; }
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table > thead > tr > th:nth-child(4) { width: 72px; }
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table > thead > tr > th:nth-child(5) { width: 62px; }
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table > thead > tr > th:nth-child(6) { width: 118px; }
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table > thead > tr > th:nth-child(7) { width: 20%; max-width: none; }
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table > thead > tr > th:nth-child(8) { width: 76px; }
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table > thead > tr > th:nth-child(9) { width: 122px; }

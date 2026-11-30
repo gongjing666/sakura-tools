@@ -35,7 +35,7 @@
 生成管线（在仓库根执行）：
 
 ```bash
-php /home/user/DSH/plugins/dsh-codegraph/lib/scanner.php . > /tmp/scan.json
+php /path/to/DSH/plugins/dsh-codegraph/lib/scanner.php . > /tmp/scan.json
 php docs/tools/collect-comments.php . > /tmp/comments.json
 node docs/tools/build-code-structure.mjs /tmp/scan.json /tmp/docparts /tmp/comments.json
 node docs/tools/graph-inject.mjs /tmp/docparts/graph.json docs/graph-preview --write

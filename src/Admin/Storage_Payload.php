@@ -431,7 +431,7 @@ final class Storage_Payload {
 		$provider_hints = array(
 			'dogecloud' => array(
 				'endpoint'     => __( '多吉云填控制台「SDK 参数」里的 s3Endpoint；api.dogecloud.com 是管理 API，填它会 404。', 'sakura-imgopt' ),
-				'bucket'       => __( '填多吉云控制台的存储空间名称，再点右侧按钮自动换成 s3Bucket（形如 doss-v2-3081…-1258813047）和 s3Endpoint，不用手抄。', 'sakura-imgopt' ),
+				'bucket'       => __( '填多吉云控制台的存储空间名称，再点右侧按钮自动换成 s3Bucket（形如 doss-v2-3081…-1250000000）和 s3Endpoint，不用手抄。', 'sakura-imgopt' ),
 				'bucket_label' => __( '存储空间名称', 'sakura-imgopt' ),
 				'region'       => __( '多吉云填 automatic；用「获取 SDK 参数」会填入具体地域（如 ap-chengdu），两者都能用。', 'sakura-imgopt' ),
 				'placeholder'  => 'https://cos.ap-chengdu.myqcloud.com',

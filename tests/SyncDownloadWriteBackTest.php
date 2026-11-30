@@ -86,7 +86,7 @@ final class SyncDownloadWriteBackTest extends TestCase {
 			array(
 				'enabled'           => 'true',
 				'provider'          => 'bitiful',
-				'bucket'            => 'nboke',
+				'bucket'            => 'example',
 				'endpoint'          => 'https://s3.bitiful.net',
 				'key'               => 'test-key',
 				'secret'            => 'test-secret',
@@ -98,7 +98,7 @@ final class SyncDownloadWriteBackTest extends TestCase {
 						'id'          => self::PROFILE,
 						'name'        => 'Bitiful',
 						'provider'    => 'bitiful',
-						'bucket'      => 'nboke',
+						'bucket'      => 'example',
 						'endpoint'    => 'https://s3.bitiful.net',
 						'key'         => 'test-key',
 						'secret'      => 'test-secret',

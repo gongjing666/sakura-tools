@@ -125,11 +125,11 @@ final class ReconcileGateTest extends TestCase {
 
 	/** Clearing when nothing is pending is a no-op, not a write. */
 	public function test_clearing_an_absent_gate_writes_nothing(): void {
-		$GLOBALS['sakura_test_options'][ Options::OPTION ] = array( 'bucket' => 'nboke' );
+		$GLOBALS['sakura_test_options'][ Options::OPTION ] = array( 'bucket' => 'example' );
 
 		Options::clear_reconcile_pending( 'prof_other' );
 
-		$this->assertSame( array( 'bucket' => 'nboke' ), $GLOBALS['sakura_test_options'][ Options::OPTION ] );
+		$this->assertSame( array( 'bucket' => 'example' ), $GLOBALS['sakura_test_options'][ Options::OPTION ] );
 	}
 
 	/** The accessor fills missing keys so the view never guesses. */
@@ -157,7 +157,7 @@ final class ReconcileGateTest extends TestCase {
 
 	/** A fresh install gets an empty gate, not null. */
 	public function test_the_gate_defaults_to_an_empty_array(): void {
-		$stored = Settings_Saver::keep_reserved_keys( array( 'bucket' => 'nboke' ), array() );
+		$stored = Settings_Saver::keep_reserved_keys( array( 'bucket' => 'example' ), array() );
 
 		$this->assertSame( array(), $stored['reconcile_pending'] );
 	}

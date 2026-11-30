@@ -2,7 +2,7 @@
 -- 对象存储模块 · 历史残留清理脚本
 -- 依据：2026-11-17 生产库审计（10 张 sio_* 表逐个核对）
 -- 用法：分段执行，不要整文件一次性 source。每段执行前先跑该段的「预检」。
--- 表前缀：nb_   （脚本里已写死；换站点请全局替换）
+-- 表前缀：wp_   （示例；执行前按实际 $table_prefix 全局替换）
 -- =======================================================================
 
 
@@ -11,7 +11,7 @@
 -- 下面几条是命令行，不是在 MySQL 里跑：
 --
 --   cd /path/to/wordpress
---   mysqldump -u nboke -p --no-data --skip-lock-tables nboke nb_sio_s3_uploads \
+--   mysqldump -u wordpress -p --no-data --skip-lock-tables wordpress wp_sio_s3_uploads \
 --       > $HOME/backup-sio-schema-$(date +%Y%m%d-%H%M%S).sql
 --   （-p 后面不要挨着写密码，会当场提示你输入；MariaDB 会警告
 --    "Deprecated program name... use mariadb-dump"，可忽略，导出正常）
@@ -21,13 +21,13 @@
 --       > $HOME/backup-sio-queue-schema.txt
 --
 -- 该表 0 行，备份结构即可。想更稳就整库导出：
---   wp db export $HOME/backup-nboke-$(date +%Y%m%d-%H%M%S).sql \
+--   wp db export $HOME/backup-wordpress-$(date +%Y%m%d-%H%M%S).sql \
 --       --url=https://example.com --allow-root
 -- -----------------------------------------------------------------------
 
 
 -- #######################################################################
--- 第 1 段：删除废弃表 nb_sio_s3_uploads              【安全 · 建议执行】
+-- 第 1 段：删除废弃表 wp_sio_s3_uploads              【安全 · 建议执行】
 -- #######################################################################
 --
 -- 依据：异步上传队列在插件 1.12.0 被完整移除（Upload_Worker、每分钟 cron、
@@ -38,7 +38,7 @@
 -- 实测：0 行、AUTO_INCREMENT=38、无触发器、无外键、无视图依赖。
 
 -- 预检 1：必须是 0
-SELECT COUNT(*) AS should_be_zero FROM nb_sio_s3_uploads;
+SELECT COUNT(*) AS should_be_zero FROM wp_sio_s3_uploads;
 
 -- 预检 2：必须返回空
 SELECT TABLE_NAME FROM information_schema.VIEWS
@@ -46,10 +46,10 @@ SELECT TABLE_NAME FROM information_schema.VIEWS
    AND VIEW_DEFINITION LIKE '%sio_s3_uploads%';
 
 -- 执行：
-DROP TABLE IF EXISTS nb_sio_s3_uploads;
+DROP TABLE IF EXISTS wp_sio_s3_uploads;
 
 -- 验证：应返回空
-SHOW TABLES LIKE 'nb_sio_s3_uploads';
+SHOW TABLES LIKE 'wp_sio_s3_uploads';
 
 
 -- #######################################################################
@@ -80,7 +80,7 @@ SHOW TABLES LIKE 'nb_sio_s3_uploads';
 
 -- 预检：记下当前值（应为 1.1.0）
 SELECT option_id, option_name, option_value, autoload
-  FROM nb_options
+  FROM wp_options
  WHERE option_name = 'sakura_imgopt_s3_queue_schema';
 
 -- 执行（命令行）：
@@ -108,15 +108,15 @@ SELECT option_id, option_name, option_value, autoload
 --
 -- 预检：确认 6 行、且这些 profile 确实已不存在于配置里
 SELECT MIN(id) AS min_id, MAX(id) AS max_id, COUNT(*) AS n
-  FROM nb_sio_sync_events
+  FROM wp_sio_sync_events
  WHERE profile_id LIKE 'bench%';
 
 -- 执行（删前请再确认一次上面的结果）：
-DELETE FROM nb_sio_sync_events
+DELETE FROM wp_sio_sync_events
  WHERE profile_id IN ('bench_local_100k', 'bench_remote_1m', 'bench_minio_1m');
 
 -- 验证：应返回 0
-SELECT COUNT(*) AS should_be_zero FROM nb_sio_sync_events WHERE profile_id LIKE 'bench%';
+SELECT COUNT(*) AS should_be_zero FROM wp_sio_sync_events WHERE profile_id LIKE 'bench%';
 
 
 -- #######################################################################
@@ -133,14 +133,14 @@ SELECT COUNT(*) AS should_be_zero FROM nb_sio_sync_events WHERE profile_id LIKE 
 --   snapshot() 显示 ok=234 是正确的累计值（迁移前 + 迁移后），
 --   不是重复计算。删了会让页面累计数凭空少 91 次上传。
 --
--- 【不要删】nb_sio_s3_deletes（0 行、AUTO_INCREMENT=104）
+-- 【不要删】wp_sio_s3_deletes（0 行、AUTO_INCREMENT=104）
 --   这是**在用**的删除队列，任务完成后正常出队，所以是 0 行。
 --   不是废弃表。
 --
--- 【不要删】nb_sio_sync_jobs（0 行）、nb_sio_sync_operations（0 行）
+-- 【不要删】wp_sio_sync_jobs（0 行）、wp_sio_sync_operations（0 行）
 --   队列表，空闲时就是 0 行。sync_operations 刻意不做 TTL。
 --
--- 【不要删】nb_sio_url_rewrites 里的 159 条 state=0 记录
+-- 【不要删】wp_sio_url_rewrites 里的 159 条 state=0 记录
 --   这是待回滚的链接改写账本，不是垃圾数据。处理方式见第 5 段。
 --
 
@@ -150,9 +150,9 @@ SELECT COUNT(*) AS should_be_zero FROM nb_sio_sync_events WHERE profile_id LIKE 
 --
 -- 现状（2026-11-17 实测）：
 --   state=0（待回滚）159 行；state=1（已回滚）3 行。
---   其中 130 行改的是 nb_posts.guid —— guid 按 WP 规范不应改写。
+--   其中 130 行改的是 wp_posts.guid —— guid 按 WP 规范不应改写。
 --   157 行可以干净回滚（live 值仍等于 new_value）；
---   2 行（nb_options 222 zibll_options / 223 zibll_options_backup）
+--   2 行（wp_options 222 zibll_options / 223 zibll_options_backup）
 --   已被后续改动覆盖，回滚会判 conflict。
 --
 -- 我的建议：**先别删**。要么在「链接改写」页回滚，要么明确接受
@@ -160,23 +160,23 @@ SELECT COUNT(*) AS should_be_zero FROM nb_sio_sync_events WHERE profile_id LIKE 
 
 -- 看清都有哪些改动：
 SELECT table_name, column_name, COUNT(*) AS n, state
-  FROM nb_sio_url_rewrites
+  FROM wp_sio_url_rewrites
  GROUP BY table_name, column_name, state
  ORDER BY n DESC;
 
 -- 哪些能回滚成功（live 仍等于 new_value）：
 SELECT
-  (SELECT COUNT(*) FROM nb_sio_url_rewrites r JOIN nb_posts p ON p.ID = r.pk_value
-    WHERE r.state=0 AND r.table_name='nb_posts' AND p.guid = r.new_value) AS guid_ok,
-  (SELECT COUNT(*) FROM nb_sio_url_rewrites r JOIN nb_posts p ON p.ID = r.pk_value
-    WHERE r.state=0 AND r.table_name='nb_posts' AND r.column_name='post_content'
+  (SELECT COUNT(*) FROM wp_sio_url_rewrites r JOIN wp_posts p ON p.ID = r.pk_value
+    WHERE r.state=0 AND r.table_name='wp_posts' AND p.guid = r.new_value) AS guid_ok,
+  (SELECT COUNT(*) FROM wp_sio_url_rewrites r JOIN wp_posts p ON p.ID = r.pk_value
+    WHERE r.state=0 AND r.table_name='wp_posts' AND r.column_name='post_content'
       AND p.post_content = r.new_value) AS content_ok,
-  (SELECT COUNT(*) FROM nb_sio_url_rewrites r JOIN nb_postmeta p ON p.meta_id = r.pk_value
-    WHERE r.state=0 AND r.table_name='nb_postmeta' AND p.meta_value = r.new_value) AS postmeta_ok,
-  (SELECT COUNT(*) FROM nb_sio_url_rewrites r JOIN nb_termmeta p ON p.meta_id = r.pk_value
-    WHERE r.state=0 AND r.table_name='nb_termmeta' AND p.meta_value = r.new_value) AS termmeta_ok,
-  (SELECT COUNT(*) FROM nb_sio_url_rewrites r JOIN nb_links p ON p.link_id = r.pk_value
-    WHERE r.state=0 AND r.table_name='nb_links' AND p.link_image = r.new_value) AS links_ok;
+  (SELECT COUNT(*) FROM wp_sio_url_rewrites r JOIN wp_postmeta p ON p.meta_id = r.pk_value
+    WHERE r.state=0 AND r.table_name='wp_postmeta' AND p.meta_value = r.new_value) AS postmeta_ok,
+  (SELECT COUNT(*) FROM wp_sio_url_rewrites r JOIN wp_termmeta p ON p.meta_id = r.pk_value
+    WHERE r.state=0 AND r.table_name='wp_termmeta' AND p.meta_value = r.new_value) AS termmeta_ok,
+  (SELECT COUNT(*) FROM wp_sio_url_rewrites r JOIN wp_links p ON p.link_id = r.pk_value
+    WHERE r.state=0 AND r.table_name='wp_links' AND p.link_image = r.new_value) AS links_ok;
 
 -- 预期：guid_ok=130, content_ok=17, postmeta_ok=3, termmeta_ok=6, links_ok=1
---       合计 157 可回滚，另有 2 行 nb_options 会 conflict。
+--       合计 157 可回滚，另有 2 行 wp_options 会 conflict。

@@ -155,7 +155,7 @@ final class UrlRewriteRunsMemoTest extends TestCase {
 					'run_id'      => 'r1',
 					'from_host'   => 'old.test',
 					'to_host'     => 'new.test',
-					'table_name'  => 'nb_posts',
+					'table_name'  => 'wp_posts',
 					'pk_column'   => 'ID',
 					'pk_value'    => '1',
 					'column_name' => 'post_content',

@@ -605,7 +605,7 @@ class Options {
 				'provider' => $provider,
 				'label'    => $label,
 				'bucket'   => (string) ( $profile['bucket'] ?? '' ),
-				// 控制台里的空间名（多吉云 nboke/demo）。展示层用它称呼这份配置，
+				// 控制台里的空间名（多吉云 example/demo）。展示层用它称呼这份配置，
 				// 而不是拿 40 位的 s3Bucket 当名字。
 				'space'           => $space,
 				'endpoint'        => (string) ( $profile['endpoint'] ?? '' ),
@@ -906,7 +906,7 @@ class Options {
 	}
 
 	/**
-	 * Console space name for the active profile (DogeCloud `nboke`/`demo`).
+	 * Console space name for the active profile (DogeCloud `example`/`demo`).
 	 *
 	 * The top-level key is only written by a save, so profiles that were stored
 	 * before the space existed fall back to their own record. Without the

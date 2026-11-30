@@ -374,7 +374,7 @@ git diff --check
 
 全程没有一次 S3 请求；桶里有多少对象、桶切到谁，都不参与计算。
 
-**实测（demo，两个国内桶）**：启用的腾讯云 `sakura-clover-…`，另一个是缤纷云 `<bucket>`。
+**实测（demo，两个国内桶）**：启用的腾讯云 `example-bucket-…`，另一个是缤纷云 `<bucket>`。
 
 | 步骤 | bucket / active | owner 计数（files/7d/30d/365d/pending） | lifecycle | 面板 |
 |---|---|---|---|---|
@@ -397,7 +397,7 @@ git diff --check
 ## 附：本轮核对过的生产数据（只读）
 
 ```
-wp eval + SHOW INDEX（2026-11-28，prefix=nb_）
+wp eval + SHOW INDEX（2026-11-28，prefix={prefix}）
 users=5  attachments=136  sufm_files=162  owners_with_files=3  max_created=2026-11-22 13:04:23
 sufm_files 索引：PRIMARY(id) attachment_id(attachment_id)
   owner_folder_lifecycle(owner_id/folder_id/lifecycle/id)

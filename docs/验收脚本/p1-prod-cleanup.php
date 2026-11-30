@@ -70,38 +70,38 @@ if ( $sufm_posts > 0 || $sufm_comments > 0 ) {
 }
 
 /* ---- the ledger rows these accounts own, and therefore their tokens ---- */
-$sufm_file_ids = $wpdb->get_col( "SELECT id FROM nb_sufm_files WHERE owner_id IN ({$sufm_in})" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+$sufm_file_ids = $wpdb->get_col( "SELECT id FROM {prefix}sufm_files WHERE owner_id IN ({$sufm_in})" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 $sufm_token_in = $sufm_file_ids ? implode( ',', array_map( 'intval', $sufm_file_ids ) ) : '';
 
 /* Order matters: tokens reference the ledger rows, so they go first. */
 $sufm_steps = array(
 	'tokens' => array(
-		'count'  => $sufm_token_in ? "SELECT COUNT(*) FROM nb_sufm_file_tokens WHERE file_id IN ({$sufm_token_in})" : 'SELECT 0',
-		'delete' => $sufm_token_in ? "DELETE FROM nb_sufm_file_tokens WHERE file_id IN ({$sufm_token_in})" : 'SELECT 1',
+		'count'  => $sufm_token_in ? "SELECT COUNT(*) FROM {prefix}sufm_file_tokens WHERE file_id IN ({$sufm_token_in})" : 'SELECT 0',
+		'delete' => $sufm_token_in ? "DELETE FROM {prefix}sufm_file_tokens WHERE file_id IN ({$sufm_token_in})" : 'SELECT 1',
 	),
 	'files'         => array(
-		'count'  => "SELECT COUNT(*) FROM nb_sufm_files WHERE owner_id IN ({$sufm_in})",
-		'delete' => "DELETE FROM nb_sufm_files WHERE owner_id IN ({$sufm_in})",
+		'count'  => "SELECT COUNT(*) FROM {prefix}sufm_files WHERE owner_id IN ({$sufm_in})",
+		'delete' => "DELETE FROM {prefix}sufm_files WHERE owner_id IN ({$sufm_in})",
 	),
 	'usage'         => array(
-		'count'  => "SELECT COUNT(*) FROM nb_sufm_usage WHERE owner_id IN ({$sufm_in})",
-		'delete' => "DELETE FROM nb_sufm_usage WHERE owner_id IN ({$sufm_in})",
+		'count'  => "SELECT COUNT(*) FROM {prefix}sufm_usage WHERE owner_id IN ({$sufm_in})",
+		'delete' => "DELETE FROM {prefix}sufm_usage WHERE owner_id IN ({$sufm_in})",
 	),
 	'notifications' => array(
-		'count'  => "SELECT COUNT(*) FROM nb_sufm_notifications WHERE owner_id IN ({$sufm_in})",
-		'delete' => "DELETE FROM nb_sufm_notifications WHERE owner_id IN ({$sufm_in})",
+		'count'  => "SELECT COUNT(*) FROM {prefix}sufm_notifications WHERE owner_id IN ({$sufm_in})",
+		'delete' => "DELETE FROM {prefix}sufm_notifications WHERE owner_id IN ({$sufm_in})",
 	),
 	'events'        => array(
-		'count'  => "SELECT COUNT(*) FROM nb_sufm_events WHERE owner_id IN ({$sufm_in})",
-		'delete' => "DELETE FROM nb_sufm_events WHERE owner_id IN ({$sufm_in})",
+		'count'  => "SELECT COUNT(*) FROM {prefix}sufm_events WHERE owner_id IN ({$sufm_in})",
+		'delete' => "DELETE FROM {prefix}sufm_events WHERE owner_id IN ({$sufm_in})",
 	),
 	'sanctions'     => array(
-		'count'  => "SELECT COUNT(*) FROM nb_sufm_sanctions WHERE owner_id IN ({$sufm_in})",
-		'delete' => "DELETE FROM nb_sufm_sanctions WHERE owner_id IN ({$sufm_in})",
+		'count'  => "SELECT COUNT(*) FROM {prefix}sufm_sanctions WHERE owner_id IN ({$sufm_in})",
+		'delete' => "DELETE FROM {prefix}sufm_sanctions WHERE owner_id IN ({$sufm_in})",
 	),
 	'messages'      => array(
-		'count'  => "SELECT COUNT(*) FROM nb_zib_message WHERE receive_user IN ({$sufm_in})",
-		'delete' => "DELETE FROM nb_zib_message WHERE receive_user IN ({$sufm_in})",
+		'count'  => "SELECT COUNT(*) FROM {prefix}zib_message WHERE receive_user IN ({$sufm_in})",
+		'delete' => "DELETE FROM {prefix}zib_message WHERE receive_user IN ({$sufm_in})",
 	),
 );
 
@@ -146,13 +146,13 @@ foreach ( $sufm_ids as $sufm_id ) {
 echo "\n== leftovers ==\n";
 
 $sufm_checks = array(
-	'tokens'        => $sufm_token_in ? "SELECT COUNT(*) FROM nb_sufm_file_tokens WHERE file_id IN ({$sufm_token_in})" : 'SELECT 0',
-	'files'         => "SELECT COUNT(*) FROM nb_sufm_files WHERE owner_id IN ({$sufm_in})",
-	'usage'         => "SELECT COUNT(*) FROM nb_sufm_usage WHERE owner_id IN ({$sufm_in})",
-	'notifications' => "SELECT COUNT(*) FROM nb_sufm_notifications WHERE owner_id IN ({$sufm_in})",
-	'events'        => "SELECT COUNT(*) FROM nb_sufm_events WHERE owner_id IN ({$sufm_in})",
-	'sanctions'     => "SELECT COUNT(*) FROM nb_sufm_sanctions WHERE owner_id IN ({$sufm_in})",
-	'messages'      => "SELECT COUNT(*) FROM nb_zib_message WHERE receive_user IN ({$sufm_in})",
+	'tokens'        => $sufm_token_in ? "SELECT COUNT(*) FROM {prefix}sufm_file_tokens WHERE file_id IN ({$sufm_token_in})" : 'SELECT 0',
+	'files'         => "SELECT COUNT(*) FROM {prefix}sufm_files WHERE owner_id IN ({$sufm_in})",
+	'usage'         => "SELECT COUNT(*) FROM {prefix}sufm_usage WHERE owner_id IN ({$sufm_in})",
+	'notifications' => "SELECT COUNT(*) FROM {prefix}sufm_notifications WHERE owner_id IN ({$sufm_in})",
+	'events'        => "SELECT COUNT(*) FROM {prefix}sufm_events WHERE owner_id IN ({$sufm_in})",
+	'sanctions'     => "SELECT COUNT(*) FROM {prefix}sufm_sanctions WHERE owner_id IN ({$sufm_in})",
+	'messages'      => "SELECT COUNT(*) FROM {prefix}zib_message WHERE receive_user IN ({$sufm_in})",
 	'usermeta'      => "SELECT COUNT(*) FROM {$wpdb->usermeta} WHERE user_id IN ({$sufm_in})",
 	'users'         => "SELECT COUNT(*) FROM {$wpdb->users} WHERE ID IN ({$sufm_in})",
 );

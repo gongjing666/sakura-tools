@@ -47,13 +47,13 @@ final class SettingsSaverTest extends TestCase {
 	 */
 	public function test_missing_space_keeps_the_stored_name_for_the_same_bucket(): void {
 		$editing = array(
-			'bucket' => 'doss-v2-328e5d1039000fe8-1258813047',
-			'space'  => 'nboke',
+			'bucket' => 'doss-v2-0000000000000000-1250000000',
+			'space'  => 'example',
 		);
 
 		$this->assertSame(
-			'nboke',
-			Settings_Saver::space_for_save( '', 'doss-v2-328e5d1039000fe8-1258813047', $editing )
+			'example',
+			Settings_Saver::space_for_save( '', 'doss-v2-0000000000000000-1250000000', $editing )
 		);
 	}
 
@@ -100,7 +100,7 @@ final class SettingsSaverTest extends TestCase {
 	public function test_missing_space_is_dropped_when_the_bucket_changed(): void {
 		$editing = array(
 			'bucket' => 'doss-v2-old',
-			'space'  => 'nboke',
+			'space'  => 'example',
 		);
 
 		$this->assertSame( '', Settings_Saver::space_for_save( '', 'doss-v2-new', $editing ) );
@@ -109,7 +109,7 @@ final class SettingsSaverTest extends TestCase {
 	public function test_submitted_space_wins(): void {
 		$editing = array(
 			'bucket' => 'doss-v2-old',
-			'space'  => 'nboke',
+			'space'  => 'example',
 		);
 
 		$this->assertSame( 'demo', Settings_Saver::space_for_save( 'demo', 'doss-v2-new', $editing ) );
@@ -274,7 +274,7 @@ final class SettingsSaverTest extends TestCase {
 		$stored = Settings_Saver::keep_live_mirror(
 			array(
 				'provider' => 'bitiful',
-				'bucket'   => 'nboke',
+				'bucket'   => 'example',
 				'key'      => 'plaintext-key',
 				'secret'   => 'plaintext-secret',
 			),
@@ -314,7 +314,7 @@ final class SettingsSaverTest extends TestCase {
 		$binding = array(
 			'profile_id'      => 'prof_live',
 			'provider'        => 'bitiful',
-			'bucket'          => 'nboke',
+			'bucket'          => 'example',
 			'no_local_saving' => 'true',
 		);
 
@@ -338,7 +338,7 @@ final class SettingsSaverTest extends TestCase {
 	 * binding, and must not leave null in the option either.
 	 */
 	public function test_reserved_lifecycle_keys_default_to_unbound(): void {
-		$stored = Settings_Saver::keep_reserved_keys( array( 'bucket' => 'nboke' ), array() );
+		$stored = Settings_Saver::keep_reserved_keys( array( 'bucket' => 'example' ), array() );
 
 		$this->assertSame( array(), $stored['binding'] );
 		$this->assertSame( 'false', $stored['behaviour_locked'] );

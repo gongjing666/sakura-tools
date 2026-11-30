@@ -178,7 +178,7 @@ final class SyncStatusTest extends TestCase {
 		$options = new Options(
 			array(
 				'provider'          => 'bitiful',
-				'bucket'            => 'nboke',
+				'bucket'            => 'example',
 				'endpoint'          => 'https://s3.bitiful.net',
 				'upload_path'       => 'wp-content/uploads',
 				'active_profile_id' => 'prof_live',
@@ -186,14 +186,14 @@ final class SyncStatusTest extends TestCase {
 					'prof_live'   => array(
 						'id'          => 'prof_live',
 						'provider'    => 'bitiful',
-						'bucket'      => 'nboke',
+						'bucket'      => 'example',
 						'endpoint'    => 'https://s3.bitiful.net',
 						'upload_path' => 'wp-content/uploads',
 					),
 					'prof_legacy' => array(
 						'id'          => 'prof_legacy',
 						'provider'    => 'bitiful',
-						'bucket'      => 'nboke',
+						'bucket'      => 'example',
 						'endpoint'    => 'https://s3.bitiful.net',
 						'upload_path' => 'wp-content/uploads',
 					),

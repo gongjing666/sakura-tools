@@ -187,7 +187,7 @@ final class S3LifecycleTest extends TestCase {
 			array(
 				'enabled'           => 'true',
 				'provider'          => 'bitiful',
-				'bucket'            => 'nboke',
+				'bucket'            => 'example',
 				'region'            => 'cn-east-1',
 				'endpoint'          => 'https://s3.bitiful.net',
 				'key'               => 'test-key',
@@ -199,9 +199,9 @@ final class S3LifecycleTest extends TestCase {
 				'profiles'          => array(
 					'prof_live' => array(
 						'id'              => 'prof_live',
-						'name'            => '缤纷云 · nboke',
+						'name'            => '缤纷云 · example',
 						'provider'        => 'bitiful',
-						'bucket'          => 'nboke',
+						'bucket'          => 'example',
 						'region'          => 'cn-east-1',
 						'endpoint'        => 'https://s3.bitiful.net',
 						'key'             => 'test-key',
@@ -225,7 +225,7 @@ final class S3LifecycleTest extends TestCase {
 		return array(
 			'profile_id'      => 'prof_live',
 			'provider'        => 'bitiful',
-			'bucket'          => 'nboke',
+			'bucket'          => 'example',
 			'endpoint'        => 'https://s3.bitiful.net',
 			'region'          => 'cn-east-1',
 			'upload_path'     => 'wp-content/uploads',
@@ -351,7 +351,7 @@ final class S3LifecycleTest extends TestCase {
 
 	public function test_trailing_whitespace_is_not_an_identity_change(): void {
 		$options = $this->options( array( 'binding' => $this->binding() ) );
-		$stored  = $this->stored( array( 'bucket' => '  nboke  ' ) );
+		$stored  = $this->stored( array( 'bucket' => '  example  ' ) );
 
 		$this->assertTrue( $options->binding_allows( $stored ) );
 	}
@@ -393,7 +393,7 @@ final class S3LifecycleTest extends TestCase {
 		Options::lock_binding(
 			array(
 				'provider'        => 'bitiful',
-				'bucket'          => 'nboke',
+				'bucket'          => 'example',
 				'endpoint'        => 'https://s3.bitiful.net',
 				'region'          => 'cn-east-1',
 				'upload_path'     => 'wp-content/uploads',
@@ -523,12 +523,12 @@ final class S3LifecycleTest extends TestCase {
 	}
 
 	public function test_a_high_risk_prompt_names_the_lost_attachments_and_asks_for_the_name(): void {
-		$confirm = $this->confirm( 133, true, true, '缤纷云 · nboke' );
+		$confirm = $this->confirm( 133, true, true, '缤纷云 · example' );
 
 		$this->assertCount( 5, $confirm['items'] );
 		$this->assertStringContainsString( '133', implode( ' ', $confirm['items'] ) );
 		$this->assertStringContainsString( '最后一次机会', implode( ' ', $confirm['items'] ) );
-		$this->assertSame( '缤纷云 · nboke', $confirm['require'], 'R10 asks the name back before a permanent delete.' );
+		$this->assertSame( '缤纷云 · example', $confirm['require'], 'R10 asks the name back before a permanent delete.' );
 	}
 
 	// -------------------------------------------------------------- srcset ---

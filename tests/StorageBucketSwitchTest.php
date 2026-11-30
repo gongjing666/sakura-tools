@@ -163,7 +163,7 @@ final class StorageBucketSwitchTest extends TestCase {
 			array(
 				'enabled'           => 'true',
 				'provider'          => 'bitiful',
-				'bucket'            => 'nboke',
+				'bucket'            => 'example',
 				'endpoint'          => 'https://s3.bitiful.net',
 				'key'               => 'test-key',
 				'secret'            => 'test-secret',
@@ -175,7 +175,7 @@ final class StorageBucketSwitchTest extends TestCase {
 						'id'              => 'prof_new',
 						'name'            => 'Bitiful',
 						'provider'        => 'bitiful',
-						'bucket'          => 'nboke',
+						'bucket'          => 'example',
 						'endpoint'        => 'https://s3.bitiful.net',
 						'key'             => 'test-key',
 						'secret'          => 'test-secret',

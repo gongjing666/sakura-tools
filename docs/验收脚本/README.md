@@ -70,7 +70,7 @@ wp eval-file p1-lifecycle.php --allow-root | grep -E "FAIL|===="
 
 ## 一个和本功能无关、但清理时会看到的现象
 
-`nb_sufm_file_tokens` 里有 190 条 `lifecycle='purged'` 的 token 残留。原因是 `Files::backfill_tokens()`（`src/UserFiles/Repositories/Files.php:364-390`）的回填查询不带 `lifecycle` 过滤，历史 purged 行也被写了 token；而正常删除路径（`Files.php:709`、`:774`）是会清的。属于既有行为，不是 P1 引入，清理生产探针数据时按 file_id 精确删即可。
+`{prefix}sufm_file_tokens` 里有 190 条 `lifecycle='purged'` 的 token 残留。原因是 `Files::backfill_tokens()`（`src/UserFiles/Repositories/Files.php:364-390`）的回填查询不带 `lifecycle` 过滤，历史 purged 行也被写了 token；而正常删除路径（`Files.php:709`、`:774`）是会清的。属于既有行为，不是 P1 引入，清理生产探针数据时按 file_id 精确删即可。
 
 ## 已有的
 

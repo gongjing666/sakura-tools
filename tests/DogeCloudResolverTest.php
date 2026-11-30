@@ -19,16 +19,16 @@ final class DogeCloudResolverTest extends TestCase {
 
 	private const BUCKETS = array(
 		array(
-			'name'            => 'nboke',
-			's3Bucket'        => 'doss-v2-328e5d1039000fe8-1258813047',
+			'name'            => 'example',
+			's3Bucket'        => 'doss-v2-0000000000000000-1250000000',
 			's3Endpoint'      => 'https://cos.ap-chengdu.myqcloud.com/',
-			's3EndpointHost'  => 'https://doss-v2-328e5d1039000fe8-1258813047.cos.ap-chengdu.myqcloud.com',
+			's3EndpointHost'  => 'https://doss-v2-0000000000000000-1250000000.cos.ap-chengdu.myqcloud.com',
 		),
 		array(
 			'name'            => 'demo',
-			's3Bucket'        => 'doss-v2-0000000000000000-1258813047',
+			's3Bucket'        => 'doss-v2-1111111111111111-1250000000',
 			's3Endpoint'      => 'https://cos.ap-guangzhou.myqcloud.com',
-			's3EndpointHost'  => 'https://doss-v2-0000000000000000-1258813047.cos.ap-guangzhou.myqcloud.com',
+			's3EndpointHost'  => 'https://doss-v2-1111111111111111-1250000000.cos.ap-guangzhou.myqcloud.com',
 		),
 	);
 
@@ -40,7 +40,7 @@ final class DogeCloudResolverTest extends TestCase {
 
 		$this->assertTrue( $result['ok'] );
 		$this->assertSame( 'ok', $result['code'] );
-		$this->assertSame( 'doss-v2-0000000000000000-1258813047', $result['match']['bucket'] );
+		$this->assertSame( 'doss-v2-1111111111111111-1250000000', $result['match']['bucket'] );
 		$this->assertSame( 'https://cos.ap-guangzhou.myqcloud.com', $result['match']['endpoint'] );
 		$this->assertSame( 'ap-guangzhou', $result['match']['region'] );
 	}
@@ -49,10 +49,10 @@ final class DogeCloudResolverTest extends TestCase {
 	 * Console names are typed by hand: casing must not decide the match.
 	 */
 	public function test_space_name_match_is_case_insensitive(): void {
-		$result = Doge_Cloud_Resolver::resolve( self::BUCKETS, '  NBoke ' );
+		$result = Doge_Cloud_Resolver::resolve( self::BUCKETS, '  EXAMPLE ' );
 
 		$this->assertTrue( $result['ok'] );
-		$this->assertSame( 'nboke', $result['match']['space'] );
+		$this->assertSame( 'example', $result['match']['space'] );
 	}
 
 	/**
@@ -61,10 +61,10 @@ final class DogeCloudResolverTest extends TestCase {
 	 * the space unknown.
 	 */
 	public function test_resolve_is_idempotent_after_fill(): void {
-		$result = Doge_Cloud_Resolver::resolve( self::BUCKETS, 'doss-v2-0000000000000000-1258813047' );
+		$result = Doge_Cloud_Resolver::resolve( self::BUCKETS, 'doss-v2-0000000000000000-1250000000' );
 
 		$this->assertTrue( $result['ok'] );
-		$this->assertSame( 'demo', $result['match']['space'] );
+		$this->assertSame( 'example', $result['match']['space'] );
 	}
 
 	/**
@@ -74,7 +74,7 @@ final class DogeCloudResolverTest extends TestCase {
 		$result = Doge_Cloud_Resolver::resolve( array( self::BUCKETS[0] ), '' );
 
 		$this->assertTrue( $result['ok'] );
-		$this->assertSame( 'nboke', $result['match']['space'] );
+		$this->assertSame( 'example', $result['match']['space'] );
 	}
 
 	/**
@@ -94,12 +94,12 @@ final class DogeCloudResolverTest extends TestCase {
 	 * A wrong name must list what does exist instead of failing silently.
 	 */
 	public function test_unknown_space_lists_available_names(): void {
-		$result = Doge_Cloud_Resolver::resolve( self::BUCKETS, 'nboke2' );
+		$result = Doge_Cloud_Resolver::resolve( self::BUCKETS, 'example2' );
 
 		$this->assertFalse( $result['ok'] );
 		$this->assertSame( 'unknown', $result['code'] );
-		$this->assertStringContainsString( 'nboke2', $result['message'] );
-		$this->assertStringContainsString( 'nboke', $result['message'] );
+		$this->assertStringContainsString( 'example2', $result['message'] );
+		$this->assertStringContainsString( 'example', $result['message'] );
 		$this->assertStringContainsString( 'demo', $result['message'] );
 		$this->assertCount( 2, $result['choices'] );
 	}

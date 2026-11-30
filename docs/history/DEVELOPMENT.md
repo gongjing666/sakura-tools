@@ -225,7 +225,7 @@ Imagick 图片处理后端。负责：
 ### 重命名前备份
 
 ```text
-/home/user/.irmia/sakura-cleanup-before_20260626_102825.tar.gz
+/path/to/.irmia/sakura-cleanup-before_20260626_102825.tar.gz
 ```
 
 ## 5. 卸载脚本说明
@@ -308,7 +308,7 @@ No syntax errors detected in .../sakura-tools.php
 最终成品包：
 
 ```text
-/home/user/.irmia/sakura-tools_20260626_103123.zip
+/path/to/.irmia/sakura-tools_20260626_103123.zip
 SHA256: 86c5b7c403d0f13a6d994719e40ec035888597e36b0f9690cb6f8b0450dcf167
 大小: 29K
 ```
@@ -317,7 +317,7 @@ SHA256: 86c5b7c403d0f13a6d994719e40ec035888597e36b0f9690cb6f8b0450dcf167
 
 ```bash
 cd /path/to/demo-wordpress/wp-content/plugins/
-zip -r /home/user/.irmia/sakura-tools_$(date +%Y%m%d_%H%M%S).zip sakura-tools/
+zip -r /path/to/.irmia/sakura-tools_$(date +%Y%m%d_%H%M%S).zip sakura-tools/
 ```
 
 ## 9. 后续开发建议
@@ -579,8 +579,8 @@ composer phpstan
 - E2E 脚本支持 `SIO_E2E_PLUGIN_SRC`：
 
 ```bash
-SIO_E2E_PLUGIN_SRC=/path/to/sakura-tools /home/user/sio-e2e/e2e.sh up
-/home/user/sio-e2e/e2e.sh status   # 显示当前插件源码
+SIO_E2E_PLUGIN_SRC=/path/to/sakura-tools /path/to/sio-e2e/e2e.sh up
+/path/to/sio-e2e/e2e.sh status   # 显示当前插件源码
 ```
 
 - 不传变量时仍指向生产插件；Forge worktree 各自需要根 `vendor/`（`composer install`），`vendor/s3/` 随 Git 提供。
@@ -635,7 +635,7 @@ SIO_E2E_PLUGIN_SRC=/path/to/sakura-tools /home/user/sio-e2e/e2e.sh up
 - PHPUnit **40 tests / 79 assertions**；PHPStan level 5 **0 errors**；非 vendor PHP `php -l` 通过。
 - 前台 200，OSS 参数仍生效；设置、备份、统计、S3、OSS、进度页正常。
 - 备份页 90 文件/328.90 MB，统计页 90 次/300.32 MB。
-- 新文件必须 `www:www`、644；本轮再次因 600/home/user 触发前台 500，已修复。
+- 新文件必须 `www:www`、644；本轮再次因 600/path/to 触发前台 500，已修复。
 
 **仍存边界**
 
@@ -1164,7 +1164,7 @@ SIO_E2E_PLUGIN_SRC=/path/to/sakura-tools /home/user/sio-e2e/e2e.sh up
 - 100k 本地：取消 → 继续同一 scan → 4.51 s 完成，peak 105.8 MB，行数 100108、dups 0。
 - 100 万云端（mock_s3.py，1000/页，3 ms/页）：5 个 tick 74.59 s，peak 107.8 MB，行数 1,000,000、dups 0；`cloud_types` image=1,000,000。
 - 1M 行延迟：all 0.95 ms、synced 0.59 ms、pending 0.4 ms（ANALYZE 后）、type 0.78 ms、summary 0.30 ms；前缀搜索命中 ~1.3 s、未命中 ~2.6 s；days=30 ~2.4 s（均为低频筛选，见设计 13.5.3）。
-- 真实 S3（缤纷云 nboke）：生产 108 对象单页 ListObjectsV2 307 ms；据此 100 万串行约 5–6 min，满足 ≤10 min。
+- 真实 S3（缤纷云 example）：生产 108 对象单页 ListObjectsV2 307 ms；据此 100 万串行约 5–6 min，满足 ≤10 min。
 - UI（真实浏览器）：点击「重新对账」scan #14 由 AJAX+Worker 6 s 内 done；停止/继续显隐、运行中自动续接、导出筛选、失败行动作通过。
 - 迁移：真实库 option 升 1.1.0，kind 列/索引与 scans 新列就位；112 行 kind 回填完成；生产 scan #16 正常。
 
@@ -1200,7 +1200,7 @@ SIO_E2E_PLUGIN_SRC=/path/to/sakura-tools /home/user/sio-e2e/e2e.sh up
 
 ### 本机 MinIO 百万级验证
 
-- 容器：`sio-minio`（`minio/minio:latest`），`-p 9100:9000 -p 9101:9001`，账号 `benchadmin/benchsecret123`，数据 `/home/user/minio-data`（首次误放 tmpfs `/tmp` 触发 inode 耗尽，已迁到 ext4）。
+- 容器：`sio-minio`（`minio/minio:latest`），`-p 9100:9000 -p 9101:9001`，账号 `benchadmin/benchsecret123`，数据 `/path/to/minio-data`（首次误放 tmpfs `/tmp` 触发 inode 耗尽，已迁到 ext4）。
 - 播种：`s3-bench/minio_seed.py`（纯标准库 SigV4，线程池，修过 create_bucket 修改全局 `BODY_HASH` 导致的 403）；1,000,000 对象 301.6 s（3,316/s，0 错误）。
 - 扫描：内存 `Options`（endpoint `http://127.0.0.1:9100`、bucket `bench`、profile `bench_minio_1m`）+ 100 个同 key 本地文件 + `Scan_Service(..., '/tmp/sio-local-minio')`；4 个 tick：**90.16 s / 峰值 107.8 MB / rows 1,000,000 / dups 0**；counts `remote 999900 / synced 100`；`cloud_image=1,000,000`。
 - MinIO 页面延迟：all 0.79 ms、deep 1.09 ms、selective 0.20 ms、broad 0.44 ms、broad+status 0.47 ms、miss 0.16 ms、summary 0.22 ms、find 0.12 ms、synced 0.45 ms。
@@ -1374,7 +1374,7 @@ v1.5.0 之前，首次上传在 `add_attachment`/`shutdown` 里同步执行。S3
   - `reset(bool $persist=true)`、`defaults()`、`normalize()`（只接受标量，数组回退默认值）、`saved_state()`。
   - AJAX `migrate()`：校验权限/nonce/enabled/configured，`reset/batch_size/seconds` 来自 POST，busy→409。
 - `src/S3/Settings_Page.php` 历史迁移区块重写：状态行 + 进度条 + “同步历史附件/重新开始” + WP-CLI 提示；初始状态从 option 读取（idle/running/done/failed 文案）。
-  - 事故与恢复：编辑时误删整个文件，已从 `/home/user/WordPress/backups/sakura-imgopt-pre-sync-index-20261025/src/S3/Settings_Page.php` 恢复（282 行），再仅替换迁移区块；页面 profile/连接配置/同步状态均验证正常。
+  - 事故与恢复：编辑时误删整个文件，已从 `/path/to/WordPress/backups/sakura-imgopt-pre-sync-index-20261025/src/S3/Settings_Page.php` 恢复（282 行），再仅替换迁移区块；页面 profile/连接配置/同步状态均验证正常。
 - `includes/class-s3-cli.php` 新增 `migrate`：`--batch-size`（25–2000）、`--seconds`（1–120）、`--reset`、`--limit`、`--once`、`--dry-run`；循环输出 `Scanned X/Y | queued ...`，结束 `Success:`。
 - `tests/HistoryMigratorTest.php` + bootstrap require；`normalize()` 修过数组转字符串 warning，`run_batch` 冗余条件修过 PHPStan。
 - 验证：dry-run 99 附件/0.58s/队列 0 行；锁冲突报错；游标续跑只扫其后 3 个；PHPUnit 152/416/2 skipped；PHPStan 0。
@@ -1530,7 +1530,7 @@ v1.5.0 之前，首次上传在 `add_attachment`/`shutdown` 里同步执行。S3
 - 页头统一（同批完成）：新增共享 partial `includes/views/page-topbar.php`，五页统一渲染「S 标 + 樱花工具箱 / 页面名 + 状态 pill + 快捷入口」；S3 同步中心保留原 topbar（含连接状态）。
 - Hero 动作区：图像优化（保存更改 / 查看统计）、缩略图优化（保存设置）、优化统计（返回图像优化 / 重置统计）、备份管理（保存清理策略）、S3 存储（保存 S3 配置 / 打开同步中心）。按钮通过 `form="<id>"` 关联下方表单，表单新增 id：`sakura-imgopt-settings-form`、`sakura-imgopt-oss-form`、`sakura-backup-policy-form`、`sakura-s3-save-form`。
 - 样式：`assets/admin.css` 新增 `.sakura-imgopt-topbar/.brand/.pill/.toplink/.hero-actions`；窄屏隐藏路径文字，topbar 换行。
-- 验证：五页 hero 顶部动作按钮点击均触发表单提交（图像优化与 S3 存储实测出现“设置已保存”）；截图见 `/home/user/Downloads/main-topbar.png`、`/home/user/Downloads/stats-topbar-v2.png`、`/home/user/Downloads/backup-topbar.png`、`/home/user/Downloads/thumb-topbar.png`、`/home/user/Downloads/s3-topbar-v171.png`。
+- 验证：五页 hero 顶部动作按钮点击均触发表单提交（图像优化与 S3 存储实测出现“设置已保存”）；截图见 `/path/to/Downloads/main-topbar.png`、`/path/to/Downloads/stats-topbar-v2.png`、`/path/to/Downloads/backup-topbar.png`、`/path/to/Downloads/thumb-topbar.png`、`/path/to/Downloads/s3-topbar-v171.png`。
 - 兼容：旧类名仍可 `class_exists`；若外部代码直接 `new Settings()` 需先触发自动加载，建议改用新类名。
 
 ## 14.43 v1.8.0 单一样式框架与页面紧凑化

@@ -239,19 +239,19 @@ final class OptionsTest extends TestCase {
 		$options = new Options(
 			array(
 				'provider'          => 'dogecloud',
-				'bucket'            => 'doss-v2-328e5d1039000fe8-1258813047',
+				'bucket'            => 'doss-v2-0000000000000000-1250000000',
 				'active_profile_id' => 'prof_doge',
 				'profiles'          => array(
 					'prof_doge' => array(
 						'provider' => 'dogecloud',
-						'bucket'   => 'doss-v2-328e5d1039000fe8-1258813047',
-						'space'    => 'nboke',
+						'bucket'   => 'doss-v2-0000000000000000-1250000000',
+						'space'    => 'example',
 					),
 				),
 			)
 		);
 
-		$this->assertSame( 'nboke', $options->space() );
+		$this->assertSame( 'example', $options->space() );
 	}
 
 	public function test_space_prefers_the_top_level_value(): void {
@@ -262,7 +262,7 @@ final class OptionsTest extends TestCase {
 				'profiles'          => array(
 					'prof_doge' => array(
 						'provider' => 'dogecloud',
-						'space'    => 'nboke',
+						'space'    => 'example',
 					),
 				),
 			)

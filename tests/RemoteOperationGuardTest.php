@@ -203,12 +203,12 @@ final class RemoteOperationGuardTest extends TestCase {
 	public function test_a_profiling_dropin_on_the_same_server_shares_the_ledger(): void {
 		$guard   = new class() {
 			public function get_var( $sql ) {
-				return 'www_nboke_com @ 42';
+				return 'www_example_com @ 42';
 			}
 		};
 		$request = new class() {
 			public function get_var( $sql ) {
-				return 'www_nboke_com @ 42';
+				return 'www_example_com @ 42';
 			}
 		};
 
@@ -219,12 +219,12 @@ final class RemoteOperationGuardTest extends TestCase {
 	public function test_a_routed_connection_does_not_share_the_ledger(): void {
 		$guard   = new class() {
 			public function get_var( $sql ) {
-				return 'www_nboke_com @ 42';
+				return 'www_example_com @ 42';
 			}
 		};
 		$request = new class() {
 			public function get_var( $sql ) {
-				return 'www_nboke_com @ 7';
+				return 'www_example_com @ 7';
 			}
 		};
 
@@ -240,7 +240,7 @@ final class RemoteOperationGuardTest extends TestCase {
 		};
 		$request = new class() {
 			public function get_var( $sql ) {
-				return 'www_nboke_com @ 42';
+				return 'www_example_com @ 42';
 			}
 		};
 

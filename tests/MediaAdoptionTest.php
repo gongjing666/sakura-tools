@@ -209,7 +209,7 @@ namespace Sakura\ImageOptimizer\Tests {
 				array(
 					'enabled'           => 'true',
 					'provider'          => 'bitiful',
-					'bucket'            => 'nboke',
+					'bucket'            => 'example',
 					'endpoint'          => 'https://s3.bitiful.net',
 					'key'               => 'test-key',
 					'secret'            => 'test-secret',

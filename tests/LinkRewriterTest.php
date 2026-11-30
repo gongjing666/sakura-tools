@@ -120,7 +120,7 @@ final class LinkRewriterTest extends TestCase {
 			'https://old-cdn.example.com.cn/a.jpg',
 			'https://old-cdn.example.com.evil.test/a.jpg',
 			'https://xold-cdn.example.com/a.jpg',
-			'https://bf.nboke.co/a.jpg',
+			'https://cdn.example.com/a.jpg',
 		) as $value ) {
 			$this->assertSame( $value, $rewriter->rewrite_string( $value ) );
 		}

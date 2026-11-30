@@ -10,7 +10,7 @@
 
 > **版本** 1.27.6 ｜ **代码基线** commit `a1e8d27` ＋ 随本版发布的 1.27.6 提交 ｜ **分析日期** 2026-11-15
 > **分析对象** `/path/to/sakura-tools` 工作树（发版前与生产 `/path/to/wordpress/wp-content/plugins/sakura-tools` 逐文件核对后一起刷新到 `v1.27.6`）；本轮扫描与三关验证都在工作树执行，未在生产执行任何写操作
-> **测试环境** `/home/user/sio-e2e`（独立 WordPress + MariaDB 127.0.0.1:13316 + MinIO 127.0.0.1:19010），行为与生产一致
+> **测试环境** `/path/to/sio-e2e`（独立 WordPress + MariaDB 127.0.0.1:13316 + MinIO 127.0.0.1:19010），行为与生产一致
 > **配套产物** 3D 图谱 `docs/graph-preview/index.html`（同源数据 `graph.json`）、生成器 `docs/tools/build-code-structure.mjs`、图谱说明 `docs/history/sakura-tools-图谱同步-1.25.9.md`（生成方法仍适用，数字属 1.25.9）、开发规则 `docs/开发规则/00-索引.md`
 
 > **本版口径（2026-11-15 重生成）** 表格、图谱与统计数字统一刷新到 **1.27.6**；第 1 章后半的「上一轮更新」是按版本追加的**历史记录**（1.22.9 → 1.27.6），其中的行数、节点数与连线数只代表当时那一版，不要当作当前值。正文里的 `文件:行` 证据已在 1.27.6 工作树上重新核对；历史段落里的行号按当时版本保留，可能已偏移。
@@ -73,7 +73,7 @@
 5. **功能面是 5 个子系统 + 3 条横切。** 子系统：图片优化管线（§4）、缩略图 URL 重写（§5）、对象存储 S3（§6）、同步索引 Sync（§7）、用户文件空间 UserFiles（§8）。横切：数据落点（§9）、钩子索引（§9.2）、REST/CLI/Cron（§9.3）。
 6. **代码量集中在两处。** UserFiles（46 文件 / 22,262 行）与 S3（40 文件 / 13,044 行）合计 35,306 行，占生产代码的 52.1%；两者也是自定义表、加密凭据与补偿队列最集中的部分。
 7. **运行时可访问性已验证，生产写路径仍保持只读。** 11 条后台路由全部 200 且无 fatal（h1 是模块名，与 tab 子页名不完全相同）、45 条 `/sufm/v1` REST 路由（51 个端点）全部注册、7 个插件 cron 事件已排程、12 项函数级探针结果符合预期（§10）。**未验证**的是生产环境的写路径（配额扣减、删除审核、卸载清理）——生产保持只读。测试站上补做了六批：5 张并发上传（§10.6）跑通「上传 → 压缩 → S3 PUT → 索引落库」，4×200 条并发指标写入（§10.11）验证事件表零丢失，1.24.0 的对账失败退避与历史 grant 回填（§10.14）验证了退避序列、租约与字段白名单，1.24.1 的快捷多选（§10.15）在用户中心与编辑页分别通过 17/17、24/24 项浏览器断言，1.24.2 的运维观测（§10.16）验证 health、守卫分页/计数与 Prometheus gauge，以及 1.24.2 的三条空白补测（§10.17：Quota 提交/回滚、删除审核→Executor、卸载两轨、扫描游标三种损坏、编辑器覆盖与插入顺序）。**补测发现的一项缺陷已在 1.24.3 修复**：显式删除数据的卸载路径曾漏删 `file_tokens` 表；现在改为遍历 `Schema::tables()`，并在隔离环境复跑 15 张表→0，见 §12.7。
-8. **过期的文档已全部归档，不要当作事实源。** `DEVELOPMENT.md`（第 1 节的"当前文件结构"停在 1.3.3 的 6 个文件）与两份 1.25.9 的分析产物已移入 `docs/history/`，开头都有历史声明；`/home/user/WordPress/docs/sakura-image-optimizer-代码分析报告.md`（本机历史报告，未随仓库分发）停在 1.9.0 之前的命名。当前有效的规则文档是 `docs/开发规则/`，同步的代码结构产物是本文与 3D 图谱；`DECISIONS.md` 仍然有效（记录的是"为什么"，不是"现在有什么"）。
+8. **过期的文档已全部归档，不要当作事实源。** `DEVELOPMENT.md`（第 1 节的"当前文件结构"停在 1.3.3 的 6 个文件）与两份 1.25.9 的分析产物已移入 `docs/history/`，开头都有历史声明；`/path/to/WordPress/docs/sakura-image-optimizer-代码分析报告.md`（本机历史报告，未随仓库分发）停在 1.9.0 之前的命名。当前有效的规则文档是 `docs/开发规则/`，同步的代码结构产物是本文与 3D 图谱；`DECISIONS.md` 仍然有效（记录的是"为什么"，不是"现在有什么"）。
 9. **文档与图谱同源，不会再脱节。** 两者都由同一份扫描事实表（来自 `dsh-codegraph` 的 `lib/scanner.php`）经 `docs/tools/build-code-structure.mjs` 生成。改代码后重跑一次命令即可同时刷新表格与图谱（§13.6）。
 10. **上传指标已从单 option 改为事件表。** 旧实现每次 `record_batch()` 读改写同一个 option，4 进程各写 200 条只留下 202 条（丢 75%）；现在每条结果独立 INSERT 到 `{prefix}sio_s3_upload_events`（`src/S3/Upload_Metrics.php:79`、`:149`），`snapshot()` 用 SQL 聚合（`:204`），成功与失败分别由 `sakura_imgopt_s3_uploaded` / `sakura_imgopt_s3_upload_failed` 采集（`src/S3/Upload_Observer.php:30-31`）。返回结构不变，旧 option 只作为冻结基线读取。详见 §6.9 与 §10.11。
 
@@ -496,7 +496,7 @@ register() 之后调用     → 直接 add_action/add_filter 到 WP（不再入�
 2. **子尺寸压缩有 20 秒预算**，超时只记 skipped 并 `break`，本请求不补做、也没有后续队列（`src/Image/Metadata_Processor.php:136-141`、`:193-212`）。大相册站点的首张上传可能只压了一部分尺寸。
 3. **统计与备份 meta 依赖"待写记录"匹配**：待写记录以最终文件路径为键（`src/Image/Metadata_Processor.php:99-101`），flush 时先精确匹配、再匹配 `-scaled` 变体，只有在"恰好剩 1 条记录且文件名同干"时才走启发式兜底（`:222-251`）。**并发上传不会命中这个兜底分支**：`pending_records` 是实例属性（`:32`），每个 HTTP 请求都会重新构造一份 `Metadata_Processor`（`src/Image/Upload_Handler.php:72`），进程之间不共享；`async-upload.php` 一次也只处理一个文件。2026-11-08 在测试站用本地 MinIO 做 5 张并发上传，5/5 的 `_sakura_imgopt_backup`、`sakura_imgopt_log`、S3 同步记录齐全（§10.6）。真正会丢 meta 的是"同一进程一次处理多张、路径又都对不上"的构造场景，标准媒体库上传路径不可达。
 4. 备份写入失败会中止整条链路（`src/Image/Upload_Handler.php:141-145`），这是刻意的"宁可不压，也不丢原图"。
-5. **备份目录的 `.htaccess` 不是跨服务器保证**。插件只写 Apache 规则；Nginx/Caddy/IIS/PHP 内置服务器需站点配置显式 deny（`src/Backup/Exposure_Probe.php:5-7`）。2026-11-10 在测试站（`/home/user/sio-e2e`）复核：`.htaccess` 内容为 `Require all denied`，但 `https://demo.example.com/wp-content/uploads/sakura-imgopt-backup/2026/11/backup-test.png` 返回 HTTP 200；同一次探测却报 `protected`，因为站点 `upload_url_path=https://demo.example.com` 使探测 URL 变成 `https://demo.example.com/sakura-imgopt-backup/...`，打到了不存在的路径。生产 nginx 已在站点配置显式 `location ^~ /wp-content/uploads/sakura-imgopt-backup/ { return 403; }`（`/path/to/panel/vhost/nginx/path.example.com.conf:136-140`），但这是部署配置，不是插件保证。
+5. **备份目录的 `.htaccess` 不是跨服务器保证**。插件只写 Apache 规则；Nginx/Caddy/IIS/PHP 内置服务器需站点配置显式 deny（`src/Backup/Exposure_Probe.php:5-7`）。2026-11-10 在测试站（`/path/to/sio-e2e`）复核：`.htaccess` 内容为 `Require all denied`，但 `https://demo.example.com/wp-content/uploads/sakura-imgopt-backup/2026/11/backup-test.png` 返回 HTTP 200；同一次探测却报 `protected`，因为站点 `upload_url_path=https://demo.example.com` 使探测 URL 变成 `https://demo.example.com/sakura-imgopt-backup/...`，打到了不存在的路径。生产 nginx 已在站点配置显式 `location ^~ /wp-content/uploads/sakura-imgopt-backup/ { return 403; }`（`/path/to/panel/vhost/nginx/path.example.com.conf:136-140`），但这是部署配置，不是插件保证。
 
 ### 4.8 待确认（已清零）
 
@@ -994,7 +994,7 @@ register() 之后调用     → 直接 add_action/add_filter 到 WP（不再入�
 
 ### 7.7 三项核实（2026-11-08 关闭）
 
-旧版这里列了三条待确认；本轮已逐条落到代码位置或测试站运行记录（§10.9）。验证只在测试站 `/home/user/sio-e2e` 进行，临时 S3 profile、临时桶与探针均已清理，生产保持只读。
+旧版这里列了三条待确认；本轮已逐条落到代码位置或测试站运行记录（§10.9）。验证只在测试站 `/path/to/sio-e2e` 进行，临时 S3 profile、临时桶与探针均已清理，生产保持只读。
 
 #### 7.7.1 `sio_sync_operations`：远端写入的准入账本
 
@@ -1718,14 +1718,14 @@ Space_Panel::build_data()（src/UserFiles/Space_Panel.php:112）先取 $plans/$m
 
 ## 10. 运行时验证记录
 
-**边界声明**：生产环境为**只读验证**——只执行查询、纯函数调用与 GET 请求，没有触发任何写路径。日常命令都在测试站 `/home/user/sio-e2e` 执行，插件以软链挂载到 `/path/to/sakura-tools`（同一份代码）。测试站上另补做了一次写验证：2026-11-08 的 5 张并发上传（§10.6），数据只落在测试站自己的 MariaDB 与 MinIO，未触及生产。
+**边界声明**：生产环境为**只读验证**——只执行查询、纯函数调用与 GET 请求，没有触发任何写路径。日常命令都在测试站 `/path/to/sio-e2e` 执行，插件以软链挂载到 `/path/to/sakura-tools`（同一份代码）。测试站上另补做了一次写验证：2026-11-08 的 5 张并发上传（§10.6），数据只落在测试站自己的 MariaDB 与 MinIO，未触及生产。
 
 > **版本说明**：§10.1 的版本号在 2026-11-09 复核为 1.24.3，2026-11-10 发布 1.24.4；§10.4–§10.12 的命令与输出仍记录于 1.22.8（2026-11-08），§10.13 记录于 1.23.0（提交 `2fec6a3`），§10.14 记录于 1.24.0（提交 `1f88ca8`），§10.15 记录于 1.24.1（提交 `427101c`），§10.16 记录于 1.24.2（代码基线 `dfb3cf4`，运行期版本随后提升），§10.17 的三条验证补测同样记录于 1.24.2。1.24.3 只改卸载删表循环与回归测试，没有新增类、方法、钩子、REST 路由或数据表。1.24.4 增加覆盖升级自愈（`Upgrade_Guard`），不改变 §10.4–§10.17 的业务链路；§10.18 记录升级检测与并发锁的运行验证。1.24.0 相对 1.23.0 增加支付方式勾选、积分独立开关、对账退避与 `wp sufm grants`，改变的是 `src/UserFiles` 的方法与 CLI，不改变路由、钩子集合或数据表；写验证只覆盖对账与回填，没有重跑上传/删除/退款链路。1.24.1 只改文件面板的 JS/CSS/视图与文案，没有改 PHP 类方法、路由、钩子、表或 REST，因此 §10.4–§10.14 的历史记录无需重跑；1.24.2 只增加只读运维入口与指标，没有改上传、删除、同步的业务写路径。表格里出现的旧 `?ver=` 是当时观测值。
 
 ### 10.1 环境与激活状态
 
 ```
-$ cd /home/user/sio-e2e && ./e2e.sh wp plugin get sakura-tools --fields=name,status,version
+$ cd /path/to/sio-e2e && ./e2e.sh wp plugin get sakura-tools --fields=name,status,version
 name:      sakura-tools
 status:    active
 version:   1.24.3
@@ -1804,7 +1804,7 @@ sufm_routes=45 endpoints=51
 
 **A. 并发上传（测试站 + 本地 MinIO）**
 
-- 环境：`/home/user/sio-e2e`，PHP 8.4 + `php -S`（`PHP_CLI_SERVER_WORKERS=4`），S3 指向 `127.0.0.1:19010` 的 MinIO（bucket `sio-e2e`）；图片设置 `enable_compression=1`、`convert_format=webp`、`quality=82`、`backup_enabled=1`。
+- 环境：`/path/to/sio-e2e`，PHP 8.4 + `php -S`（`PHP_CLI_SERVER_WORKERS=4`），S3 指向 `127.0.0.1:19010` 的 MinIO（bucket `sio-e2e`）；图片设置 `enable_compression=1`、`convert_format=webp`、`quality=82`、`backup_enabled=1`。
 - 方法：用 `wp eval-file` 生成 admin 的登录 cookie 与 `media-form` nonce（必须先 `wp_set_current_user(1)` 再 `wp_create_nonce('media-form')`，否则 nonce 按 uid 0 计算，上传返回 403「您点击的链接已过期」），再用 5 个 curl 进程同时 POST `/wp-admin/async-upload.php`，每个请求一张 1600×1200 的 JPEG（720–834 KB）。
 - 结果：5 个请求全部 HTTP 200，返回附件 ID 225–229；单请求耗时 0.84s / 0.85s / 1.70s / 2.57s / 0.89s（4 个 worker，2 个排队），总墙钟 2.58s。逐附件核对：`_sakura_imgopt_backup`（origin `.jpg` → converted `.webp`）、`sakura_imgopt_log`（`status=success`、`engine=imagick`、压缩率 82.2%–83.2%）、`_sakura_imgopt_s3_status=synced` 与 4 个 `_sakura_imgopt_s3_objects` 全部齐全；`sio_sync_index` 新增 20 行（5 附件 × 4 对象），磁盘上 20 个 `.webp` 与 5 个备份原图。
 - 结论：并发上传**没有**复现「待写记录匹配失败」。原因在代码：`pending_records` 是 `Metadata_Processor` 的实例属性（`src/Image/Metadata_Processor.php:32`），每个请求各自构造一份（`includes/class-image-processor.php:123`），进程间不共享；`async-upload.php` 一次只处理一个文件，flush 时必然是「1 条记录 + 同路径精确命中」（`src/Image/Metadata_Processor.php:230-234`）。
@@ -1821,7 +1821,7 @@ sufm_routes=45 endpoints=51
 
 ### 10.7 缩略图 provider 与 HTML 旧引擎（补充验证，2026-11-08）
 
-环境：测试站 `/home/user/sio-e2e`（PHP 8.4.27 内置服务器 + `PHP_CLI_SERVER_WORKERS=4`，MariaDB 13316，MinIO 19010，主题 zibll，插件软链到 `/path/to/sakura-tools`）。方法：临时 mu-plugin 在 `template_redirect@5`、`shutdown@5`、`wp_ajax(_nopriv)_ajax_widget_ui@5` 记录 `ob_get_level()` 与 `ob_list_handlers()`；另用 CLI 直调 `Html_Filter::filter()`、`Providers::all()`、`Settings::make_provider()` 与 `provider_id()`。验证后删除探针并还原全部选项。
+环境：测试站 `/path/to/sio-e2e`（PHP 8.4.27 内置服务器 + `PHP_CLI_SERVER_WORKERS=4`，MariaDB 13316，MinIO 19010，主题 zibll，插件软链到 `/path/to/sakura-tools`）。方法：临时 mu-plugin 在 `template_redirect@5`、`shutdown@5`、`wp_ajax(_nopriv)_ajax_widget_ui@5` 记录 `ob_get_level()` 与 `ob_list_handlers()`；另用 CLI 直调 `Html_Filter::filter()`、`Providers::all()`、`Settings::make_provider()` 与 `provider_id()`。验证后删除探针并还原全部选项。
 
 | # | 验证点 | 操作 | 结果 |
 |---:|---|---|---|
@@ -1846,7 +1846,7 @@ sufm_routes=45 endpoints=51
 
 ### 10.8 §6.8 清理的验证记录（2026-11-08）
 
-环境同 10.7（测试站 `/home/user/sio-e2e`，PHP 8.4.27，MariaDB 13316，MinIO 19010，插件软链到 `/path/to/sakura-tools`）；静态检查在开发工作树 `/path/to/sakura-tools` 执行。
+环境同 10.7（测试站 `/path/to/sio-e2e`，PHP 8.4.27，MariaDB 13316，MinIO 19010，插件软链到 `/path/to/sakura-tools`）；静态检查在开发工作树 `/path/to/sakura-tools` 执行。
 
 | # | 验证点 | 操作 | 结果 |
 |---:|---|---|---|
@@ -1867,7 +1867,7 @@ sufm_routes=45 endpoints=51
 
 ### 10.9 §7.7 三项的运行期验证记录（2026-11-08）
 
-环境同 §10.7：测试站 `/home/user/sio-e2e`（PHP 8.4.27 内置服务器 + `PHP_CLI_SERVER_WORKERS=4`，MariaDB 13316，MinIO 19010，主题 zibll，插件软链到 `/path/to/sakura-tools`）。生产只读。三项验证结束后，临时 profile、临时桶、探针与临时目录均已删除，`s3_options` 已按备份还原。
+环境同 §10.7：测试站 `/path/to/sio-e2e`（PHP 8.4.27 内置服务器 + `PHP_CLI_SERVER_WORKERS=4`，MariaDB 13316，MinIO 19010，主题 zibll，插件软链到 `/path/to/sakura-tools`）。生产只读。三项验证结束后，临时 profile、临时桶、探针与临时目录均已删除，`s3_options` 已按备份还原。
 
 **A. `sio_sync_operations` 守卫**
 
@@ -1964,7 +1964,7 @@ wp eval '$m=(new \Sakura\ImageOptimizer\S3\Upload_Metrics())->snapshot(); echo w
 
 ### 10.11 上传指标并发修复的运行期验证（2026-11-08）
 
-环境同 §10.7：测试站 `/home/user/sio-e2e`（PHP 8.4.27，MariaDB 13316，MinIO 19010），插件软链到 `/path/to/sakura-tools`，表前缀 `t_`。以下操作**全部在测试站**执行，生产只读；验证结束后已清空事件行与守卫行，测试站没有留下探针数据。
+环境同 §10.7：测试站 `/path/to/sio-e2e`（PHP 8.4.27，MariaDB 13316，MinIO 19010），插件软链到 `/path/to/sakura-tools`，表前缀 `t_`。以下操作**全部在测试站**执行，生产只读；验证结束后已清空事件行与守卫行，测试站没有留下探针数据。
 
 **A. 迁移与建表**
 
@@ -2029,7 +2029,7 @@ rows  attachments
 
 ### 10.12 退款重试原子占位的运行期验证（2026-11-08）
 
-环境同 §10.7：测试站 `/home/user/sio-e2e`（PHP 8.4.27，MariaDB 13316，表前缀 `t_`），插件软链到 `/path/to/sakura-tools`。验证只写测试站，结束后清理临时用户、订单、授权与事件行；生产只读。
+环境同 §10.7：测试站 `/path/to/sio-e2e`（PHP 8.4.27，MariaDB 13316，表前缀 `t_`），插件软链到 `/path/to/sakura-tools`。验证只写测试站，结束后清理临时用户、订单、授权与事件行；生产只读。
 
 **A. 探针构造**
 
@@ -2066,7 +2066,7 @@ WHERE order_num = %s AND state = 'refund_pending' AND updated_at <= %s
 
 **A. 环境与准入**
 
-测试站 `/home/user/sio-e2e`（PHP 8.4.27，MariaDB 13316，站点 `http://127.0.0.1:18080`），后台 `admin`；插件当时是 1.22.9、提交 `2fec6a3`，`sufm_settings` 的 `enabled` 与 `editor_enabled` 临时置为 true。测试站原 `siteurl` 是 `https://demo.example.com`，本地登录会被 302 到外域，因此测试期间临时把 `siteurl`/`home` 改成 `http://127.0.0.1:18080`，结束后已恢复。`router.php` 另加了一条软链目录放行规则，否则插件软链到 `/path/to/sakura-tools` 后静态资源会被 WordPress 404；这是测试基础设施，不属于插件改动。
+测试站 `/path/to/sio-e2e`（PHP 8.4.27，MariaDB 13316，站点 `http://127.0.0.1:18080`），后台 `admin`；插件当时是 1.22.9、提交 `2fec6a3`，`sufm_settings` 的 `enabled` 与 `editor_enabled` 临时置为 true。测试站原 `siteurl` 是 `https://demo.example.com`，本地登录会被 302 到外域，因此测试期间临时把 `siteurl`/`home` 改成 `http://127.0.0.1:18080`，结束后已恢复。`router.php` 另加了一条软链目录放行规则，否则插件软链到 `/path/to/sakura-tools` 后静态资源会被 WordPress 404；这是测试基础设施，不属于插件改动。
 
 编辑页 `/newposts` 加载后，`window.SUFMPicker` 存在，manager 的 `started` 为 1；面板列出 8 个文件，资源版本为 `?ver=1.22.9.1794188421.93173`。
 
@@ -2129,7 +2129,7 @@ WHERE order_num = %s AND state = 'refund_pending' AND updated_at <= %s
 
 **A. 对账状态迁移与退避**
 
-测试站 `/home/user/sio-e2e`（PHP 8.4.27，MariaDB 13316，站点 `http://127.0.0.1:18080`），插件软链到 `/path/to/sakura-tools`。测试前 `sufm_space_reconcile_last` 是旧版标量 `"1794152631"`；测试后已恢复原值。
+测试站 `/path/to/sio-e2e`（PHP 8.4.27，MariaDB 13316，站点 `http://127.0.0.1:18080`），插件软链到 `/path/to/sakura-tools`。测试前 `sufm_space_reconcile_last` 是旧版标量 `"1794152631"`；测试后已恢复原值。
 
 | # | 步骤 | 结果 |
 |---:|---|---|
@@ -2179,7 +2179,7 @@ WHERE order_num = %s AND state = 'refund_pending' AND updated_at <= %s
 
 ### 10.15 文件面板快捷多选（1.24.1）
 
-验证环境：测试站 `/home/user/sio-e2e`（站点 `https://demo.example.com`，后台 `admin`），插件以软链挂载 `/path/to/sakura-tools`，工作树在提交 `427101c`；浏览器用 Chrome CDP（127.0.0.1:9222，profile `/tmp/chrome-sio`）。生产环境只做只读核对，没有写任何文件或选项。
+验证环境：测试站 `/path/to/sio-e2e`（站点 `https://demo.example.com`，后台 `admin`），插件以软链挂载 `/path/to/sakura-tools`，工作树在提交 `427101c`；浏览器用 Chrome CDP（127.0.0.1:9222，profile `/tmp/chrome-sio`）。生产环境只做只读核对，没有写任何文件或选项。
 
 **A. 用户中心（17/17）**
 
@@ -2228,7 +2228,7 @@ WHERE order_num = %s AND state = 'refund_pending' AND updated_at <= %s
 
 ### 10.16 S3/Sync 运维观测（1.24.2，2026-11-09）
 
-验证环境：测试站 `/home/user/sio-e2e`（站点 `https://demo.example.com`，插件软链 `/path/to/sakura-tools`，版本 1.24.2）。只使用只读查询和临时探针；生产未写任何数据。
+验证环境：测试站 `/path/to/sio-e2e`（站点 `https://demo.example.com`，插件软链 `/path/to/sakura-tools`，版本 1.24.2）。只使用只读查询和临时探针；生产未写任何数据。
 
 **A. `wp sakura-s3 health`**：`--format=json` 返回 16 项指标。测试站当前值：`upload_today_*` 全 0；`upload_14d_attempts=30`、`upload_14d_fail_rate=0.0%`；`upload_total_attempts=30`（旧 option 冻结基线）；`delete_pending/dead/stale=0`；`remote_inflight/uncertain=0`；`sync_jobs_dead=0`、`sync_actions_failed=0`；`upload_metrics_updated_at=2026-11-08 09:22:59`、`sync_metrics_updated_at=2026-11-08 10:52:15`。命令 exit 0，无 PHP 警告。
 
@@ -2242,7 +2242,7 @@ WHERE order_num = %s AND state = 'refund_pending' AND updated_at <= %s
 
 ### 10.17 三条验证空白的运行期补测（1.24.2，2026-11-09）
 
-验证环境：测试站 `/home/user/sio-e2e`（站点 `https://demo.example.com`，插件软链 `/path/to/sakura-tools`，版本 1.24.2，管理员 ID 1，表前缀 `t_`）。生产站只读，未执行任何写操作。临时用户、附件、文件行、删除请求/批次/任务、扫描行、临时目录与 mu-plugin 均已在结束时清理；测试站文件面板原有文件保留。卸载轨道 A 在测试站执行后已恢复数据（15 张 `t_sufm_*`、`t_sufm_files` 222 行、`t_sufm_file_tokens` 3,107 行），主页、`/newposts`、`/user/files` 均返回 200。
+验证环境：测试站 `/path/to/sio-e2e`（站点 `https://demo.example.com`，插件软链 `/path/to/sakura-tools`，版本 1.24.2，管理员 ID 1，表前缀 `t_`）。生产站只读，未执行任何写操作。临时用户、附件、文件行、删除请求/批次/任务、扫描行、临时目录与 mu-plugin 均已在结束时清理；测试站文件面板原有文件保留。卸载轨道 A 在测试站执行后已恢复数据（15 张 `t_sufm_*`、`t_sufm_files` 222 行、`t_sufm_file_tokens` 3,107 行），主页、`/newposts`、`/user/files` 均返回 200。
 
 **A. `Quota::reserve` / `commit` / `release`**
 
@@ -2312,7 +2312,7 @@ WHERE order_num = %s AND state = 'refund_pending' AND updated_at <= %s
 
 ### 10.18 覆盖升级自愈的运行验证（1.24.4，2026-11-10）
 
-验证环境：测试站 `/home/user/sio-e2e`（站点 `https://demo.example.com`，表前缀 `t_`），插件目录临时软链到 1.24.4 工作树。验证只写测试站数据库，生产未执行。被测路径是 `src/Plugin.php:81-86` 的 `Upgrade_Guard::maybe_upgrade(SAKURA_TOOLS_VERSION, fn() => Activation::run())`：版本 option 落后时先抢 `sakura_imgopt_upgrading` 原子锁，再补跑 Activation（建表、排程、回填），最后才在 `src/Activation.php:123-129` 写入新版本号。
+验证环境：测试站 `/path/to/sio-e2e`（站点 `https://demo.example.com`，表前缀 `t_`），插件目录临时软链到 1.24.4 工作树。验证只写测试站数据库，生产未执行。被测路径是 `src/Plugin.php:81-86` 的 `Upgrade_Guard::maybe_upgrade(SAKURA_TOOLS_VERSION, fn() => Activation::run())`：版本 option 落后时先抢 `sakura_imgopt_upgrading` 原子锁，再补跑 Activation（建表、排程、回填），最后才在 `src/Activation.php:123-129` 写入新版本号。
 
 **A. 单请求**
 
@@ -2343,7 +2343,7 @@ PHPCS 的 36 条 warning 全部落在本轮未改动的既有文件，集中在�
 
 ### 10.19 后台命令面板卸载的运行期验证（1.25.1，2026-11-12）
 
-验证环境：测试站 `/home/user/sio-e2e`（站点 `https://demo.example.com`，表前缀 `t_`，PHP 8.4.27，WordPress 7.1.4），插件目录软链到 1.25.1 工作树。测量方式为真实浏览器（无 CPU / 网络节流）加载后台页、真实点击插件页签，共 31 次页面加载 + 15 次点标签切页；服务端同时用 mu-plugin 探针记录 `init` / `admin_init` / `admin_footer` / `shutdown` 四段耗时。验证只写测试站数据库，生产未执行。
+验证环境：测试站 `/path/to/sio-e2e`（站点 `https://demo.example.com`，表前缀 `t_`，PHP 8.4.27，WordPress 7.1.4），插件目录软链到 1.25.1 工作树。测量方式为真实浏览器（无 CPU / 网络节流）加载后台页、真实点击插件页签，共 31 次页面加载 + 15 次点标签切页；服务端同时用 mu-plugin 探针记录 `init` / `admin_init` / `admin_footer` / `shutdown` 四段耗时。验证只写测试站数据库，生产未执行。
 
 **A. 根因定位（先排除插件自身）**
 
@@ -2389,7 +2389,7 @@ PHPCS 的 36 条 warning 全部落在本轮未改动的既有文件，集中在�
 
 ### 10.20 卡片重排修复的运行期验证（1.25.2，2026-11-12）
 
-验证环境同 §10.19：测试站 `/home/user/sio-e2e`（`https://demo.example.com`，PHP 8.4.27，WordPress 7.1.4），插件目录软链到 1.25.2 工作树（改动的两个文件用 `cp` 同步进软链目录，服务端返回的 `storage-sync.js` md5 为 `8eaf49042b369a9ccac02ff81bf6157e`，与工作区一致）。测量用真实浏览器真实点击，页面为 `admin.php?page=sakura-tools-storage&t=sync`。验证只写测试站，生产未执行。
+验证环境同 §10.19：测试站 `/path/to/sio-e2e`（`https://demo.example.com`，PHP 8.4.27，WordPress 7.1.4），插件目录软链到 1.25.2 工作树（改动的两个文件用 `cp` 同步进软链目录，服务端返回的 `storage-sync.js` md5 为 `8eaf49042b369a9ccac02ff81bf6157e`，与工作区一致）。测量用真实浏览器真实点击，页面为 `admin.php?page=sakura-tools-storage&t=sync`。验证只写测试站，生产未执行。
 
 **A. 缺陷复现（修复前，1403×900 视口）**
 
@@ -2437,7 +2437,7 @@ PHPCS 的 36 条 warning 全部落在本轮未改动的既有文件，集中在�
 
 ### 10.21 对象存储布局画布合并的运行期验证（1.25.3，2026-11-13）
 
-验证环境同 §10.19：测试站 `/home/user/sio-e2e`（`https://demo.example.com`，PHP 8.4.27，WordPress 7.1.4），插件目录软链到 1.25.3 工作树（改动的 6 个文件用 `cp` 同步进软链目录后逐个核对 md5 与工作区一致）。测量用真实浏览器真实鼠标拖拽，视口 1403×900；布局写入的是**测试站**用户 1 的 `_sakura_imgopt_layout`，验证后已 `delete_user_meta` 清空恢复初始状态。生产未执行。
+验证环境同 §10.19：测试站 `/path/to/sio-e2e`（`https://demo.example.com`，PHP 8.4.27，WordPress 7.1.4），插件目录软链到 1.25.3 工作树（改动的 6 个文件用 `cp` 同步进软链目录后逐个核对 md5 与工作区一致）。测量用真实浏览器真实鼠标拖拽，视口 1403×900；布局写入的是**测试站**用户 1 的 `_sakura_imgopt_layout`，验证后已 `delete_user_meta` 清空恢复初始状态。生产未执行。
 
 **A. 三屏卡片与布局组归属（修复前后对比）**
 
@@ -2482,7 +2482,7 @@ PHPCS 的 36 条 warning 全部落在本轮未改动的既有文件，集中在�
 
 ### 10.22 「云端体积分布」空态的运行期验证（1.25.4，2026-11-13）
 
-验证环境同 §10.19：测试站 `/home/user/sio-e2e`（`https://demo.example.com`，PHP 8.4.27，WordPress 7.1.4），插件目录软链到 1.25.4 工作树（改动的三个文件用 `cp` 同步进软链目录后核对 md5 与工作区一致：`includes/views/s3-sync-center.php` `027fb09c6f173b2afcdb71f1f34eb6a6`、`src/S3/Sync_Center_Module.php` `4d8f20efab737b0a62a3fe894ce47482`、`assets/ui/pages/storage.css` `05b39d153a826322a39656cfc5429eba`）。状态用直接改测试站 `{prefix}sio_sync_scans` 行为准，视口 1280×720 与 1403×900。
+验证环境同 §10.19：测试站 `/path/to/sio-e2e`（`https://demo.example.com`，PHP 8.4.27，WordPress 7.1.4），插件目录软链到 1.25.4 工作树（改动的三个文件用 `cp` 同步进软链目录后核对 md5 与工作区一致：`includes/views/s3-sync-center.php` `027fb09c6f173b2afcdb71f1f34eb6a6`、`src/S3/Sync_Center_Module.php` `4d8f20efab737b0a62a3fe894ce47482`、`assets/ui/pages/storage.css` `05b39d153a826322a39656cfc5429eba`）。状态用直接改测试站 `{prefix}sio_sync_scans` 行为准，视口 1280×720 与 1403×900。
 
 **A. 六种状态与渲染结果**
 
@@ -2527,7 +2527,7 @@ PHPCS 的 36 条 warning 全部落在本轮未改动的既有文件，集中在�
 
 ### 10.23 同步中心每月校准与引导弹窗的运行期验证（1.25.5，2026-11-13）
 
-验证环境同 §10.19：测试站 `/home/user/sio-e2e`（`https://demo.example.com`，PHP 8.4.27，WordPress 7.1.4），插件目录软链到 1.25.5 工作树（改动的 6 个文件用 `cp` 同步进软链目录）。测量用真实浏览器，视口 1280×720 / 390×844 / 320×720 / 900×700。**只读结论均来自测试站**；生产在部署后单独验证（见 §13）。
+验证环境同 §10.19：测试站 `/path/to/sio-e2e`（`https://demo.example.com`，PHP 8.4.27，WordPress 7.1.4），插件目录软链到 1.25.5 工作树（改动的 6 个文件用 `cp` 同步进软链目录）。测量用真实浏览器，视口 1280×720 / 390×844 / 320×720 / 900×700。**只读结论均来自测试站**；生产在部署后单独验证（见 §13）。
 
 **A. 定时任务与自定义周期**
 
@@ -2620,7 +2620,7 @@ PHPCS 的 36 条 warning 全部落在本轮未改动的既有文件，集中在�
 
 ### 10.24 停用态提示与三值状态的运行期验证（1.25.6，2026-11-13）
 
-验证环境同 §10.19：测试站 `/home/user/sio-e2e`（`https://demo.example.com`，PHP 8.4.27，WordPress 7.1.4），插件目录软链到 1.25.6 工作树（改动的文件用 `cp` 同步进软链目录并核 md5）。测量用真实浏览器，视口 1403×900 / 1280×720 / 390×844 / 320×720。**只读结论均来自测试站**；生产在部署后单独验证（见 §13）。
+验证环境同 §10.19：测试站 `/path/to/sio-e2e`（`https://demo.example.com`，PHP 8.4.27，WordPress 7.1.4），插件目录软链到 1.25.6 工作树（改动的文件用 `cp` 同步进软链目录并核 md5）。测量用真实浏览器，视口 1403×900 / 1280×720 / 390×844 / 320×720。**只读结论均来自测试站**；生产在部署后单独验证（见 §13）。
 
 **A. 四种状态的弹窗门控**
 
@@ -2694,7 +2694,7 @@ PHPCS 的 36 条 warning 全部落在本轮未改动的既有文件，集中在�
 
 ### 10.25 弹窗关闭规则的运行期验证（1.25.7，2026-11-13）
 
-验证环境同 §10.19：测试站 `/home/user/sio-e2e`（`https://demo.example.com`，PHP 8.4.27，WordPress 7.1.4），插件目录软链到 1.25.7 工作树（改动文件用 `cp` 同步并核 md5：`Config_Notice.php` `9869781fd81bc2a12f0237e999b5dc0a`、`Sync_Center_Module.php` `34c0e45993cdc7c8c5994c2df67de3f5`、`storage-sync.js` `20320d2568e593140c4b94bda42e1201`、`storage-connection.js` `141843b4dd154239c42b2cb29706fe68`）。测量用真实浏览器 1403×900，每个用例前清空 `sakura_imgopt_s3_config_notice_dismissed` / `..._snoozed_until` 两个 user meta 与 `sessionStorage['sakuraS3ConfigSkipOnce']`（不清会被前一个用例的静默挡住）。
+验证环境同 §10.19：测试站 `/path/to/sio-e2e`（`https://demo.example.com`，PHP 8.4.27，WordPress 7.1.4），插件目录软链到 1.25.7 工作树（改动文件用 `cp` 同步并核 md5：`Config_Notice.php` `9869781fd81bc2a12f0237e999b5dc0a`、`Sync_Center_Module.php` `34c0e45993cdc7c8c5994c2df67de3f5`、`storage-sync.js` `20320d2568e593140c4b94bda42e1201`、`storage-connection.js` `141843b4dd154239c42b2cb29706fe68`）。测量用真实浏览器 1403×900，每个用例前清空 `sakura_imgopt_s3_config_notice_dismissed` / `..._snoozed_until` 两个 user meta 与 `sessionStorage['sakuraS3ConfigSkipOnce']`（不清会被前一个用例的静默挡住）。
 
 **A. 五种关闭方式对「下次进页面」的影响**
 
@@ -2746,7 +2746,7 @@ PHPCS 的 36 条 warning 全部落在本轮未改动的既有文件，集中在�
 
 ### 10.26 同步中心与存储配置一一对应的运行期验证（1.25.8，2026-11-13）
 
-验证环境同 §10.19：测试站 `/home/user/sio-e2e`（`https://demo.example.com`，PHP 8.4.27，WordPress 7.1.4），插件目录软链到 1.25.8 工作树（11 个改动文件用 `cp` 同步并核 md5：`Settings_Saver.php` / `S3_Storage_Page.php` / `Sync_Center_Module.php` / `Index_Repository.php` / `CLI.php` / `Card.php` / `class-s3-storage-module.php` / `s3-sync-center.php` / `storage-sync.js` / `storage.css` / `SettingsSaverTest.php`）。测量用真实浏览器 1280×720 与 1403×900，配置状态在测试前后都用 `wp option get s3_options` 存档并按 key 逐项比对（`diffs=[]` 才算还原）。
+验证环境同 §10.19：测试站 `/path/to/sio-e2e`（`https://demo.example.com`，PHP 8.4.27，WordPress 7.1.4），插件目录软链到 1.25.8 工作树（11 个改动文件用 `cp` 同步并核 md5：`Settings_Saver.php` / `S3_Storage_Page.php` / `Sync_Center_Module.php` / `Index_Repository.php` / `CLI.php` / `Card.php` / `class-s3-storage-module.php` / `s3-sync-center.php` / `storage-sync.js` / `storage.css` / `SettingsSaverTest.php`）。测量用真实浏览器 1280×720 与 1403×900，配置状态在测试前后都用 `wp option get s3_options` 存档并按 key 逐项比对（`diffs=[]` 才算还原）。
 
 **A. 三种存储状态的抬头与冻结**
 
@@ -2813,7 +2813,7 @@ PHPCS 的 36 条 warning 全部落在本轮未改动的既有文件，集中在�
 
 ### 10.27 提示弹窗排版的运行期验证（1.25.9，2026-11-13）
 
-验证环境同 §10.19：测试站 `/home/user/sio-e2e`（`https://demo.example.com`，PHP 8.4.27，WordPress 7.1.4），插件目录软链到 1.25.9 工作树。本轮只有 1 个 CSS 文件与 1 个文档改动，`assets/ui/pages/storage.css` 用 `cp` 同步进 worktree 后两侧 md5 相同（`721efc66ce0e3e49c5e38c39432a3973`）。
+验证环境同 §10.19：测试站 `/path/to/sio-e2e`（`https://demo.example.com`，PHP 8.4.27，WordPress 7.1.4），插件目录软链到 1.25.9 工作树。本轮只有 1 个 CSS 文件与 1 个文档改动，`assets/ui/pages/storage.css` 用 `cp` 同步进 worktree 后两侧 md5 相同（`721efc66ce0e3e49c5e38c39432a3973`）。
 
 **A. 三种弹窗的居中核对（1403×900）**
 

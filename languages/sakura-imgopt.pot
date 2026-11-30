@@ -6929,7 +6929,7 @@ msgid "多吉云填控制台「SDK 参数」里的 s3Endpoint；api.dogecloud.co
 msgstr ""
 
 #: src/S3/S3_Storage_Page.php:136
-msgid "填多吉云控制台的存储空间名称，再点右侧按钮自动换成 s3Bucket（形如 doss-v2-3081…-1258813047）和 s3Endpoint，不用手抄。"
+msgid "填多吉云控制台的存储空间名称，再点右侧按钮自动换成 s3Bucket（形如 doss-v2-3081…-1250000000）和 s3Endpoint，不用手抄。"
 msgstr ""
 
 #: src/S3/S3_Storage_Page.php:137

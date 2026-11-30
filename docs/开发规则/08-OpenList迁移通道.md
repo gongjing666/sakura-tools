@@ -40,7 +40,7 @@
 | 公网地址 | `https://file.example.com`（nginx 反代，`proxy_pass http://127.0.0.1:5244`，`proxy_read_timeout 600s`） |
 | 令牌有效期 | `config.json` 的 `token_expires_in = 48`（小时） |
 | 管理员账号 | `3031379629@qq.com`（`x_users` id=1，role=2）。**密码不写在本页**，见运维凭据文件与记忆 |
-| 普通账号 | `nboke`（id=4，role=0，permission=32767），只够做 `/api/fs/*` |
+| 普通账号 | `example`（id=4，role=0，permission=32767），只够做 `/api/fs/*` |
 | 历史命名空间（已废弃） | `/sakura-tools/`（虚拟路径，不是挂载本身）。插件不再占用它，手工搬桶请用 §4.1 的 `/migrate/` 前缀 |
 
 事故排查先看这两处：
@@ -54,7 +54,7 @@ tail -n 100 /opt/openlist/data/log/log.log
 
 ```bash
 systemctl stop openlist
-cp -a /opt/openlist/data/data.db /home/user/openlist-data-$(date +%Y%m%d-%H%M%S).db
+cp -a /opt/openlist/data/data.db /path/to/openlist-data-$(date +%Y%m%d-%H%M%S).db
 systemctl start openlist
 ```
 
@@ -110,7 +110,7 @@ POST /api/admin/storage/create
 {
   "mount_path": "/sakura-tools/prof_<redacted>",
   "order": 0,
-  "remark": "sakura-tools:{\"profile\":\"prof_<redacted>\",\"name\":\"缤纷云 · nboke\"}",
+  "remark": "sakura-tools:{\"profile\":\"prof_<redacted>\",\"name\":\"缤纷云 · example\"}",
   "cache_expiration": 0,
   "web_proxy": false,
   "webdav_policy": "302_redirect",
@@ -202,16 +202,16 @@ POST /api/admin/storage/delete?id=<id>
 
 | 配置 | 驱动 | 关键 `addition` | 结果 |
 |---|---|---|---|
-| 缤纷云 `bitiful/nboke` | `S3` | 默认路径风格 | ✅ 列表正常（根下有 `wp-content`） |
-| 腾讯云 `tencent/sakura-clover-1301234331` | `S3` | 默认路径风格 | ✅ 列表正常（当前为空桶） |
+| 缤纷云 `bitiful/example` | `S3` | 默认路径风格 | ✅ 列表正常（根下有 `wp-content`） |
+| 腾讯云 `tencent/example-bucket-1250000000` | `S3` | 默认路径风格 | ✅ 列表正常（当前为空桶） |
 | 多吉云 `dogecloud/doss-v2-…` | `Doge` | `sign_url_expire: 600` | ✅ 列表正常，复制成功 |
-| 本地 MinIO `minio/nboke-minio-test` | `S3` | **`force_path_style: true`** | ✅ 列表正常 |
+| 本地 MinIO `minio/example-minio-test` | `S3` | **`force_path_style: true`** | ✅ 列表正常 |
 
 MinIO 用虚拟主机风格时的报错长这样，看到它就该去开路径风格：
 
 ```
 failed get objs: failed to list objs: RequestError: send request failed
-caused by: Get "http://nboke-minio-test.<...>:19010/?delimiter=%2F&list-type=2&prefix=": dial tcp ...
+caused by: Get "http://example-minio-test.<...>:19010/?delimiter=%2F&list-type=2&prefix=": dial tcp ...
 ```
 
 另外 MinIO 在本机 `127.0.0.1:19010`，只有 OpenList 跑在同一台机器上才连得上——这一点决定了「本地 MinIO 可以参与本站迁移」纯粹是因为同机。
@@ -559,7 +559,7 @@ wp sakura-sync stats                                      # 索引行数（按 s
 
 **切到目标之后的正规校验与修复**（插件自己有链路，不要另写脚本）：
 
-1. `wp sakura-sync scan --full`：把目标桶对象写进 `nb_sio_sync_index`，行状态由对账 SQL 给出（`src/Sync/Index_Repository.php:1084-1091`）：本地与远端都在时，若 size 相同且 `local_md5` 与 32 位 MD5 格式的 ETag 都在，则比哈希——相同 `synced`、不同 `mismatch`；其余按 size：相同 `synced`、不同 `mismatch`。只有远端 → `remote`；只有本地 → `pending`。**分片 ETag 与没有本地 MD5 的行只比大小。**
+1. `wp sakura-sync scan --full`：把目标桶对象写进 `{prefix}sio_sync_index`，行状态由对账 SQL 给出（`src/Sync/Index_Repository.php:1084-1091`）：本地与远端都在时，若 size 相同且 `local_md5` 与 32 位 MD5 格式的 ETag 都在，则比哈希——相同 `synced`、不同 `mismatch`；其余按 size：相同 `synced`、不同 `mismatch`。只有远端 → `remote`；只有本地 → `pending`。**分片 ETag 与没有本地 MD5 的行只比大小。**
 2. `wp sakura-sync verify --seconds=60`：对已同步的行比本地 MD5 与远端 ETag；只有 32 位 hex 的 ETag 可比，分片（>5 MB）标 `unverifiable`（`src/Sync/Checksums.php`、`src/Sync/Verify_Service.php`）。
 3. 修：
    - 有本地文件 → `wp sakura-s3 migrate` 只重传「未被 `Bucket_Confirmation` 确认」的附件（它只认索引里 `status=synced` 且桶 hash 匹配的行，`src/S3/Bucket_Confirmation.php`）。
@@ -598,7 +598,7 @@ wp sakura-sync stats
 
 | # | 动作 | 断言 / 说明 |
 |---|---|---|
-| 0 | 备份 DB；`find wp-content/uploads -type f > /home/user/uploads-before.txt` | 迁移前后能逐个对 file 清单 |
+| 0 | 备份 DB；`find wp-content/uploads -type f > /path/to/uploads-before.txt` | 迁移前后能逐个对 file 清单 |
 | 1 | **冻结**：点当前配置卡 → 关闭 S3（`enabled=false`） | 新图只落本地、URL 是站点域名；确认缩略图改写总开关已关（R16） |
 | 2 | **切配置**（07 §6）：删源配置 → 新增腾讯云配置（§7.2）→ 点目标卡、首次上传成功 → `wp sakura-sync scan --full` | 清掉 R18 闸门；`active_profile_id`＝目标；既有媒体回落站点域名（`should_keep_local()`＝true），`srcset` 候选被过滤 |
 | 3 | `wp sakura-s3 migrate --batch-size=500 --seconds=30`，跑到 `done` | 断点续跑靠 option `sakura_imgopt_s3_migrate_state`（`cursor` / `target_hash`，换桶自动重置）；失败项入 `failed`，重跑即可，已确认的会 `skipped` |

@@ -1,6 +1,6 @@
 # 文件管理模块：实现决定（DECISIONS）
 
-方案来源：`/home/user/WordPress/user-files-design/`（README、docs/PROPOSAL.md、docs/SECURITY-DELETE.md、plugin-blueprint/DECISIONS.md、STRUCTURE.md）。本文件只记录落地时真正需要拍板、且以后改代码时必须遵守的决定；与方案冲突时以方案为准，新增项在文末单列。
+方案来源：`/path/to/WordPress/user-files-design/`（README、docs/PROPOSAL.md、docs/SECURITY-DELETE.md、plugin-blueprint/DECISIONS.md、STRUCTURE.md）。本文件只记录落地时真正需要拍板、且以后改代码时必须遵守的决定；与方案冲突时以方案为准，新增项在文末单列。
 
 ## 1. 数据归属（对应方案 §12 决策 1）
 
@@ -120,7 +120,7 @@
 
 ## 统一媒体库目录（1.18.28，2026-11-02）
 
-以下决定覆盖本文件早期同主题的实现描述，方案依据为 `/home/user/WordPress/media-library-design/PLAN.md`。
+以下决定覆盖本文件早期同主题的实现描述，方案依据为 `/path/to/WordPress/media-library-design/PLAN.md`。
 
 1. **数据归属**：继续使用 `sufm_folders/files/usage`；用户根是本站成员的投影节点 `owner:{id}`，`folder_id=0`，不插入实体目录或消耗目录数。空用户也显示，注销遗留根不可接收转交。
 2. **权限**：目录管理 `sufm_manage_media_folders`，跨用户/首次纳管另需 `sufm_transfer_media_files`；每附件重验 `edit_post`。REST 仍要求 cookie/nonce，普通用户不能指定其它 owner。新增能力通过版本化管理员授权升级，避免依赖重新激活。
@@ -455,7 +455,7 @@ body.upload-php.sufm-tree-active.folded { --sufm-tree-left: 56px; }
 
 ## 搜索索引：mime_group 冗余 + 二元组倒排（schema 1.5.0 / 1.6.0）
 
-用户要求「先把 mime_group 冗余掉（分类页去 JOIN）→ 再上 bigram 倒排做搜索」。两件事分开上线，每一步都先用同构 bench 表（`nb_bench_files` / `nb_bench_posts`，5 万行/用户，MariaDB 12.3.2，测完 DROP）量过再写代码。
+用户要求「先把 mime_group 冗余掉（分类页去 JOIN）→ 再上 bigram 倒排做搜索」。两件事分开上线，每一步都先用同构 bench 表（`{prefix}bench_files` / `{prefix}bench_posts`，5 万行/用户，MariaDB 12.3.2，测完 DROP）量过再写代码。
 
 **先测量**（5 万行、单用户、全库搜索）：
 
@@ -477,7 +477,7 @@ body.upload-php.sufm-tree-active.folded { --sufm-tree-left: 56px; }
 6. **回填与扫尾**。install 期分批（20 × 500），`sufm_tick` 每分钟再扫一轮（水位法，每行只处理一次），`wp sufm backfill` 一次跑完 mime_group + tokens；`set_lifecycle('purged')` 同时删该文件的 token；uninstall 清 `sufm_backfill_pending` / `sufm_tokens_pending` / `sufm_tokens_after`，表由 `Schema::tables()` 统一 drop。
 7. **写入路径**。`create()` 与 `rename()` 内联同步 token（`sync_tokens()` 先删后插、`INSERT IGNORE`）；`Media_Mover` 等纯 update 路径不重复实现，靠 tick 扫尾覆盖。
 
-**验证**：`Schema::maybe_install()` 幂等（1.6.0、`after=165`）；`nb_sufm_file_tokens` 2498 行 / 134 个文件全部有 token；REST 冒烟 `扫描`→1（深层 `测试文件夹` 内）、`21`→4、`jpg`→1、`jjpg`→0（错误组合被 LIKE 滤掉）、`a`→5、`2026`→5，每次 2–3 条 SQL；前端 `/user/files` 与写作面板搜索均正常，面包屑显示 `全部文件 / 搜索「…」` 且文件夹区隐藏。最坏情况（无稀有 token）与改前同价，另加 ≤3ms 探针成本。
+**验证**：`Schema::maybe_install()` 幂等（1.6.0、`after=165`）；`{prefix}sufm_file_tokens` 2498 行 / 134 个文件全部有 token；REST 冒烟 `扫描`→1（深层 `测试文件夹` 内）、`21`→4、`jpg`→1、`jjpg`→0（错误组合被 LIKE 滤掉）、`a`→5、`2026`→5，每次 2–3 条 SQL；前端 `/user/files` 与写作面板搜索均正常，面包屑显示 `全部文件 / 搜索「…」` 且文件夹区隐藏。最坏情况（无稀有 token）与改前同价，另加 ≤3ms 探针成本。
 
 ## 「全部文件」= 根目录；搜索与分类才跨目录
 
@@ -556,7 +556,7 @@ body.upload-php.sufm-tree-active.folded { --sufm-tree-left: 56px; }
 - 2026-11-09 对账运行期：旧标量 `1794152631` 迁移为 `recon_next=1794239031`；成功后 `next=+86400`；同进程临时重命名 grants 表制造失败，`failures=1`、`next=+900`、`last_alert` 写入且立即再 tick 被租约挡住；第二次失败 `failures=2`、`next=+1800`、无第二条告警。
 - 2026-11-09 历史回填：测试站合成 `order:9900000000000000001` + grant id18，dry-run 返回 `pending`，`--apply` 返回 `filled`，库中变为 `purchase/balance/order_id=21/order_num=9900000000000000001/price=30.00/points=0`，`bytes/state/label` 不变；第二次运行 0 candidates；`points:` 授权不被选中。测试数据与 option 已清理。
 - 2026-11-09 质量门：PHPUnit 423 tests / 1257 assertions / 5 skipped；PHPStan `[OK] No errors`；PHPCS 177 files 0 errors / 0 warnings。
-- 生产只读核对：`nb_sufm_space_grants` 4 行，其中 `order:` 行字段完整、2 行 `points:` 是直兑回退无主题订单；当前待回填现金行为 0，因此部署后只跑 dry-run。
+- 生产只读核对：`{prefix}sufm_space_grants` 4 行，其中 `order:` 行字段完整、2 行 `points:` 是直兑回退无主题订单；当前待回填现金行为 0，因此部署后只跑 dry-run。
 
 **已知边界**：
 
@@ -590,11 +590,11 @@ body.upload-php.sufm-tree-active.folded { --sufm-tree-left: 56px; }
 
 **背景**：从腾讯云切到缤纷云（真正的换桶）后，130 张已同步附件的地址全部退回站点域名，而不是 `bf.example.com`。上一版（beta-5）只解决了「同一个桶存成两条配置」，换桶这一步仍然按「不是同一目标」把 URL 拉回本地。
 
-**根因**：`Storage::revert_unsynced_url()`（`src/S3/Storage.php:660`）只相信附件 post meta 里的目标指纹（`_sakura_imgopt_s3_target`）。换桶后指纹必然不匹配，于是 `should_keep_local()` 判定回退；而切换配置（`Profile_Manager::switch_profile()`）根本不碰 post meta，所以没有任何路径把指纹改写成新的，URL 永远不会自愈。生产实测证明对象其实已经在缤纷云桶里：`nb_sio_sync_index` 中 130 行对该 profile 全部 `status=synced`、`seen_local=1`、`seen_remote=1`、`local_size=remote_size`，抽查 10 个 key 两个 CDN 都返回 200。
+**根因**：`Storage::revert_unsynced_url()`（`src/S3/Storage.php:660`）只相信附件 post meta 里的目标指纹（`_sakura_imgopt_s3_target`）。换桶后指纹必然不匹配，于是 `should_keep_local()` 判定回退；而切换配置（`Profile_Manager::switch_profile()`）根本不碰 post meta，所以没有任何路径把指纹改写成新的，URL 永远不会自愈。生产实测证明对象其实已经在缤纷云桶里：`{prefix}sio_sync_index` 中 130 行对该 profile 全部 `status=synced`、`seen_local=1`、`seen_remote=1`、`local_size=remote_size`，抽查 10 个 key 两个 CDN 都返回 200。
 
 **决策**：
 
-1. **指纹不匹配时用同步索引作证据，而不是直接回退本地**。`confirmed_in_active_bucket()`（`:711`）先走 `target_matches()` 快路径（同桶别名，零查询）；不命中且附件有本地文件时才进 `index_confirms()`（`:742`）：把该附件 `_sakura_imgopt_s3_objects` 记录的每个 key，到 `nb_sio_sync_index` 里按当前活动 profile 查行，任何一行不是 `synced` 就判不确认，全部是 `synced` 才认为对象确实已经在新桶，保留 CDN 地址。
+1. **指纹不匹配时用同步索引作证据，而不是直接回退本地**。`confirmed_in_active_bucket()`（`:711`）先走 `target_matches()` 快路径（同桶别名，零查询）；不命中且附件有本地文件时才进 `index_confirms()`（`:742`）：把该附件 `_sakura_imgopt_s3_objects` 记录的每个 key，到 `{prefix}sio_sync_index` 里按当前活动 profile 查行，任何一行不是 `synced` 就判不确认，全部是 `synced` 才认为对象确实已经在新桶，保留 CDN 地址。
 2. **`status='synced'` 这一条就够，不再自己比大小**。`Index_Repository::reconcile()`（`src/Sync/Index_Repository.php:858`）的 UPDATE 已经保证 `synced` 蕴含 `seen_local=1 AND seen_remote=1 AND local_size=remote_size`；重复判断只会引入两套口径。
 3. **确认后一次性改写指纹，把慢路径收敛回快路径**。`Sync_Status::retarget()`（`src/S3/Sync_Status.php:95`）只写 `_sakura_imgopt_s3_target`，**不动 `_sakura_imgopt_s3_synced_at`**。不能用 `mark_synced()`（`:69`）：它会刷新同步时间，界面会显示成「刚刚重新上传过」，而实际上一个字节都没上传。改写之后 `wp_get_attachment_url` 回到纯 post meta 判断，不再查库。
 4. **每请求缓存 miss 与 hit 两种结论**。`Storage::$index_confirmed` 保证一张附件在一个请求里最多查一次索引；命中后因为指纹已改写，下一个请求走快路径。
@@ -798,7 +798,7 @@ body.upload-php.sufm-tree-active.folded { --sufm-tree-left: 56px; }
 
 **背景**：删除分期里原本有一期「后台附件管理页」（列表 + 批量删 + 下架）。提出后发现它与 WordPress 媒体库重复：媒体库已经挂着插件自己的四列（文件来源 / 所有者 / 虚拟目录 / 容量）、三个筛选（所有者 / 来源 / 删除申请）与一个批量动作（提交删除申请），再建列表页等于把分页、搜索、缩略图、权限、批量动作重写一遍，还要跟着 WP 与子比主题升级维护。
 
-**决策**：不新建附件管理页。P2 只给媒体库补三样：①「云端状态」列（只读，数据源 `nb_sio_sync_index` 与 `nb_sio_s3_deletes`，口径沿用 07 与同步中心）；② 批量动作「违规下架（删除本地与云端）」，仅 `sufm_admin_delete_files` 可见，弹窗必填理由，走 WordPress 内核删除 + P1 结算 + `nb_sufm_events` 审计 + 作者通知；③ 可选的「处置记录」筛选（复用 `action=delete` 事件，不建页）。
+**决策**：不新建附件管理页。P2 只给媒体库补三样：①「云端状态」列（只读，数据源 `{prefix}sio_sync_index` 与 `{prefix}sio_s3_deletes`，口径沿用 07 与同步中心）；② 批量动作「违规下架（删除本地与云端）」，仅 `sufm_admin_delete_files` 可见，弹窗必填理由，走 WordPress 内核删除 + P1 结算 + `{prefix}sufm_events` 审计 + 作者通知；③ 可选的「处置记录」筛选（复用 `action=delete` 事件，不建页）。
 
 **理由**：① 管理员缺的是「有理由、有审计、有通知」的处置手续，不是第二个列表；② 删除本身已经由官方内核 + P1 观察者负责，多一个入口只会多一条要维护的删除路径；③ 媒体库的列与筛选是既有扩展点，增量最小、回归面最大程度可控。
 
@@ -866,7 +866,7 @@ body.upload-php.sufm-tree-active.folded { --sufm-tree-left: 56px; }
 
 ## 同步中心存储桶状态卡：改成实时延迟胶囊（2026-11-20，1.28.5-beta-16）
 
-**背景**：设计稿右上角是一个「● nboke · 多吉云连接正常」的胶囊，插件现在是一张三行状态卡。用户要求把这张卡做成设计稿的样式，并让圆点真正有意义：进入页面先测一次「服务器 → 当前存储桶」的往返延迟，<200ms 绿「优秀」、200–500ms 黄「缓慢」、>500ms 红「卡顿」，停留期间定时复测。
+**背景**：设计稿右上角是一个「● example · 多吉云连接正常」的胶囊，插件现在是一张三行状态卡。用户要求把这张卡做成设计稿的样式，并让圆点真正有意义：进入页面先测一次「服务器 → 当前存储桶」的往返延迟，<200ms 绿「优秀」、200–500ms 黄「缓慢」、>500ms 红「卡顿」，停留期间定时复测。
 
 **决策**：① 探测用 `Storage_Adapter::probe_latency()`：一次带签名的 `list_objects( '', 1 )`（max-keys=1）。选 LIST 而不是 HEAD 某个猜测的键，是因为空桶时 HEAD 会返回 404，用 404 当「健康」需要额外区分；LIST 是每次部署都已有的读权限，且一次请求就能覆盖 DNS、TLS、签名、桶策略整条链。② 走 `admin-ajax` 的 `sakura_s3_latency`（nonce `sakura_s3_sync_action`、`manage_options`、要求对象存储已启用且已配置），返回 `{ms, at}`。③ 轮询间隔 **30 秒**：一次 LIST 是轻量请求，30 秒在「够快发现抖动」与「不给桶和服务器添无谓流量」之间取中；标签页隐藏时停止，回到前台立刻补测一次。④ 前端只写「词 + 数值 + 圆点颜色」，阈值写死在 `storage-sync.js` 的 `stateFor()`，与本文档的表格一致；颜色取最近 3 次采样的中位数，避免单次抖动。⑤ 计时前先发一次不计时的 LIST 做预热：首次调用还要付短效凭据（多吉云 STS）的交换时间，冷缓存时能到数秒，把它算进「桶延迟」会让圆点无端变红。
 

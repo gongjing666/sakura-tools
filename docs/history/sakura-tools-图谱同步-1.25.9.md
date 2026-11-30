@@ -39,7 +39,7 @@ assemble-doc.py  ──► sakura-tools-代码结构-1.25.9.md（分章正文 + 
 
 | 步骤 | 命令（在插件根目录下执行） | 产物 |
 |---|---|---|
-| 1 扫描 | `php /home/user/DSH/plugins/dsh-codegraph/lib/scanner.php . > /tmp/scan.json` | 事实表 |
+| 1 扫描 | `php /path/to/DSH/plugins/dsh-codegraph/lib/scanner.php . > /tmp/scan.json` | 事实表 |
 | 1b 钩子补扫 | 构建脚本自动调用 `php docs/tools/collect-hooks.php .` | 209 条具名钩子（解析常量、`self::`/`Class::` 与字符串拼接；排除 `add_submenu_page` 与 `Hook_Loader` 通用转发） |
 | 2 注释 | `php docs/tools/collect-comments.php . > /tmp/comments.json` | 175 条类 docblock |
 | 3 生成 | `node docs/tools/build-code-structure.mjs /tmp/scan.json /tmp/docparts /tmp/comments.json` | 表格 + graph.json |
@@ -123,7 +123,7 @@ assemble-doc.py  ──► sakura-tools-代码结构-1.25.9.md（分章正文 + 
 
 1.22.9 的代码差异只有插件头/常量/readme 的版本号、4 条译者注释和 1 条 PHPCS 例外（`src/UserFiles/Editor/Assets.php`、`src/UserFiles/Repositories/Folders.php`）。没有新增/删除类、方法或钩子，静态引用边也未变化；`Assets.php` 增加 4 行使生产总行数 60,460→60,464，但不改变节点、边权或布局。`Space_Store` 的 `val` 仍 10.1193，`Space_Store → Space_Rules` 的 `ref` 权重仍 44，`Space_Panel → Space_Store` 的 `ref` 权重仍 10，均沿用上一轮支付收口后的值。当时已重扫并重建 `docs/graph-preview/`，页面四角仍为 178 / 180 / 814 / 191。
 
-1.22.9 部署后已在生产执行 `Upload_Metrics::maybe_install()`：新建 `nb_sio_s3_upload_events`（0 行，`sakura_imgopt_s3_upload_schema=2.0.0`），CLI `wp sakura-sync stats` 能读出旧 option 的 91 条尝试基线。生产另有 1.12.0 遗留的空表 `nb_sio_s3_uploads`（0 行，代码不再创建或使用），不计入文档 §9.1 的 23 张代码表。
+1.22.9 部署后已在生产执行 `Upload_Metrics::maybe_install()`：新建 `{prefix}sio_s3_upload_events`（0 行，`sakura_imgopt_s3_upload_schema=2.0.0`），CLI `wp sakura-sync stats` 能读出旧 option 的 91 条尝试基线。生产另有 1.12.0 遗留的空表 `{prefix}sio_s3_uploads`（0 行，代码不再创建或使用），不计入文档 §9.1 的 23 张代码表。
 
 ### 2.6 上一轮增量（2026-11-09 1.23.0 编辑页面板，历史）
 
@@ -223,7 +223,7 @@ assemble-doc.py  ──► sakura-tools-代码结构-1.25.9.md（分章正文 + 
 
 ### 2.13 1.24.4 发布与覆盖升级运行验证
 
-1.24.4 的代码差异只有版本号、`Upgrade_Guard` 接线与测试/文档，拓扑已在 §2.12 固定。发布前在测试站 `/home/user/sio-e2e` 用工作树软链把 `sakura_imgopt_version` 回退到 1.24.3、清掉每日清理 cron，再请求 `/wp-login.php`：HTTP 200（9,197 字节），读回版本 1.24.4、cron 恢复、锁与错误 transient 均不存在；10 个并发请求全部返回 302，`cleanup_events=1`，没有重复排程或残留锁。验证后测试站已恢复 1.24.3 软链与 option。细节见主文档 §10.18。
+1.24.4 的代码差异只有版本号、`Upgrade_Guard` 接线与测试/文档，拓扑已在 §2.12 固定。发布前在测试站 `/path/to/sio-e2e` 用工作树软链把 `sakura_imgopt_version` 回退到 1.24.3、清掉每日清理 cron，再请求 `/wp-login.php`：HTTP 200（9,197 字节），读回版本 1.24.4、cron 恢复、锁与错误 transient 均不存在；10 个并发请求全部返回 302，`cleanup_events=1`，没有重复排程或残留锁。验证后测试站已恢复 1.24.3 软链与 option。细节见主文档 §10.18。
 
 重建产物：主文档 `sakura-tools-代码结构-1.24.4.md` 303,711 字节（md5 `6769bbdc5b704c4275d66199f90285fd`）；页面 `index.html` 168,449 字节（md5 `7705a556669d6287798f6ec04417748e`）；`graph.json` 205,832 字节（md5 `a63b6e4312932923938f79f9108afd53`）。页面副标题与 `meta.version` 均为 1.24.4，四角仍为 179 / 181 / 826 / 199。
 
@@ -573,7 +573,7 @@ assemble-doc.py  ──► sakura-tools-代码结构-1.25.9.md（分章正文 + 
 cd /path/to/wp-content/plugins/sakura-tools
 
 # 1. 扫描事实表
-php /home/user/DSH/plugins/dsh-codegraph/lib/scanner.php . > /tmp/scan.json
+php /path/to/DSH/plugins/dsh-codegraph/lib/scanner.php . > /tmp/scan.json
 
 # 2. 提取类注释（"职责"列依据；缺这一步职责列会退回中文职责表）
 php docs/tools/collect-comments.php . > /tmp/comments.json

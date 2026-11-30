@@ -119,7 +119,7 @@ final class IndexPurgeTest extends TestCase {
 			'id'              => self::LIVE,
 			'name'            => 'Bitiful',
 			'provider'        => 'bitiful',
-			'bucket'          => 'nboke',
+			'bucket'          => 'example',
 			'endpoint'        => 'https://s3.bitiful.net',
 			'region'          => 'cn-east-1',
 			'key'             => 'test-key',

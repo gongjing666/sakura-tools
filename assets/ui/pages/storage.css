@@ -659,10 +659,15 @@
  * leave each input 72px wide at 1440. Display has to be re-asserted because the
  * shared .field rule turns fields into a flex column. */
 .sakura-admin[data-sakura-page="storage-connection"] .monitor-fields {
+	/* The block lives inside .field-list, itself a two-column grid. Without the
+	 * full-span it was confined to one 101px column and each threshold got
+	 * 67px, which wrapped 「最少尝试次数」and knocked the inputs out of line. */
+	grid-column: 1 / -1;
 	display: grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr));
-	gap: var(--g-space-3);
+	gap: var(--g-space-3) var(--g-space-4);
 	margin-bottom: 0;
+	min-width: 0;
 }
 
 .sakura-admin[data-sakura-page="storage-connection"] .monitor-fields > .field {

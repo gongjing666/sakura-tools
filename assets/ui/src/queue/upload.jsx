@@ -166,6 +166,7 @@ export default function UploadQueue( { upload, strings, onRelease, onRetry, busy
 				</div>
 
 				{ activity.rows && activity.rows.length ? (
+					<div className="queue-table-scroll">
 					<table className="queue-table">
 						<thead>
 							<tr>
@@ -206,6 +207,7 @@ export default function UploadQueue( { upload, strings, onRelease, onRetry, busy
 							) ) }
 						</tbody>
 					</table>
+					</div>
 				) : (
 					<p className="queue-empty">{ copy.activityEmpty || '还没有上传记录。' }</p>
 				) }

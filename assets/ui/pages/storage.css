@@ -2505,3 +2505,80 @@
 .sakura-admin[data-sakura-page="storage-queue"] .queue-table td:first-child code {
 	max-width: 420px;
 }
+
+/* ============================================================
+ * Mobile containment (≤782px)
+ *
+ * The log table is wider than a phone, and with nothing constraining it the
+ * intrinsic 665px width pushed every sibling in the card to the same width —
+ * chips, search box and selects all rendered 665px wide and ran off the
+ * card edge. The fix is containment plus a scroller: the section may shrink,
+ * the table keeps its natural width inside a scrollable box.
+ * ============================================================ */
+.sakura-admin[data-sakura-page="storage-queue"] .queue-upload__section {
+	min-width: 0;
+	max-width: 100%;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table-scroll {
+	width: 100%;
+	max-width: 100%;
+	overflow-x: auto;
+	-webkit-overflow-scrolling: touch;
+	overscroll-behavior-x: contain;
+}
+
+/* The table keeps its content width inside the scroller instead of being
+ * squeezed; width:100% here would re-introduce the overflow above. */
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table-scroll > .queue-table {
+	width: auto;
+	min-width: 100%;
+}
+
+@media (max-width: 782px) {
+	/* Chips wrap into a tidy two-per-row grid rather than one long strip. */
+	.sakura-admin[data-sakura-page="storage-queue"] .queue-upload__bar .filter-chips {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		width: 100%;
+		gap: var(--g-space-1);
+	}
+
+	.sakura-admin[data-sakura-page="storage-queue"] .queue-upload__bar .filter-chip {
+		justify-content: center;
+		padding: 0 8px;
+		min-width: 0;
+	}
+
+	/* Controls stack full width but keep a readable height and sane gap. */
+	.sakura-admin[data-sakura-page="storage-queue"] .queue-upload__tools {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--g-space-2);
+		width: 100%;
+	}
+
+	.sakura-admin[data-sakura-page="storage-queue"] .queue-upload__search {
+		width: 100%;
+		max-width: none;
+		min-width: 0;
+	}
+
+	.sakura-admin[data-sakura-page="storage-queue"] .queue-upload__tools select {
+		width: 100%;
+		max-width: none;
+		min-width: 0;
+	}
+
+	/* First column stops hogging the row on a phone; every column becomes
+	 * content-sized so the table only scrolls when it genuinely must. */
+	.sakura-admin[data-sakura-page="storage-queue"] .queue-table td:first-child,
+	.sakura-admin[data-sakura-page="storage-queue"] .queue-table th:first-child {
+		width: auto;
+		max-width: 220px;
+	}
+
+	.sakura-admin[data-sakura-page="storage-queue"] .queue-table td:first-child code {
+		max-width: 200px;
+	}
+}

@@ -518,6 +518,9 @@ final class Settings_Saver {
 			'upload_retry_attempts'  => max( 0, min( 5, $num( 'upload_retry_attempts' ) ) ),
 			'upload_retry_delay_ms'  => max( 0, min( 5000, $num( 'upload_retry_delay_ms' ) ) ),
 			'upload_timeout_seconds' => max( 0, min( 600, $num( 'upload_timeout_seconds' ) ) ),
+			// S3 fixes the part-size floor at 5 MB; the 100 MB ceiling keeps a
+			// single upload far from the 10 000-part limit.
+			'multipart_part_size'    => max( 5 * 1048576, min( 100 * 1048576, $num( 'multipart_part_size' ) * 1048576 ) ),
 		);
 
 		$raw = get_option( Options::OPTION, array() );
@@ -528,6 +531,16 @@ final class Settings_Saver {
 		}
 
 		update_option( Options::OPTION, $raw, false );
+
+		// Concurrency keeps its own option (it predates this card and the upload
+		// path reads it through Settings_Repository), so the card writes both.
+		if ( isset( $input['upload_concurrency'] ) && is_scalar( $input['upload_concurrency'] ) ) {
+			update_option(
+				'sakura_imgopt_upload_concurrency',
+				self::sanitize_upload_concurrency( $input['upload_concurrency'] ),
+				false
+			);
+		}
 
 		return $saved;
 	}

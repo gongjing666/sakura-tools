@@ -24,15 +24,11 @@ export default function BehaviourCard( { card, strings, saving, onSave, askRisk 
 	const base = ( ) => ( {
 		no_thumb: card.switches[ 0 ].checked,
 		no_local_saving: card.switches[ 1 ].checked,
-		upload_concurrency: card.concurrency.value,
 	} );
 
 	// Saving another card returns this section too; only a real change to the
 	// stored values should throw away what has been typed here.
-	const valuesKey =
-		JSON.stringify( [ card.switches[ 0 ].checked, card.switches[ 1 ].checked ] ) +
-		'|' +
-		card.concurrency.value;
+	const valuesKey = JSON.stringify( [ card.switches[ 0 ].checked, card.switches[ 1 ].checked ] );
 
 	const [ draft, setDraft ] = useState( base );
 	const [ saved, setSaved ] = useState( base );
@@ -44,23 +40,18 @@ export default function BehaviourCard( { card, strings, saving, onSave, askRisk 
 		const next = {
 			no_thumb: card.switches[ 0 ].checked,
 			no_local_saving: card.switches[ 1 ].checked,
-			upload_concurrency: card.concurrency.value,
 		};
 
 		setDraft( next );
 		setSaved( next );
 	}
 
-	const dirty =
-		draft.no_thumb !== saved.no_thumb ||
-		draft.no_local_saving !== saved.no_local_saving ||
-		draft.upload_concurrency !== saved.upload_concurrency;
+	const dirty = draft.no_thumb !== saved.no_thumb || draft.no_local_saving !== saved.no_local_saving;
 
 	const body = ( ack ) => ( {
 		no_thumb: draft.no_thumb ? '1' : '',
 		no_local_saving: draft.no_local_saving ? '1' : '',
 		no_local_saving_ack: ack ? '1' : '0',
-		upload_concurrency: String( draft.upload_concurrency ),
 	} );
 
 	const submit = ( event ) => {
@@ -139,38 +130,7 @@ export default function BehaviourCard( { card, strings, saving, onSave, askRisk 
 						</div>
 					) ) }
 
-					<div className="field field--select field--full field--w-fit">
-						<div className="field__main">
-							<label className="field__label" htmlFor="sakura-s3-concurrency">
-								{ card.concurrency.label }
-							</label>
-							<p className="field__hint">{ card.concurrency.hint }</p>
-						</div>
-						<div className="field__control">
-							<select
-								id="sakura-s3-concurrency"
-								name="upload_concurrency"
-								value={ draft.upload_concurrency }
-								onChange={ ( event ) =>
-									setDraft( ( current ) => ( { ...current, upload_concurrency: event.target.value } ) )
-								}
-							>
-								{ card.concurrency.options.map( ( option ) => (
-									<option key={ option.value } value={ option.value }>
-										{ option.label }
-									</option>
-								) ) }
-							</select>
-						</div>
-					</div>
-
 				</div>
-
-				{ card.concurrency.fallbackNote ? (
-					<div className="notice-inline notice-inline--warn" role="status">
-						<p>{ card.concurrency.fallbackNote }</p>
-					</div>
-				) : null }
 
 				<div className="card__savebar">
 					<button

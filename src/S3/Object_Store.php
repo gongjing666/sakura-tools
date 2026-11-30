@@ -418,7 +418,8 @@ final class Object_Store {
 		}
 
 		$bucket  = (string) ( $options['bucket'] ?? '' );
-		$part_size = max( 5 * 1048576, (int) apply_filters( 'sakura_imgopt_multipart_part_size', 8 * 1048576 ) );
+		$default_part = ( new Options() )->multipart_part_size();
+		$part_size    = max( 5 * 1048576, (int) apply_filters( 'sakura_imgopt_multipart_part_size', $default_part ) );
 		$part_size = min( $part_size, 100 * 1048576 );
 		$upload_id = '';
 		$parts     = array();

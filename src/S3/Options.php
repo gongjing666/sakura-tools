@@ -112,6 +112,9 @@ class Options {
 			'upload_retry_attempts' => 2,
 			'upload_retry_delay_ms' => 500,
 			'upload_timeout_seconds' => 0,
+			// Multipart part size in bytes; 8 MB default, clamped to the S3 floor
+			// (5 MB) and a ceiling that keeps realistic files well under 10 000 parts.
+			'multipart_part_size' => 8388608,
 			'upload_url_path' => '',
 			'object_acl'      => 'public-read',
 			'active_profile_id' => '',
@@ -125,6 +128,21 @@ class Options {
 			// target moves, cleared only by a finished full reconciliation.
 			'reconcile_pending' => array(),
 		);
+	}
+
+	/**
+	 * Multipart part size, in bytes.
+	 *
+	 * S3 fixes the floor at 5 MB and caps a single upload at 10 000 parts; the
+	 * SDK imposes no size of its own, so this is a real knob. Clamped on read as
+	 * well as on save so a hand-edited option cannot produce an illegal upload.
+	 *
+	 * @return int
+	 */
+	public function multipart_part_size(): int {
+		$size = (int) ( $this->options['multipart_part_size'] ?? 8388608 );
+
+		return max( 5 * 1048576, min( 100 * 1048576, $size ) );
 	}
 
 	/**

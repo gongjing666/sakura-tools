@@ -1,10 +1,12 @@
 /**
- * Upload resilience card: how many times a failed object is re-sent and how
- * long the site waits between attempts.
+ * Upload resilience card: retries, part size and transfer concurrency.
  *
- * These numbers never touch the bucket identity, so unlike the behaviour
- * switches they stay editable after a binding — they only change how hard the
- * site tries, never what ends up where.
+ * These numbers never touch the bucket identity, so unlike the behaviour card
+ * they stay editable after a binding — they only change how hard the site
+ * tries, never what ends up where.
+ *
+ * Layout follows the field contract: every field is label-then-control in its
+ * own grid cell, so labels align across a row and controls land on one line.
  */
 import { useState } from 'react';
 import { Card } from '../shared/ui.jsx';
@@ -12,19 +14,24 @@ import { Card } from '../shared/ui.jsx';
 /**
  * Card.
  *
- * @param {Object}   props          Props.
- * @param {Object}   props.card     Card descriptor from the payload.
- * @param {Function} props.onSave   Save handler.
- * @param {boolean}  props.saving   Whether this card is saving.
+ * @param {Object}   props        Props.
+ * @param {Object}   props.card   Card descriptor from the payload.
+ * @param {Function} props.onSave Save handler.
+ * @param {boolean}  props.saving Whether this card is saving.
  * @return {JSX.Element} Card.
  */
 export default function ResilienceCard( { card, onSave, saving } ) {
+	const fields = card.fields || [];
+
 	const initial = {};
-	( card.fields || [] ).forEach( ( field ) => {
+	fields.forEach( ( field ) => {
 		initial[ field.name ] = String( field.value ?? '' );
 	} );
 
 	const [ draft, setDraft ] = useState( initial );
+
+	const set = ( name, value ) =>
+		setDraft( ( current ) => ( { ...current, [ name ]: value } ) );
 
 	const submit = ( event ) => {
 		event.preventDefault();
@@ -34,8 +41,8 @@ export default function ResilienceCard( { card, onSave, saving } ) {
 		}
 
 		const body = {};
-		( card.fields || [] ).forEach( ( field ) => {
-			body[ field.name ] = String( draft[ field.name ] ?? '0' );
+		fields.forEach( ( field ) => {
+			body[ field.name ] = String( draft[ field.name ] ?? '' );
 		} );
 
 		onSave( body );
@@ -45,32 +52,50 @@ export default function ResilienceCard( { card, onSave, saving } ) {
 		<Card card={ card }>
 			<form className="card__form" id="sakura-s3-resilience-form" onSubmit={ submit }>
 				<div className="field-list">
-					{ ( card.fields || [] ).map( ( field ) => (
-						<div className="field" key={ field.name }>
+					{ fields.map( ( field ) => (
+						<div className={ 'field' + ( 'select' === field.type ? ' field--select' : '' ) } key={ field.name }>
 							<div className="field__main">
 								<label className="field__label" htmlFor={ 's3-' + field.name }>{ field.label }</label>
+								{ field.hint ? <p className="field__hint">{ field.hint }</p> : null }
 							</div>
-							<div className="field__control field__inline-part">
-								<input
-									id={ 's3-' + field.name }
-									type="number"
-									name={ field.name }
-									min={ field.min }
-									max={ field.max }
-									value={ draft[ field.name ] ?? '' }
-									onChange={ ( event ) =>
-										setDraft( ( current ) => ( { ...current, [ field.name ]: event.target.value } ) )
-									}
-								/>
-								<span className="field__unit">{ field.unit }</span>
+							<div className={ 'field__control' + ( 'select' === field.type ? '' : ' field__inline-part' ) }>
+								{ 'select' === field.type ? (
+									<select
+										id={ 's3-' + field.name }
+										name={ field.name }
+										value={ draft[ field.name ] ?? '' }
+										onChange={ ( event ) => set( field.name, event.target.value ) }
+									>
+										{ ( field.options || [] ).map( ( option ) => (
+											<option key={ option.value } value={ option.value }>{ option.label }</option>
+										) ) }
+									</select>
+								) : (
+									<>
+										<input
+											id={ 's3-' + field.name }
+											type="number"
+											name={ field.name }
+											min={ field.min }
+											max={ field.max }
+											value={ draft[ field.name ] ?? '' }
+											onChange={ ( event ) => set( field.name, event.target.value ) }
+										/>
+										{ field.unit ? <span className="field__unit">{ field.unit }</span> : null }
+									</>
+								) }
 							</div>
-							{ field.hint ? <p className="field__hint">{ field.hint }</p> : null }
 						</div>
 					) ) }
 				</div>
 
-				<div className="card-savebar">
-					<button type="submit" className="btn btn--primary" disabled={ saving }>
+				<div className="card__savebar">
+					<button
+						type="submit"
+						className="btn btn--primary"
+						disabled={ saving }
+						aria-busy={ saving ? 'true' : undefined }
+					>
 						{ saving ? '保存中…' : ( card.save || '保存设置' ) }
 					</button>
 				</div>

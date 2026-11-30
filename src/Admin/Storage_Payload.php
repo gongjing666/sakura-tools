@@ -612,7 +612,29 @@ final class Storage_Payload {
 	 * @return array<string,mixed>
 	 */
 	public function resilience(): array {
-		$policy = $this->options->upload_retry_policy();
+		$policy      = $this->options->upload_retry_policy();
+		$concurrency = ( new Settings_Repository() )->upload_concurrency();
+		$parallel    = Upload_Capabilities::supports_parallel();
+		$effective   = Upload_Capabilities::effective( $concurrency );
+
+		$concurrency_options = array();
+		for ( $i = 1; $i <= Settings_Repository::MAX_UPLOAD_CONCURRENCY; $i++ ) {
+			$concurrency_options[] = array(
+				'value' => (string) $i,
+				'label' => (string) $i,
+			);
+		}
+
+		// Part size moves in 1 MB steps between the protocol floor and a value
+		// that keeps any realistic file under the 10 000-part cap.
+		$part_mb        = max( 5, min( 100, (int) round( $this->options->multipart_part_size() / 1048576 ) ) );
+		$part_options   = array();
+		foreach ( array( 5, 8, 16, 32, 64, 100 ) as $size ) {
+			$part_options[] = array(
+				'value' => (string) $size,
+				'label' => sprintf( /* translators: %d: megabytes. */ __( '%d MB', 'sakura-imgopt' ), $size ),
+			);
+		}
 
 		return array(
 			'id'          => 'resilience',
@@ -623,6 +645,26 @@ final class Storage_Payload {
 			'description' => __( '上传在产生附件的请求里当场完成。这些设置决定失败后还要试几次、每次之间停多久，改完立即生效。', 'sakura-imgopt' ),
 			'save'        => __( '保存设置', 'sakura-imgopt' ),
 			'fields'      => array(
+				array(
+					'name'    => 'upload_concurrency',
+					'label'   => __( '云端传输并发数', 'sakura-imgopt' ),
+					'hint'    => __( '同一次上传里同时向云端传输的文件数，默认 1。调高会缩短多尺寸图片的等待时间，但更占 PHP 工作进程和带宽；服务器或 HTTP 传输环境不支持并行时会自动降级。', 'sakura-imgopt' )
+						. ( $concurrency > 1 && ! $parallel
+							/* translators: %d: effective concurrency. */
+							? ' ' . sprintf( __( '当前环境不支持并行，实际使用 %d。', 'sakura-imgopt' ), $effective )
+							: '' ),
+					'value'   => (string) $concurrency,
+					'type'    => 'select',
+					'options' => $concurrency_options,
+				),
+				array(
+					'name'    => 'multipart_part_size',
+					'label'   => __( '分片大小', 'sakura-imgopt' ),
+					'hint'    => __( '超过 16 MB 的文件按分片上传。调大减少请求数、适合带宽好的链路；调小适合不稳定网络，单次失败重传的代价更小。S3 要求每片至少 5 MB。', 'sakura-imgopt' ),
+					'value'   => (string) $part_mb,
+					'type'    => 'select',
+					'options' => $part_options,
+				),
 				array(
 					'name'  => 'upload_retry_attempts',
 					'label' => __( '失败后重试次数', 'sakura-imgopt' ),
@@ -733,18 +775,6 @@ final class Storage_Payload {
 					'locked'  => $frozen,
 					'state'   => $frozen ? ( $no_local_saving ? __( '已开启', 'sakura-imgopt' ) : __( '已关闭', 'sakura-imgopt' ) ) : '',
 				),
-			),
-			'concurrency' => array(
-				'label'        => __( '云端传输并发数', 'sakura-imgopt' ),
-				'hint'         => __( '同一次上传里同时向云端传输的文件数，默认 1。调高会缩短多尺寸图片的等待时间，但更占 PHP 工作进程和带宽；服务器或 HTTP 传输环境不支持并行时会自动降级。', 'sakura-imgopt' ),
-				'value'        => (string) $concurrency,
-				'options'      => $concurrency_options,
-				'parallel'     => $parallel,
-				'effective'    => $effective,
-				'fallbackNote' => $concurrency > 1 && ! $parallel
-					/* translators: %d: effective concurrency. */
-					? sprintf( __( '当前 HTTP 传输环境不支持并行，实际使用 %d。', 'sakura-imgopt' ), $effective )
-					: '',
 			),
 		);
 	}

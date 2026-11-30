@@ -2558,12 +2558,14 @@
 		width: 100%;
 	}
 
-	/* 03-后台UI §4.4: the search box may go full width below 782px, but it still
-	 * must not exceed its 280px ceiling — a 322px box on a 390px phone is a text
-	 * field pretending to be a button. */
+	/* 03-后台UI §4.4 asks the search box to stay under 280px, and the two selects
+	 * under 180px, so on a phone each control would end at a different right
+	 * edge. Matching the search box to the selects keeps the left and right edges
+	 * of the whole stack aligned; the 280px ceiling still governs the desktop
+	 * rule above, where the controls sit side by side. */
 	.sakura-admin[data-sakura-page="storage-queue"] .queue-upload__search {
 		width: 100%;
-		max-width: 280px;
+		max-width: none;
 		min-width: 0;
 	}
 

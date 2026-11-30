@@ -2724,3 +2724,20 @@
 	white-space: nowrap;
 	cursor: help;
 }
+
+/* Column budget: object names are short here, so the reason column needs the
+ * room. Without an explicit share the auto layout gave reasons 62px, which
+ * truncated almost every message to a single word. */
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table th:nth-child(3),
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table td:nth-child(3) {
+	width: 22%;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table th:nth-child(6),
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table td:nth-child(6) {
+	width: 26%;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-reason-cell {
+	max-width: none;
+}

@@ -2806,3 +2806,17 @@
 .sakura-admin[data-sakura-page="storage-queue"] .queue-table > thead > tr > th:nth-child(7) { width: 20%; max-width: none; }
 .sakura-admin[data-sakura-page="storage-queue"] .queue-table > thead > tr > th:nth-child(8) { width: 76px; }
 .sakura-admin[data-sakura-page="storage-queue"] .queue-table > thead > tr > th:nth-child(9) { width: 122px; }
+
+/* The cell holds only the name now, so it no longer needs to be a flex row.
+ * As a flex container the <code> children kept flex-basis from their content
+ * and collapsed to 45px regardless of width:100%. */
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table td.queue-object-cell {
+	display: table-cell;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table td.queue-object-cell .queue-object-name {
+	display: block;
+	width: auto;
+	max-width: 100%;
+	flex: none;
+}

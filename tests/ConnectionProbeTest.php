@@ -124,7 +124,7 @@ final class ConnectionProbeTest extends TestCase {
 		$client->head_failure = new RuntimeException( '403 Forbidden' );
 		$client->list_failure = new RuntimeException( '<Error><Code>InvalidAccessKeyId</Code><Message>The Access Key Id you provided does not exist in our records.</Message></Error>' );
 
-		$result = Connection_Probe::diagnose( $client, 'bucket', array( 'AKIALONGSECRETKEYVALUE' ) );
+		$result = Connection_Probe::diagnose( $client, 'bucket', array( 'DUMMY-ACCESS-KEY-FOR-TESTS' ) );
 
 		$this->assertFalse( $result['ok'] );
 		$this->assertSame( 'InvalidAccessKeyId', $result['code'] );

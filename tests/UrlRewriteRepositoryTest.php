@@ -160,14 +160,14 @@ final class UrlRewriteRepositoryTest extends TestCase {
 				for ( $i = 1; $i <= 201; $i++ ) {
 					$rows[] = array(
 						'run_id'      => 'run',
-						'from_host'   => 'bf.nboke.com',
-						'to_host'     => 'doge.nboke.com',
+						'from_host'   => 'old-cdn.example.com',
+						'to_host'     => 'new-cdn.example.com',
 						'table_name'  => 't_posts',
 						'pk_column'   => 'ID',
 						'pk_value'    => (string) $i,
 						'column_name' => 'post_content',
-						'old_value'   => 'https://bf.nboke.com/a.jpg',
-						'new_value'   => 'https://doge.nboke.com/a.jpg',
+						'old_value'   => 'https://old-cdn.example.com/a.jpg',
+						'new_value'   => 'https://new-cdn.example.com/a.jpg',
 					);
 				}
 

@@ -23,7 +23,7 @@ msgstr ""
 
 #. Plugin URI of the plugin
 #: sakura-tools.php
-msgid "https://www.nboke.com"
+msgid "https://example.com"
 msgstr ""
 
 #. Description of the plugin
@@ -2881,7 +2881,7 @@ msgid "旧域名"
 msgstr ""
 
 #: includes/views/storage-url-rewrite.php:65
-msgid "填域名即可，例如 bf.nboke.com；也可以粘贴完整 URL。"
+msgid "填域名即可，例如 old-cdn.example.com；也可以粘贴完整 URL。"
 msgstr ""
 
 #: includes/views/storage-url-rewrite.php:75
@@ -8024,7 +8024,7 @@ msgid "新旧域名不能相同。"
 msgstr ""
 
 #: src/S3/Url_Rewrite_Panel.php:145
-msgid "请填写有效域名，例如 bf.nboke.com。"
+msgid "请填写有效域名，例如 old-cdn.example.com。"
 msgstr ""
 
 #: src/S3/Url_Rewrite_Panel.php:153

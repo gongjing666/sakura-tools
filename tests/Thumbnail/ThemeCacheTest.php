@@ -11,7 +11,7 @@ use Sakura\ImageOptimizer\Thumbnail\Theme_Cache;
 
 final class ThemeCacheTest extends TestCase {
 
-	private const RAW = 'https://bf.nboke.com/wp-content/uploads/2026/07/20260705-195251-6ejiA.webp';
+	private const RAW = 'https://old-cdn.example.com/wp-content/uploads/2026/07/20260705-195251-6ejiA.webp';
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -29,7 +29,7 @@ final class ThemeCacheTest extends TestCase {
 		);
 		$GLOBALS['sakura_test_options']['s3_options'] = array(
 			'provider'        => 'bitiful',
-			'upload_url_path' => 'https://bf.nboke.com/wp-content/uploads',
+			'upload_url_path' => 'https://old-cdn.example.com/wp-content/uploads',
 		);
 		Settings::reset();
 		Context::reset();
@@ -113,11 +113,11 @@ final class ThemeCacheTest extends TestCase {
 		$GLOBALS['sakura_test_options'][ Settings::OPTION ] = $options;
 		$GLOBALS['sakura_test_options']['s3_options'] = array(
 			'provider'        => 'dogecloud',
-			'upload_url_path' => 'https://doge.nboke.com/wp-content/uploads',
+			'upload_url_path' => 'https://new-cdn.example.com/wp-content/uploads',
 		);
 		Settings::reset();
 
-		$url = 'https://doge.nboke.com/wp-content/uploads/2026/07/a.webp/1280wm';
+		$url = 'https://new-cdn.example.com/wp-content/uploads/2026/07/a.webp/1280wm';
 		wp_cache_set( 1, $url, 'post_thumbnail_url_large' );
 
 		Theme_Cache::guard( 1 );
@@ -140,11 +140,11 @@ final class ThemeCacheTest extends TestCase {
 		$GLOBALS['sakura_test_options'][ Settings::OPTION ] = $options;
 		$GLOBALS['sakura_test_options']['s3_options'] = array(
 			'provider'        => 'dogecloud',
-			'upload_url_path' => 'https://doge.nboke.com/wp-content/uploads',
+			'upload_url_path' => 'https://new-cdn.example.com/wp-content/uploads',
 		);
 		Settings::reset();
 
-		$stale = 'https://doge.nboke.com/wp-content/uploads/2026/07/20260705-195251-6ejiA.webp?imageView2/1/w/250/h/250/q/82';
+		$stale = 'https://new-cdn.example.com/wp-content/uploads/2026/07/20260705-195251-6ejiA.webp?imageView2/1/w/250/h/250/q/82';
 		wp_cache_set( 1, $stale, 'post_thumbnail_url_large' );
 
 		Theme_Cache::guard( 1 );
@@ -164,11 +164,11 @@ final class ThemeCacheTest extends TestCase {
 		$GLOBALS['sakura_test_options'][ Settings::OPTION ] = $options;
 		$GLOBALS['sakura_test_options']['s3_options'] = array(
 			'provider'        => 'dogecloud',
-			'upload_url_path' => 'https://doge.nboke.com/wp-content/uploads',
+			'upload_url_path' => 'https://new-cdn.example.com/wp-content/uploads',
 		);
 		Settings::reset();
 
-		$raw = 'https://doge.nboke.com/wp-content/uploads/2026/07/a.webp';
+		$raw = 'https://new-cdn.example.com/wp-content/uploads/2026/07/a.webp';
 		wp_cache_set( 1, $raw, 'post_thumbnail_url_large' );
 
 		Theme_Cache::guard( 1 );

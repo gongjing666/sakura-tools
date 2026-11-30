@@ -247,8 +247,8 @@ final class Link_Rewriter {
 		}
 
 		$host = preg_quote( $this->from, '/' );
-		// The lookahead refuses another domain label, so "bf.nboke.com.cn" and
-		// "bf.nboke.com.evil.test" are never treated as the old host.
+		// The lookahead refuses another domain label, so "old-cdn.example.com.cn" and
+		// "old-cdn.example.com.evil.test" are never treated as the old host.
 		$tail = '(?![a-z0-9\-]|\.[a-z0-9])';
 
 		// Full URLs keep their path and casing; plain http is upgraded to https

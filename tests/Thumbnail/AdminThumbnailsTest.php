@@ -20,9 +20,9 @@ use Sakura\ImageOptimizer\Thumbnail\Settings;
  */
 final class AdminThumbnailsTest extends TestCase {
 
-	private const HOST = 'doge.nboke.com';
+	private const HOST = 'new-cdn.example.com';
 
-	private const URL = 'https://doge.nboke.com/wp-content/uploads/2026/11/a.webp';
+	private const URL = 'https://new-cdn.example.com/wp-content/uploads/2026/11/a.webp';
 
 	protected function setUp(): void {
 		Admin_Thumbnails::reset();
@@ -124,7 +124,7 @@ final class AdminThumbnailsTest extends TestCase {
 	 * would point the style at a missing object.
 	 */
 	public function test_off_host_url_is_left_alone(): void {
-		$GLOBALS['sakura_test_attachment_urls'] = array( 12 => 'https://nboke.com/wp-content/uploads/a.webp' );
+		$GLOBALS['sakura_test_attachment_urls'] = array( 12 => 'https://example.com/wp-content/uploads/a.webp' );
 
 		$this->assertFalse( $this->thumbnails()->apply( 12, 'thumbnail', false ) );
 	}

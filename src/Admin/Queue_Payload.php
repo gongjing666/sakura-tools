@@ -759,6 +759,7 @@ final class Queue_Payload {
 			),
 'uploadLive'       => array(
 				'title'        => __( '实时上传', 'sakura-imgopt' ),
+				'avgDuration'  => __( '平均耗时', 'sakura-imgopt' ),
 				'auto'         => __( '自动更新中', 'sakura-imgopt' ),
 				'paused'       => __( '已暂停自动更新', 'sakura-imgopt' ),
 				'pause'        => __( '暂停更新', 'sakura-imgopt' ),

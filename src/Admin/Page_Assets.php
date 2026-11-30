@@ -272,16 +272,27 @@ final class Page_Assets {
 	 */
 	private static function group_version( array $relative ): string {
 		$stamp = SAKURA_TOOLS_VERSION;
-		$size  = 0;
+		$hash  = '';
 
 		foreach ( $relative as $path ) {
 			$absolute = SAKURA_TOOLS_PATH . $path;
-			if ( is_readable( $absolute ) ) {
-				$stamp .= '.' . (string) filemtime( $absolute );
-				$size  += (int) filesize( $absolute );
+			if ( ! is_readable( $absolute ) ) {
+				continue;
 			}
+
+			/*
+			 * Content hash, not mtime: the site sits behind a CDN that caches
+			 * static files for 30 days, and mtime does not change when a deploy
+			 * rewrites a file's bytes within the same second — the version string
+			 * stayed identical and the CDN kept serving the previous CSS, which
+			 * made every edit look like it had no effect. A content hash changes
+			 * exactly when the file does.
+			 *
+			 * md5 here is a cache key, not a security primitive.
+			 */
+			$hash .= md5_file( $absolute ) . '.';
 		}
 
-		return $stamp . '.' . (string) $size;
+		return '' !== $hash ? $stamp . '.' . substr( md5( $hash ), 0, 12 ) : $stamp;
 	}
 }

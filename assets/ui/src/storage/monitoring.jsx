@@ -167,7 +167,7 @@ function TextRow( { field, value, onChange } ) {
 					</p>
 				) : null }
 			</div>
-			<div className="field__control">
+			<div className={ 'field__control' + ( field.unit ? ' field__inline-part' : '' ) }>
 				<input
 					type={ field.type }
 					id={ field.id }
@@ -179,6 +179,7 @@ function TextRow( { field, value, onChange } ) {
 					aria-describedby={ hintId }
 					onChange={ onChange ? ( event ) => onChange( event.target.value ) : undefined }
 				/>
+				{ field.unit ? <span className="field__unit">{ field.unit }</span> : null }
 			</div>
 		</div>
 	);

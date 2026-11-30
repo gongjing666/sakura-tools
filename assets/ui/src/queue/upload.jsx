@@ -91,11 +91,6 @@ export default function UploadQueue( { upload, strings, onRelease, onRetry, busy
 
 	return (
 		<>
-			<div className="queue-upload__summary">
-				<span className="badge badge--warn">{ ( copy.heldBadge || '待核对 %s' ).replace( '%s', String( counts.held || 0 ) ) }</span>
-				<span className="badge badge--neutral">{ ( copy.failedBadge || '待重传 %s' ).replace( '%s', String( counts.failed || 0 ) ) }</span>
-			</div>
-
 			{ held.length ? (
 				<section className="queue-upload__section">
 					<h3 className="queue-upload__title">{ copy.heldTitle || '待核对（会挡掉该对象之后的写入）' }</h3>
@@ -111,20 +106,6 @@ export default function UploadQueue( { upload, strings, onRelease, onRetry, busy
 			) : null }
 
 			<section className="queue-upload__section">
-				<div className="queue-upload__head">
-					<h3 className="queue-upload__title">
-						{ copy.activityTitle || '最近上传' }
-					<span className="queue-upload__count">
-						{ fill( copy.activityTotal || '共 %1$s 条 · 成功 %2$s · 失败 %3$s', [
-							activity.total || 0,
-							activity.ok || 0,
-							activity.fail || 0,
-						] ) }
-					</span>
-					</h3>
-				</div>
-
-				<div className="queue-upload__bar">
 				<div className="filter-chips" role="tablist" aria-label={ copy.filterAria || '上传结果筛选' }>
 					{ [ [ 'all', copy.filterAll || '全部' ], [ 'ok', copy.filterOk || '成功' ], [ 'fail', copy.filterFail || '失败' ] ].map( ( [ value, label ] ) => (
 						<button
@@ -182,7 +163,6 @@ export default function UploadQueue( { upload, strings, onRelease, onRetry, busy
 						<option value="30">{ copy.last30 || '近 30 天' }</option>
 						<option value="90">{ copy.last90 || '近 90 天' }</option>
 					</select>
-				</div>
 				</div>
 
 				{ activity.rows && activity.rows.length ? (

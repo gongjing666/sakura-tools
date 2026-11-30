@@ -2260,9 +2260,13 @@
 /* The upload log reuses the delete queue's table look. Core WP styles give
  * table cells a fixed percentage width, which let the object column eat the
  * whole row; an explicit table-layout keeps the five columns proportional. */
+/* Content-sized columns: every cell now takes only what its own text needs, so
+ * the timestamp stops occupying a quarter of the row. The object name is the
+ * one column allowed to grow, and it truncates instead of pushing the table
+ * wider than the card. */
 .sakura-admin[data-sakura-page="storage-queue"] .queue-table {
 	width: 100%;
-	table-layout: fixed;
+	table-layout: auto;
 	border-collapse: collapse;
 	font-size: 12.5px;
 }
@@ -2283,40 +2287,11 @@
 }
 
 /* Object first and widest; the fixed numeric columns stay readable. */
-.sakura-admin[data-sakura-page="storage-queue"] .queue-table th:nth-child(1),
-.sakura-admin[data-sakura-page="storage-queue"] .queue-table td:nth-child(1) {
-	width: 42%;
-}
 
-.sakura-admin[data-sakura-page="storage-queue"] .queue-table th:nth-child(2),
-.sakura-admin[data-sakura-page="storage-queue"] .queue-table td:nth-child(2) {
-	width: 9%;
-	white-space: nowrap;
-}
 
-.sakura-admin[data-sakura-page="storage-queue"] .queue-table th:nth-child(3),
-.sakura-admin[data-sakura-page="storage-queue"] .queue-table td:nth-child(3) {
-	width: 8%;
-	white-space: nowrap;
-}
 
-.sakura-admin[data-sakura-page="storage-queue"] .queue-table th:nth-child(4),
-.sakura-admin[data-sakura-page="storage-queue"] .queue-table td:nth-child(4) {
-	width: 10%;
-	white-space: nowrap;
-}
 
-.sakura-admin[data-sakura-page="storage-queue"] .queue-table th:nth-child(5),
-.sakura-admin[data-sakura-page="storage-queue"] .queue-table td:nth-child(5) {
-	width: 11%;
-	white-space: nowrap;
-}
 
-.sakura-admin[data-sakura-page="storage-queue"] .queue-table th:nth-child(6),
-.sakura-admin[data-sakura-page="storage-queue"] .queue-table td:nth-child(6) {
-	width: 20%;
-	white-space: nowrap;
-}
 
 .sakura-admin[data-sakura-page="storage-queue"] .queue-table code {
 	display: block;
@@ -2498,38 +2473,27 @@
 /* Seven columns now: object, size, type, state, duration, time, action.
  * The six-column widths summed to 100% before the action column existed,
  * which pushed it past the card edge. These total 100% with room for it. */
-.sakura-admin[data-sakura-page="storage-queue"] .queue-table th:nth-child(1),
-.sakura-admin[data-sakura-page="storage-queue"] .queue-table td:nth-child(1) {
-	width: 36%;
-}
 
-.sakura-admin[data-sakura-page="storage-queue"] .queue-table th:nth-child(2),
-.sakura-admin[data-sakura-page="storage-queue"] .queue-table td:nth-child(2) {
-	width: 8%;
-}
 
-.sakura-admin[data-sakura-page="storage-queue"] .queue-table th:nth-child(3),
-.sakura-admin[data-sakura-page="storage-queue"] .queue-table td:nth-child(3) {
-	width: 7%;
-}
 
-.sakura-admin[data-sakura-page="storage-queue"] .queue-table th:nth-child(4),
-.sakura-admin[data-sakura-page="storage-queue"] .queue-table td:nth-child(4) {
-	width: 9%;
-}
 
-.sakura-admin[data-sakura-page="storage-queue"] .queue-table th:nth-child(5),
-.sakura-admin[data-sakura-page="storage-queue"] .queue-table td:nth-child(5) {
-	width: 9%;
-}
 
-.sakura-admin[data-sakura-page="storage-queue"] .queue-table th:nth-child(6),
-.sakura-admin[data-sakura-page="storage-queue"] .queue-table td:nth-child(6) {
-	width: 21%;
-}
 
-.sakura-admin[data-sakura-page="storage-queue"] .queue-table th:nth-child(7),
-.sakura-admin[data-sakura-page="storage-queue"] .queue-table td:nth-child(7) {
-	width: 10%;
+
+/* Content-sized columns: with table-layout:auto the numeric columns shrink to
+ * their text. Only the object column may take leftover space, and it ellipsises
+ * rather than widening the table past the card. */
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table th,
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table td {
 	white-space: nowrap;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table td:first-child,
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table th:first-child {
+	width: 100%;
+	white-space: normal;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table td:first-child code {
+	max-width: 420px;
 }

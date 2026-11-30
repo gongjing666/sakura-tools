@@ -3508,3 +3508,65 @@ html.sakura-media-open {
 	font-size: 12.5px;
 	line-height: 1.6;
 }
+
+/* ============================================================
+ * Number + unit rows (upload resilience, monitoring thresholds)
+ *
+ * The shared input rule sets width:100%, which is right for a field that owns
+ * its column but wrong when a unit sits beside it: the input takes the whole
+ * column and pushes 次 / 毫秒 / 秒 onto the next line. These controls are
+ * two-word values, so they size to content and the unit never wraps.
+ * ============================================================ */
+.sakura-admin .field__inline-part > input[type="number"] {
+	width: auto;
+	flex: 0 0 auto;
+	min-width: 92px;
+	max-width: 140px;
+}
+
+.sakura-admin .field__inline-part {
+	display: flex;
+	flex-wrap: nowrap;
+	align-items: center;
+	gap: var(--g-check-gap);
+}
+
+.sakura-admin .field__unit {
+	flex: 0 0 auto;
+	white-space: nowrap;
+	color: var(--g-ink-soft);
+	font-size: 13px;
+	font-weight: 600;
+}
+
+/* Three thresholds sit side by side; each keeps its own input+unit pair and
+ * the groups align on one row when the card is wide enough. */
+.sakura-admin .monitor-fields {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 18px 26px;
+}
+
+.sakura-admin .monitor-fields .field {
+	min-width: 0;
+}
+
+.sakura-admin .monitor-fields .field__control {
+	display: flex;
+	align-items: center;
+	gap: var(--g-check-gap);
+	flex-wrap: nowrap;
+}
+
+.sakura-admin .monitor-fields input[type="number"] {
+	width: auto;
+	flex: 1 1 auto;
+	min-width: 0;
+	max-width: 120px;
+}
+
+@media (max-width: 782px) {
+	.sakura-admin .monitor-fields {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}

@@ -260,16 +260,16 @@ export default function UploadQueue( { upload, strings, onRelease, onRetry, busy
 									<td className="queue-object-cell">
 										<code className="queue-object-name" title={ row.key }>{ row.name }</code>
 									</td>
-									<td className="queue-reason-cell">
-										{ row.result !== 'ok' && row.error
-											? <span className="queue-object-error" title={ row.error }>{ row.error }</span>
-											: '—' }
-									</td>
 									<td>{ row.size_label }</td>
 									<td className="queue-table__type">{ row.type }</td>
 									<td className="queue-state-cell">
 										<span className={ 'badge badge--' + ( row.tone || 'neutral' ) }>{ row.result_label }</span>
 										{ row.superseded ? <span className="queue-table__superseded">{ copy.superseded || '已补上' }</span> : null }
+									</td>
+									<td className="queue-reason-cell">
+										{ row.result !== 'ok' && row.error
+											? <span className="queue-object-error" title={ row.error }>{ row.error }</span>
+											: '—' }
 									</td>
 									<td>{ row.duration_label }</td>
 									<td>{ row.time_label }</td>

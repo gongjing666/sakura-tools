@@ -2725,19 +2725,61 @@
 	cursor: help;
 }
 
-/* Column budget: object names are short here, so the reason column needs the
- * room. Without an explicit share the auto layout gave reasons 62px, which
- * truncated almost every message to a single word. */
+
+/* Nine columns now: 勾选 | ID | 对象 | 大小 | 类型 | 状态 | 失败原因 | 耗时 | 时间.
+ * table-layout:fixed is what makes these shares authoritative; under auto the
+ * longest reason column hijacked the width and the name cells collapsed to
+ * '2…'. Object takes the slack, the reason column gets a fixed slice that
+ * still shows a useful prefix of the message. */
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table {
+	table-layout: fixed;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table th:nth-child(1),
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table td:nth-child(1) {
+	width: 34px;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table th:nth-child(2),
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table td:nth-child(2) {
+	width: 68px;
+	white-space: nowrap;
+}
+
 .sakura-admin[data-sakura-page="storage-queue"] .queue-table th:nth-child(3),
 .sakura-admin[data-sakura-page="storage-queue"] .queue-table td:nth-child(3) {
-	width: 22%;
+	width: 24%;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table th:nth-child(4),
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table td:nth-child(4) {
+	width: 72px;
+	white-space: nowrap;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table th:nth-child(5),
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table td:nth-child(5) {
+	width: 62px;
 }
 
 .sakura-admin[data-sakura-page="storage-queue"] .queue-table th:nth-child(6),
 .sakura-admin[data-sakura-page="storage-queue"] .queue-table td:nth-child(6) {
+	width: 118px;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table th:nth-child(7),
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table td:nth-child(7) {
 	width: 26%;
 }
 
-.sakura-admin[data-sakura-page="storage-queue"] .queue-reason-cell {
-	max-width: none;
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table th:nth-child(8),
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table td:nth-child(8) {
+	width: 76px;
+	white-space: nowrap;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table th:nth-child(9),
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table td:nth-child(9) {
+	width: 122px;
+	white-space: nowrap;
 }

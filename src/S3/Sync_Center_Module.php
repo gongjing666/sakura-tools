@@ -1476,17 +1476,19 @@ final class Sync_Center_Module implements Module {
 			wp_die( esc_html__( '尚未选择 S3 配置。', 'sakura-imgopt' ) );
 		}
 
-		nocache_headers();
-		header( 'Content-Type: text/csv; charset=utf-8' );
-		header( 'Content-Disposition: attachment; filename="s3-sync-diff-' . gmdate( 'Ymd-His' ) . '.csv"' );
-
 		$status = isset( $_GET['status'] ) ? sanitize_key( wp_unslash( $_GET['status'] ) ) : 'all';
 		$search = isset( $_GET['search'] ) ? sanitize_text_field( wp_unslash( $_GET['search'] ) ) : '';
 		$type   = isset( $_GET['type'] ) ? sanitize_key( wp_unslash( $_GET['type'] ) ) : 'all';
 		$days   = isset( $_GET['days'] ) ? absint( wp_unslash( $_GET['days'] ) ) : 0;
 
-		$output = fopen( 'php://output', 'wb' );
-		fputcsv( $output, array( 'object_key', 'path', 'type', 'local_bytes', 'cloud_bytes', 'status', 'error' ), ',', '"', '' );
+		// Same writer as the queue exports: UTF-8 BOM so Excel reads Chinese paths
+		// instead of the local ANSI code page.
+		$output = \Sakura\ImageOptimizer\Support\Csv::open( 's3-sync-diff-' . gmdate( 'Ymd-His' ) . '.csv' );
+		if ( null === $output ) {
+			exit;
+		}
+
+		\Sakura\ImageOptimizer\Support\Csv::row( $output, array( 'object_key', 'path', 'type', 'local_bytes', 'cloud_bytes', 'status', 'error' ) );
 
 		$cursor    = '';
 		$guard     = 0;

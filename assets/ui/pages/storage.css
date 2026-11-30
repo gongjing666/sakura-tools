@@ -2682,3 +2682,45 @@
 	padding-right: 0;
 	text-align: center;
 }
+
+/* 03-后台UI §8: a badge and its value share one baseline with a fixed 10px
+ * gap (--g-check-gap). vertical-align:middle makes the pill float above the
+ * text; baseline keeps them on the same line. */
+.sakura-admin[data-sakura-page="storage-queue"] .queue-state-cell {
+	white-space: nowrap;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-state-cell .badge {
+	vertical-align: baseline;
+	margin-inline-start: 0;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-state-cell .queue-table__superseded {
+	vertical-align: baseline;
+	margin-inline-start: var(--g-check-gap);
+}
+
+/* The reason gets its own column now, so the object cell is just the name
+ * again and the table no longer needs a 420px cap on that column. */
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table td.queue-object-cell,
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table th.queue-object-head {
+	max-width: none;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-object-cell .queue-object-name {
+	max-width: 100%;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-reason-cell {
+	max-width: 320px;
+	color: var(--g-muted);
+	font-size: 11.5px;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-reason-cell .queue-object-error {
+	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	cursor: help;
+}

@@ -238,6 +238,7 @@ export default function UploadQueue( { upload, strings, onRelease, onRetry, busy
 								{ sortableHead( 'bytes', copy.colSize || '大小' ) }
 								<th scope="col">{ copy.colType || '类型' }</th>
 								<th scope="col">{ copy.colState || '状态' }</th>
+								<th scope="col">{ copy.colReason || '失败原因' }</th>
 								{ sortableHead( 'duration_ms', copy.colDuration || '耗时' ) }
 								{ sortableHead( 'created_at', copy.colTime || '时间' ) }
 							</tr>
@@ -258,13 +259,15 @@ export default function UploadQueue( { upload, strings, onRelease, onRetry, busy
 									<td className="queue-id">#{ row.id }</td>
 									<td className="queue-object-cell">
 										<code className="queue-object-name" title={ row.key }>{ row.name }</code>
-										{ row.result !== 'ok' && row.error ? (
-											<span className="queue-object-error" title={ row.error }>{ row.error }</span>
-										) : null }
+									</td>
+									<td className="queue-reason-cell">
+										{ row.result !== 'ok' && row.error
+											? <span className="queue-object-error" title={ row.error }>{ row.error }</span>
+											: '—' }
 									</td>
 									<td>{ row.size_label }</td>
 									<td className="queue-table__type">{ row.type }</td>
-									<td>
+									<td className="queue-state-cell">
 										<span className={ 'badge badge--' + ( row.tone || 'neutral' ) }>{ row.result_label }</span>
 										{ row.superseded ? <span className="queue-table__superseded">{ copy.superseded || '已补上' }</span> : null }
 									</td>

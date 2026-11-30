@@ -614,6 +614,7 @@ final class Queue_Payload {
 				'colDuration'    => __( '耗时', 'sakura-imgopt' ),
 				'colType'        => __( '类型', 'sakura-imgopt' ),
 				'colId'          => __( 'ID', 'sakura-imgopt' ),
+				'colReason'      => __( '失败原因', 'sakura-imgopt' ),
 				'selectAll'      => __( '全选当前页', 'sakura-imgopt' ),
 				/* translators: %s: object name. */
 				'selectRow'      => __( '选择 %s', 'sakura-imgopt' ),

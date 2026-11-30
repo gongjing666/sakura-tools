@@ -75,16 +75,15 @@ final class Queue_Control_Panel {
 		$metrics = new \Sakura\ImageOptimizer\S3\Upload_Metrics();
 		$batch   = 500;
 
-		nocache_headers();
-		header( 'Content-Type: text/csv; charset=utf-8' );
-		header( 'Content-Disposition: attachment; filename="sakura-upload-log-' . gmdate( 'Ymd-His' ) . '.csv"' );
-
-		$out = fopen( 'php://output', 'wb' );
-		if ( false === $out ) {
+		$out = \Sakura\ImageOptimizer\Support\Csv::open( 'sakura-upload-log-' . gmdate( 'Ymd-His' ) . '.csv' );
+		if ( null === $out ) {
 			exit;
 		}
 
-		fputcsv( $out, array( 'id', 'created_at', 'object_key', 'result', 'bytes', 'duration_ms', 'attachment_id', 'error_message' ), ',', '"', '' );
+		\Sakura\ImageOptimizer\Support\Csv::row(
+			$out,
+			array( 'id', 'created_at', 'object_key', 'result', 'bytes', 'duration_ms', 'attachment_id', 'error_message' )
+		);
 
 		$after   = 0;
 		$fetched = $batch;
@@ -94,7 +93,10 @@ final class Queue_Control_Panel {
 			$fetched = count( $rows );
 
 			foreach ( $rows as $row ) {
-				fputcsv( $out, array_values( $row ), ',', '"', '' );
+				// Stored in GMT; the screen shows site time, so the file must too.
+				$row['created_at'] = \Sakura\ImageOptimizer\Support\Csv::local_time( (string) ( $row['created_at'] ?? '' ) );
+
+				\Sakura\ImageOptimizer\Support\Csv::row( $out, array_values( $row ) );
 				$after = (int) $row['id'];
 			}
 		}
@@ -236,16 +238,15 @@ final class Queue_Control_Panel {
 		$jobs  = new Delete_Jobs();
 		$batch = 500;
 
-		nocache_headers();
-		header( 'Content-Type: text/csv; charset=utf-8' );
-		header( 'Content-Disposition: attachment; filename="sakura-delete-queue-' . gmdate( 'Ymd-His' ) . '.csv"' );
-
-		$out = fopen( 'php://output', 'wb' );
-		if ( false === $out ) {
+		$out = \Sakura\ImageOptimizer\Support\Csv::open( 'sakura-delete-queue-' . gmdate( 'Ymd-His' ) . '.csv' );
+		if ( null === $out ) {
 			exit;
 		}
 
-		fputcsv( $out, array( 'id', 'attachment_id', 'profile_id', 'state', 'attempts', 'object_key', 'last_error', 'created_at', 'updated_at', 'completed_at', 'resolution' ), ',', '"', '' );
+		\Sakura\ImageOptimizer\Support\Csv::row(
+			$out,
+			array( 'id', 'attachment_id', 'profile_id', 'state', 'attempts', 'object_key', 'last_error', 'created_at', 'updated_at', 'completed_at', 'resolution' )
+		);
 
 		$after   = 0;
 		$fetched = $batch;
@@ -255,7 +256,11 @@ final class Queue_Control_Panel {
 			$fetched = count( $rows );
 
 			foreach ( $rows as $row ) {
-				fputcsv( $out, array_values( $row ), ',', '"', '' );
+				foreach ( array( 'created_at', 'updated_at', 'completed_at' ) as $column ) {
+					$row[ $column ] = \Sakura\ImageOptimizer\Support\Csv::local_time( (string) ( $row[ $column ] ?? '' ) );
+				}
+
+				\Sakura\ImageOptimizer\Support\Csv::row( $out, array_values( $row ) );
 				$after = (int) $row['id'];
 			}
 		}

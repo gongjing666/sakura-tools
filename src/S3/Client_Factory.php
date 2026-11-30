@@ -132,6 +132,19 @@ final class Client_Factory {
 
 		$path_style = self::path_style_for( $provider, (string) ( $options['endpoint'] ?? '' ) );
 
+		/*
+		 * The per-request ceiling is an operator setting now, not a constant. A
+		 * value of 0 keeps the previous default (60s): most S3-compatible services
+		 * answer well inside that, and an unset option must not turn into an
+		 * unbounded wait.
+		 *
+		 * The connect budget stays short and separate on purpose — a store that
+		 * cannot be reached should fail fast instead of consuming the whole
+		 * request allowance before the first byte is written.
+		 */
+		$policy      = $resolved->upload_retry_policy();
+		$http_timeout = $policy['timeout'] > 0 ? (int) $policy['timeout'] : 60;
+
 		$config = array(
 			'version'                 => 'latest',
 			'region'                  => ! empty( $options['region'] ) ? (string) $options['region'] : 'us-east-1',
@@ -139,8 +152,14 @@ final class Client_Factory {
 			'use_path_style_endpoint' => $path_style,
 			'http'                    => array(
 				'connect_timeout' => 10,
-				'timeout'         => 60,
+				'timeout'         => $http_timeout,
 			),
+			/*
+			 * Left at 2 on purpose and out of scope for the timeout setting: this is
+			 * the SDK's own transport-level retry for a dropped connection, which is
+			 * cheaper than the queue-control policy (it re-sends one request, not one
+			 * object). Changing it is a behaviour change nobody asked for.
+			 */
 			'retries'                 => 2,
 			// 第三方 S3 兼容服务通常不实现 SDK 默认的 CRC32 校验头；仅在协议要求时计算。
 			'request_checksum_calculation'  => 'when_required',

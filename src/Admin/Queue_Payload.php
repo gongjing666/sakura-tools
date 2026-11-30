@@ -619,6 +619,7 @@ final class Queue_Payload {
 				/* translators: %s: object name. */
 				'selectRow'      => __( '选择 %s', 'sakura-imgopt' ),
 				'sortBy'         => __( '按列排序', 'sakura-imgopt' ),
+				/* translators: %s: number of selected rows. */
 				'selected'       => __( '已选 %s 项', 'sakura-imgopt' ),
 				'retrySelected'  => __( '重传选中', 'sakura-imgopt' ),
 				'export'         => __( '导出 CSV', 'sakura-imgopt' ),
@@ -778,15 +779,22 @@ final class Queue_Payload {
 				'retryingShort' => __( '其中 %s 个等待重试', 'sakura-imgopt' ),
 				/* translators: 1: window in minutes, 2: completed rows. */
 				'recent'       => __( '近 %1$s 分钟上传 %2$s 个', 'sakura-imgopt' ),
+				/* translators: %s: completions per minute. */
 				'rate'         => __( '%s 个/分', 'sakura-imgopt' ),
+				/* translators: %s: estimated remaining time. */
 				'eta'          => __( '预计剩余 %s', 'sakura-imgopt' ),
+				/* translators: %s: countdown to the next due job. */
 				'next'         => __( '下一批：%s', 'sakura-imgopt' ),
+				/* translators: 1: uploaded since opening, 2: pending at open. */
 				'session'      => __( '本次打开后上传 %1$s / %2$s', 'sakura-imgopt' ),
 				'sessionEmpty' => __( '打开时没有待处理任务', 'sakura-imgopt' ),
 				'stalledTitle' => __( '上传可能停滞', 'sakura-imgopt' ),
 				'stalledHint'  => __( '请检查上传统计与服务连接。', 'sakura-imgopt' ),
+				/* translators: 1: row id, 2: object key. */
 				'runningNow'   => __( '正在上传 #%1$s · %2$s', 'sakura-imgopt' ),
+				/* translators: %s: retention in days. */
 				'retention'    => __( '上传记录保留 %s 天，可导出 CSV 归档。', 'sakura-imgopt' ),
+				/* translators: %s: days until the row is pruned. */
 				'purgeAfter'   => __( '%s 天后清理', 'sakura-imgopt' ),
 				'noRunning'    => __( '上传在产生附件的请求内完成，没有排队中的任务。', 'sakura-imgopt' ),
 			),

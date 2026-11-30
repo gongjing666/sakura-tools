@@ -686,7 +686,7 @@ final class Storage_Payload {
 				array(
 					'name'  => 'upload_timeout_seconds',
 					'label' => __( '单次上传超时', 'sakura-imgopt' ),
-					'hint'  => __( '0 = 交给 HTTP 客户端默认值。大文件多时适当放宽，但不要超过 PHP 的 max_execution_time。', 'sakura-imgopt' ),
+					'hint'  => __( '单次请求最多等多久，0 表示沿用默认 60 秒。连接阶段始终只等 10 秒，避免不可达的存储把整个请求耗光；大文件多时适当放宽，但不要超过 PHP 的 max_execution_time。', 'sakura-imgopt' ),
 					'value' => (string) $policy['timeout'],
 					'min'   => 0,
 					'max'   => 600,

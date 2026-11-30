@@ -664,7 +664,10 @@
 	 * 67px, which wrapped 「最少尝试次数」and knocked the inputs out of line. */
 	grid-column: 1 / -1;
 	display: grid;
-	grid-template-columns: repeat(3, minmax(0, 1fr));
+	/* The panel gives this block ~229px. Three columns left 64px each, which
+	 * wrapped every label; two columns give ~105px, enough for a whole label
+	 * with the input and its unit still on one line. */
+	grid-template-columns: repeat(2, minmax(0, 1fr));
 	gap: var(--g-space-3) var(--g-space-4);
 	margin-bottom: 0;
 	min-width: 0;

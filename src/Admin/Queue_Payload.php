@@ -346,9 +346,12 @@ final class Queue_Payload {
 		$q      = null !== $search ? $search : ( isset( $_GET['uq'] ) ? sanitize_text_field( wp_unslash( (string) $_GET['uq'] ) ) : '' );
 		$t      = null !== $type ? $type : ( isset( $_GET['utype'] ) ? sanitize_key( wp_unslash( (string) $_GET['utype'] ) ) : '' );
 		$d      = null !== $days ? $days : ( isset( $_GET['udays'] ) ? absint( wp_unslash( $_GET['udays'] ) ) : 0 );
+		$usort  = isset( $_GET['usort'] ) ? sanitize_key( wp_unslash( (string) $_GET['usort'] ) ) : '';
+		$udir   = isset( $_GET['udir'] ) ? sanitize_key( wp_unslash( (string) $_GET['udir'] ) ) : 'desc';
 		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 
-		$data = ( new Upload_Metrics() )->recent( $page, $size, $result, $q, $t, $d );
+		$metrics = new Upload_Metrics();
+		$data    = $metrics->recent( $page, $size, $result, $q, $t, $d, $usort, $udir );
 
 		$raw_rows = (array) ( $data['rows'] ?? array() );
 
@@ -396,6 +399,11 @@ final class Queue_Payload {
 			);
 		}
 
+		$avg_ms    = $metrics->average_duration();
+		$avg_label = $avg_ms > 0
+			? sprintf( /* translators: %s: milliseconds. */ __( '%s ms', 'sakura-imgopt' ), number_format_i18n( $avg_ms ) )
+			: '—';
+
 		return array(
 			'rows'   => $rows,
 			'total'  => (int) ( $data['total'] ?? 0 ),
@@ -437,6 +445,13 @@ final class Queue_Payload {
 			'running'       => array(),
 			'generated_label' => $this->date_label( 'H:i:s', time() ),
 			'filter' => in_array( $result, array( 'ok', 'fail', 'dead' ), true ) ? $result : 'all',
+			'sort'   => array(
+				'key' => in_array( $usort, array( 'id', 'bytes', 'duration_ms', 'created_at' ), true ) ? $usort : '',
+				'dir' => 'asc' === $udir ? 'asc' : 'desc',
+			),
+			// The fourth live block: a number that actually moves, unlike 上传中.
+			'avg_duration_ms'    => $avg_ms,
+			'avg_duration_label' => $avg_label,
 			'q'      => $q,
 			'type'   => $t,
 			'days'   => $d,
@@ -543,6 +558,19 @@ final class Queue_Payload {
 					)
 				),
 			),
+			// Upload log export: same admin-post pattern as the delete queue, so the
+			// browser starts a download and the page never reloads.
+			'upload_export' => array(
+				'url' => esc_url_raw(
+					add_query_arg(
+						array(
+							'action'   => 'sakura_s3_upload_export',
+							'_wpnonce' => wp_create_nonce( 'sakura_s3_upload_export' ),
+						),
+						admin_url( 'admin-post.php' )
+					)
+				),
+			),
 			'stale_seconds' => self::STALE_SECONDS,
 		);
 	}
@@ -585,6 +613,17 @@ final class Queue_Payload {
 				'activityEmpty'  => __( '还没有上传记录。', 'sakura-imgopt' ),
 				'colDuration'    => __( '耗时', 'sakura-imgopt' ),
 				'colType'        => __( '类型', 'sakura-imgopt' ),
+				'colId'          => __( 'ID', 'sakura-imgopt' ),
+				'selectAll'      => __( '全选当前页', 'sakura-imgopt' ),
+				/* translators: %s: object name. */
+				'selectRow'      => __( '选择 %s', 'sakura-imgopt' ),
+				'sortBy'         => __( '按列排序', 'sakura-imgopt' ),
+				'selected'       => __( '已选 %s 项', 'sakura-imgopt' ),
+				'retrySelected'  => __( '重传选中', 'sakura-imgopt' ),
+				'export'         => __( '导出 CSV', 'sakura-imgopt' ),
+				'exportHint'     => __( '未选择时导出全部记录。', 'sakura-imgopt' ),
+				'retryHint'      => __( '只重排仍可重传的失败记录；已补上或无附件的不会重传。', 'sakura-imgopt' ),
+				'avgDuration'    => __( '平均耗时', 'sakura-imgopt' ),
 				'filterAria'     => __( '上传结果筛选', 'sakura-imgopt' ),
 				'filterAll'      => __( '全部', 'sakura-imgopt' ),
 				'filterOk'       => __( '成功', 'sakura-imgopt' ),

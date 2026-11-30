@@ -70,6 +70,11 @@ export async function fetchSnapshot( rest, params, strings, signal ) {
 		query.set( 'udays', String( params.udays ) );
 	}
 
+	if ( params.usort ) {
+		query.set( 'usort', String( params.usort ) );
+		query.set( 'udir', String( params.udir || 'desc' ) );
+	}
+
 	query.set( 'state', params.state || 'all' );
 	query.set( 'page', String( params.page || 1 ) );
 	query.set( 'per_page', String( params.per_page || 25 ) );

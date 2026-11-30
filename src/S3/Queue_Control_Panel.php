@@ -43,9 +43,65 @@ final class Queue_Control_Panel {
 	 */
 	public function register_hooks( Hook_Loader $hooks ): void {
 		$hooks->add_action( 'admin_post_sakura_s3_delete_queue', array( $this, 'handle_action' ) );
+		$hooks->add_action( 'admin_post_sakura_s3_upload_export', array( $this, 'handle_upload_export' ) );
 		$hooks->add_action( 'admin_enqueue_scripts', array( $this, 'enqueue' ) );
 	}
 
+
+	/**
+	 * Stream the upload log as CSV.
+	 *
+	 * Same shape as the delete queue export: a GET link carrying a nonce, so the
+	 * browser handles the download and the page never reloads. Selected ids win
+	 * when present; otherwise every row the current filters match is written.
+	 */
+	public function handle_upload_export(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( '没有权限。', 'sakura-imgopt' ) );
+		}
+
+		check_admin_referer( 'sakura_s3_upload_export' );
+
+		$raw = isset( $_GET['ids'] ) ? wp_unslash( $_GET['ids'] ) : array();
+		$raw = is_string( $raw ) ? explode( ',', $raw ) : (array) $raw;
+		$ids = array();
+		foreach ( $raw as $id ) {
+			$id = absint( $id );
+			if ( $id > 0 ) {
+				$ids[] = $id;
+			}
+		}
+
+		$metrics = new \Sakura\ImageOptimizer\S3\Upload_Metrics();
+		$batch   = 500;
+
+		nocache_headers();
+		header( 'Content-Type: text/csv; charset=utf-8' );
+		header( 'Content-Disposition: attachment; filename="sakura-upload-log-' . gmdate( 'Ymd-His' ) . '.csv"' );
+
+		$out = fopen( 'php://output', 'wb' );
+		if ( false === $out ) {
+			exit;
+		}
+
+		fputcsv( $out, array( 'id', 'created_at', 'object_key', 'result', 'bytes', 'duration_ms', 'attachment_id', 'error_message' ), ',', '"', '' );
+
+		$after   = 0;
+		$fetched = $batch;
+
+		while ( $fetched === $batch ) {
+			$rows    = $metrics->export_rows( $ids, $after, $batch );
+			$fetched = count( $rows );
+
+			foreach ( $rows as $row ) {
+				fputcsv( $out, array_values( $row ), ',', '"', '' );
+				$after = (int) $row['id'];
+			}
+		}
+
+		fclose( $out );
+		exit;
+	}
 	/**
 	 * Load the shared admin chrome for this screen.
 	 *

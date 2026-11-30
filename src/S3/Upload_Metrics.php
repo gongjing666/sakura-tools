@@ -208,6 +208,69 @@ final class Upload_Metrics {
 	}
 
 	/**
+	 * Mean transfer time for successful uploads, in milliseconds.
+	 *
+	 * Only rows that actually recorded a duration count: before 1.31.2 the column
+	 * was always zero, and averaging those in would understate the real figure.
+	 *
+	 * @return int Milliseconds, 0 when nothing has been measured yet.
+	 */
+	public function average_duration(): int {
+		self::maybe_install();
+
+		global $wpdb;
+
+		$table = self::table_name();
+		$avg   = $wpdb->get_var( "SELECT AVG(duration_ms) FROM {$table} WHERE duration_ms > 0" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed table name.
+
+		return max( 0, (int) round( (float) $avg ) );
+	}
+
+	/**
+	 * Every row matching the current filters, for the CSV export.
+	 *
+	 * Streamed by the caller in batches; the filter set matches recent() so the
+	 * file and the screen never disagree about what was selected.
+	 *
+	 * @param array<int,int> $ids Selected ids, empty for every filtered row.
+	 * @param int            $after Last id already written (batch cursor).
+	 * @param int            $batch Rows per batch.
+	 * @return array<int,array<string,mixed>>
+	 */
+	public function export_rows( array $ids = array(), int $after = 0, int $batch = 500 ): array {
+		self::maybe_install();
+
+		global $wpdb;
+
+		$table = self::table_name();
+		$batch = max( 1, min( 1000, $batch ) );
+
+		$ids   = array_values( array_filter( array_map( 'intval', $ids ), static fn( int $id ): bool => $id > 0 ) );
+		$where = array();
+		$args  = array();
+
+		if ( $ids ) {
+			$where[] = 'id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ')';
+			$args    = array_merge( $args, $ids );
+		}
+
+		if ( $after > 0 ) {
+			$where[] = 'id > %d';
+			$args[]  = $after;
+		}
+
+		$sql = "SELECT id, created_at, object_key, result, bytes, duration_ms, attachment_id, error_message FROM {$table}";
+		if ( $where ) {
+			$sql .= ' WHERE ' . implode( ' AND ', $where );
+		}
+		$sql .= ' ORDER BY id ASC LIMIT %d';
+		$args[] = $batch;
+
+		$rows = $wpdb->get_results( $wpdb->prepare( $sql, $args ), 'ARRAY_A' ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Built from a whitelist above.
+
+		return is_array( $rows ) ? $rows : array();
+	}
+	/**
 	 * Object keys that succeeded at least once at or after a given row.
 	 *
 	 * A failed row is only actionable while nothing has landed for that key since.
@@ -308,7 +371,7 @@ final class Upload_Metrics {
 	 * @param int    $days     Only the most recent N days, 0 for any.
 	 * @return array{rows:array<int,array<string,mixed>>,total:int,ok:int,fail:int}
 	 */
-	public function recent( int $page = 1, int $per_page = 25, string $result = 'all', string $search = '', string $type = '', int $days = 0 ): array {
+	public function recent( int $page = 1, int $per_page = 25, string $result = 'all', string $search = '', string $type = '', int $days = 0, string $sort = '', string $dir = 'desc' ): array {
 		self::maybe_install();
 
 		global $wpdb;
@@ -320,6 +383,10 @@ final class Upload_Metrics {
 		$search   = trim( $search );
 		$type     = strtolower( ltrim( trim( $type ), '.' ) );
 		$days     = in_array( $days, array( 7, 30, 90 ), true ) ? $days : 0;
+		// Sortable columns are a whitelist: the value is interpolated into ORDER
+		// BY, which cannot take a placeholder.
+		$sort = in_array( $sort, array( 'id', 'bytes', 'duration_ms', 'created_at' ), true ) ? $sort : '';
+		$dir  = 'asc' === strtolower( $dir ) ? 'ASC' : 'DESC';
 
 		/*
 		 * Build the predicate from its parts so any combination works. Every
@@ -360,7 +427,8 @@ final class Upload_Metrics {
 		$pages = max( 1, (int) ceil( $total / $per_page ) );
 		$page  = min( $page, $pages );
 
-		$select = "SELECT id, created_at, user_id, attachment_id, object_key, result, error_message, bytes, duration_ms, profile_id FROM {$table}{$where} ORDER BY id DESC LIMIT %d OFFSET %d";
+		$order  = '' !== $sort ? $sort . ' ' . $dir . ', id ' . $dir : 'id DESC';
+		$select = "SELECT id, created_at, user_id, attachment_id, object_key, result, error_message, bytes, duration_ms, profile_id FROM {$table}{$where} ORDER BY {$order} LIMIT %d OFFSET %d";
 
 		$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed table name; predicates prepared above.
 			$wpdb->prepare(

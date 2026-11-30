@@ -2598,3 +2598,55 @@
 	color: var(--g-ok);
 	white-space: nowrap;
 }
+
+/* Object cell: name and failure reason share one line. The reason is clipped
+ * with an ellipsis and carries the full text in its title, so a long cURL
+ * message never pushes the row taller or wraps under the name. */
+.sakura-admin[data-sakura-page="storage-queue"] .queue-object-cell {
+	display: flex;
+	align-items: baseline;
+	gap: var(--g-space-1);
+	min-width: 0;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-object-name {
+	flex: 0 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-object-error {
+	flex: 0 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 11.5px;
+	color: var(--g-muted);
+	cursor: help;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table .cell-select {
+	width: 34px;
+	padding-right: 0;
+}
+
+.sakura-admin[data-sakura-page="storage-queue"] .queue-table .queue-id {
+	white-space: nowrap;
+	color: var(--g-muted);
+	font-variant-numeric: tabular-nums;
+}
+
+/* The savebar sits under the table exactly as the delete queue's does. */
+.sakura-admin[data-sakura-page="storage-queue"] .queue-savebar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--g-space-2);
+	margin-top: var(--g-space-3);
+	padding-top: var(--g-space-3);
+	border-top: 1px solid var(--g-line-soft);
+}

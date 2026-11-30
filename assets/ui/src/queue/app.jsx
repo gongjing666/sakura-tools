@@ -44,6 +44,7 @@ export default function App( { boot } ) {
 	const [ failures, setFailures ] = useState( 0 );
 	const [ upload, setUpload ] = useState( data.upload || {} );
 	const [ upPerPage, setUpPerPage ] = useState( ( ( data.upload || {} ).activity || {} ).per_page || 25 );
+	const [ uploadSelected, setUploadSelected ] = useState( [] );
 	const [ dropIds, setDropIds ] = useState( null );
 	const baseline = useRef( {
 		done: ( initial.counts || {} ).done || 0,
@@ -109,6 +110,8 @@ export default function App( { boot } ) {
 					upage: ( overrides && overrides.upage ) || ( uploadRef.current.activity || {} ).page || 1,
 					uper_page: ( overrides && overrides.uper_page ) || upPerPage,
 					uresult: ( overrides && overrides.uresult ) || ( uploadRef.current.activity || {} ).filter || 'all',
+					usort: ( overrides && overrides.usort ) || ( uploadRef.current.activity || {} ).sort?.key || '',
+					udir: ( overrides && overrides.udir ) || ( uploadRef.current.activity || {} ).sort?.dir || 'desc',
 					uq: ( overrides && undefined !== overrides.uq ) ? overrides.uq : ( ( uploadRef.current.activity || {} ).q || '' ),
 					utype: ( overrides && undefined !== overrides.utype ) ? overrides.utype : ( ( uploadRef.current.activity || {} ).type || '' ),
 					udays: ( overrides && undefined !== overrides.udays ) ? overrides.udays : ( ( uploadRef.current.activity || {} ).days || 0 ),
@@ -455,6 +458,41 @@ export default function App( { boot } ) {
 		load( { upage: 1, uper_page: Number( size ) } ).finally( () => setBusy( '' ) );
 	};
 
+	/*
+	 * Upload selection mirrors the delete queue: ids live in component state,
+	 * the savebar derives what is actionable from the visible rows.
+	 */
+	const toggleUpload = ( id ) =>
+		setUploadSelected( ( current ) =>
+			current.indexOf( id ) >= 0 ? current.filter( ( value ) => value !== id ) : current.concat( id )
+		);
+
+	const toggleUploadAll = ( checked ) =>
+		setUploadSelected( checked ? ( ( upload.activity || {} ).rows || [] ).map( ( row ) => row.id ) : [] );
+
+	const onUploadSort = ( key, dir ) => {
+		if ( busy ) {
+			return;
+		}
+
+		setUpload( ( current ) => ( {
+			...current,
+			activity: { ...( current.activity || {} ), page: 1, sort: { key, dir } },
+		} ) );
+		setBusy( 'upload-sort' );
+		load( { upage: 1, usort: key, udir: dir } ).finally( () => setBusy( '' ) );
+	};
+
+	const onUploadRetry = ( attachmentIds ) => {
+		const ids = ( attachmentIds || [] ).filter( ( id ) => id > 0 );
+
+		if ( ! ids.length ) {
+			return;
+		}
+
+		retryUpload( ids );
+	};
+
 	const drop = ( ids ) => {
 		if ( ! ids.length || busy ) {
 			return;
@@ -523,6 +561,12 @@ export default function App( { boot } ) {
 						auto={ auto }
 						onToggleAuto={ () => setAuto( ( value ) => ! value ) }
 						onRefresh={ refresh }
+						selected={ uploadSelected }
+						onToggle={ toggleUpload }
+						onToggleAll={ toggleUploadAll }
+						onUploadSort={ onUploadSort }
+						onUploadRetry={ onUploadRetry }
+						exportHref={ ( data.upload_export || {} ).url || '' }
 						baseline={ uploadBaseline.current }
 					/>
 				</Card>

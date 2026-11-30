@@ -6,7 +6,7 @@
  * that failed and are waiting to be resent. Releasing a lock never resends;
  * that stays a separate, explicit action on the row below it.
  */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Dialog } from '../shared/Dialog.jsx';
 import LivePanel from './live.jsx';
 
@@ -79,12 +79,52 @@ function HeldRow( { row, onAsk, strings } ) {
  * @param {string}   props.busy     Busy action name.
  * @return {JSX.Element} Block.
  */
-export default function UploadQueue( { upload, strings, onRelease, onRetry, busy, upPerPage, onUploadPage, onUploadPerPage, onUploadFilter, onUploadSearch, onUploadType, onUploadDays, auto, onToggleAuto, onRefresh, baseline } ) {
+export default function UploadQueue( { upload, strings, onRelease, onRetry, busy, upPerPage, onUploadPage, onUploadPerPage, onUploadFilter, onUploadSearch, onUploadType, onUploadDays, auto, onToggleAuto, onRefresh, baseline, selected, onToggle, onToggleAll, onUploadSort, onUploadRetry, exportHref } ) {
 	const copy = strings.upload || {};
 	const held = upload.held || [];
 	const failed = upload.failed || [];
 	const activity = upload.activity || {};
 	const counts = upload.counts || {};
+	const selectedMap = {};
+	( selected || [] ).forEach( ( id ) => {
+		selectedMap[ id ] = true;
+	} );
+
+	const rows = activity.rows || [];
+	const visibleSelected = rows.filter( ( row ) => selectedMap[ row.id ] );
+	const allChecked = rows.length > 0 && visibleSelected.length === rows.length;
+	const someChecked = visibleSelected.length > 0 && visibleSelected.length < rows.length;
+	const selectAllRef = useRef( null );
+
+	useEffect( () => {
+		if ( selectAllRef.current ) {
+			selectAllRef.current.indeterminate = someChecked;
+		}
+	}, [ someChecked ] );
+
+	const activeSort = activity.sort || { key: '', dir: 'desc' };
+	// Only rows still worth re-sending: failed, not superseded, with an attachment.
+	const retryableSelected = visibleSelected.filter( ( row ) => row.result !== 'ok' && ! row.superseded && row.attachment_id );
+
+	// Clicking a header sorts ascending; clicking the active one flips direction,
+	// matching the delete queue's behaviour.
+	const sortableHead = ( key, label ) => (
+		<th scope="col" aria-sort={ activeSort.key === key ? ( 'asc' === activeSort.dir ? 'ascending' : 'descending' ) : 'none' }>
+			<button
+				type="button"
+				className="table__sort"
+				disabled={ !! busy }
+				onClick={ () => onUploadSort( key, activeSort.key === key && 'asc' === activeSort.dir ? 'desc' : 'asc' ) }
+				aria-label={ ( copy.sortBy || '按列排序' ) + '：' + label }
+				title={ ( copy.sortBy || '按列排序' ) + '：' + label }
+			>
+				<span>{ label }</span>
+				<span className={ 'table__sort-arrow' + ( activeSort.key === key ? ' is-active' : '' ) } aria-hidden="true">
+					{ activeSort.key === key ? ( 'asc' === activeSort.dir ? '▲' : '▼' ) : '↕' }
+				</span>
+			</button>
+		</th>
+	);
 	const [ confirm, setConfirm ] = useState( null );
 	// Kept local: the server only hears about it on Enter, so typing does not
 	// fire a request per keystroke.
@@ -184,50 +224,54 @@ export default function UploadQueue( { upload, strings, onRelease, onRetry, busy
 					<table className="queue-table">
 						<thead>
 							<tr>
-								<th>{ copy.colObject || '对象' }</th>
-								<th>{ copy.colSize || '大小' }</th>
-								<th>{ copy.colType || '类型' }</th>
-								<th>{ copy.colState || '状态' }</th>
-								<th>{ copy.colDuration || '耗时' }</th>
-								<th>{ copy.colTime || '时间' }</th>
-								<th>{ copy.colAction || '操作' }</th>
+								<th scope="col" className="cell-select">
+									<input
+										type="checkbox"
+										checked={ allChecked }
+										ref={ selectAllRef }
+										onChange={ ( event ) => onToggleAll( event.target.checked ) }
+										aria-label={ copy.selectAll || '全选当前页' }
+									/>
+								</th>
+								{ sortableHead( 'id', copy.colId || 'ID' ) }
+								<th scope="col">{ copy.colObject || '对象' }</th>
+								{ sortableHead( 'bytes', copy.colSize || '大小' ) }
+								<th scope="col">{ copy.colType || '类型' }</th>
+								<th scope="col">{ copy.colState || '状态' }</th>
+								{ sortableHead( 'duration_ms', copy.colDuration || '耗时' ) }
+								{ sortableHead( 'created_at', copy.colTime || '时间' ) }
 							</tr>
 						</thead>
 						<tbody>
 							{ activity.rows.map( ( row ) => (
 								<tr key={ row.id }>
-									<td>
-										<code title={ row.key }>{ row.name }</code>
-										{ row.result !== 'ok' && row.error ? <span className="queue-table__sub">{ row.error }</span> : null }
+									<td className="cell-select">
+										<input
+											type="checkbox"
+											className="row-select"
+											value={ row.id }
+											checked={ !! selectedMap[ row.id ] }
+											onChange={ () => onToggle( row.id ) }
+											aria-label={ ( copy.selectRow || '选择 %s' ).replace( '%s', row.name ) }
+										/>
+									</td>
+									<td className="queue-id">#{ row.id }</td>
+									<td className="queue-object-cell">
+										<code className="queue-object-name" title={ row.key }>{ row.name }</code>
+										{ row.result !== 'ok' && row.error ? (
+											<span className="queue-object-error" title={ row.error }>{ row.error }</span>
+										) : null }
 									</td>
 									<td>{ row.size_label }</td>
 									<td className="queue-table__type">{ row.type }</td>
-									<td><span className={ 'badge badge--' + ( row.tone || 'neutral' ) }>{ row.result_label }</span></td>
+									<td>
+										<span className={ 'badge badge--' + ( row.tone || 'neutral' ) }>{ row.result_label }</span>
+										{ row.superseded ? <span className="queue-table__superseded">{ copy.superseded || '已补上' }</span> : null }
+									</td>
 									<td>{ row.duration_label }</td>
 									<td>{ row.time_label }</td>
-									<td>
-										{ row.result !== 'ok' && row.superseded ? (
-											<span className="queue-table__superseded">{ copy.superseded || '已补上' }</span>
-										) : null }
-										{ row.result !== 'ok' && ! row.superseded && row.attachment_id ? (
-											<button
-												type="button"
-												className="btn btn--ghost btn--small"
-												disabled={ !! busy }
-												onClick={ () => onRetry( [ row.attachment_id ] ) }
-											>
-												{ copy.retry || '重传' }
-											</button>
-										) : null }
-										{ row.result !== 'ok' && ! row.superseded && ! row.attachment_id ? (
-											<span className="queue-table__superseded" title={ copy.noAttachmentHint || '' }>
-												{ copy.noAttachment || '无附件' }
-											</span>
-										) : null }
-									</td>
 								</tr>
-							) ) }
-						</tbody>
+							) ) }						</tbody>
 					</table>
 					</div>
 				) : (
@@ -235,7 +279,27 @@ export default function UploadQueue( { upload, strings, onRelease, onRetry, busy
 				) }
 			</section>
 
-
+			<div className="card__savebar queue-savebar">
+				<span className="queue-savebar__note">
+					{ visibleSelected.length > 0
+						? ( copy.selected || '已选 %s 项' ).replace( '%s', String( visibleSelected.length ) )
+						: ( copy.exportHint || '未选择时导出全部记录。' ) }
+				</span>
+				<div className="button-row">
+					<button
+						type="button"
+						className="btn btn--primary btn--small"
+						disabled={ retryableSelected.length === 0 || busy === 'upload-retry' }
+						onClick={ () => onUploadRetry( retryableSelected.map( ( row ) => row.attachment_id ) ) }
+						title={ copy.retryHint || '只重排仍可重传的失败记录。' }
+					>
+						{ copy.retrySelected || '重传选中' }
+					</button>
+					<a className="btn btn--ghost btn--small" href={ exportHref }>
+						{ copy.export || '导出 CSV' }
+					</a>
+				</div>
+			</div>
 			{ activity.total > 0 ? (
 				<div className="pagination">
 					<div className="pagination__sizes" role="group" aria-label={ ( strings.pagination || {} ).perPage || '每页' }>

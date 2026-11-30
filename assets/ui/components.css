@@ -2033,37 +2033,13 @@
 	max-width: none;
 }
 
-/* Dialog bodies: a short list of consequences, and the host that a switch
- * notice is asking the operator to confirm. Both live inside .sakura-modal__card,
- * which already owns its spacing, so these only describe the shape of the
- * content. The list is a dot list rather than the bordered .dialog__list used
- * by confirm(): a prompt body has no fieldset around it to sit inside. */
-.sakura-admin .sakura-modal__card .dialog__list {
-	margin: 0;
-	padding: 0;
-	list-style: none;
-	display: grid;
-	gap: var(--g-space-2);
-}
-
-.sakura-admin .sakura-modal__card .dialog__list li {
-	position: relative;
-	padding-left: 18px;
-	color: var(--g-ink);
-	font-size: var(--g-fs-body);
-	line-height: var(--g-lh-body);
-}
-
-.sakura-admin .sakura-modal__card .dialog__list li::before {
-	content: "";
-	position: absolute;
-	left: 2px;
-	top: 0.62em;
-	width: 5px;
-	height: 5px;
-	border-radius: 50%;
-	background: var(--g-accent);
-}
+/* The dialog object list uses the shared .dialog__list panel described in
+ * 03-后台UI §825: a pale-pink note with dashed row separators. A dot-marker
+ * variant used to override it here and won on specificity, which put an accent
+ * bullet in front of every object name — the spec never asked for that, and it
+ * also stripped the panel's own spacing. Removed rather than re-tuned: neither
+ * Dialog (portalled to <body>) nor Prompt (which renders no list at all) is the
+ * "body without a fieldset" the old comment described. */
 
 /* Switch notice: ordered consequences. The number sits in its own 26px
  * column so the text never touches the badge or the card edge (the card
@@ -3581,4 +3557,20 @@ html.sakura-media-open {
 	.sakura-admin .monitor-fields {
 		grid-template-columns: minmax(0, 1fr);
 	}
+}
+
+/* The shared .dialog__list carries its own 26px side margins because it sits
+ * inside .dialog__body, which owns that inset. A Dialog portals straight into
+ * .sakura-modal__card, and that card already pads 26px — so the same margin
+ * doubled the inset to 52px and the note read as a narrower block floating
+ * inside the card. Zero the sides here; the card is the box. */
+.sakura-admin .sakura-modal__card > .dialog__list {
+	margin-left: 0;
+	margin-right: 0;
+}
+
+/* Same idea for the consequence note when it follows that list directly. */
+.sakura-admin .sakura-modal__card > .dialog__note {
+	margin-left: 0;
+	margin-right: 0;
 }

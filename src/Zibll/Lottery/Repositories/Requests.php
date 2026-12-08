@@ -313,7 +313,7 @@ final class Requests {
 			)
 		);
 
-		// The /lucky records box asks for the newest four rows on every page view
+		// The lottery records box asks for the newest four rows on every page view
 		// and only needs the total to decide whether to show "view all". A short
 		// first page is the whole list, so the COUNT(*) query would be redundant.
 		if ( 1 === $page && $per_page > 0 && count( $items ) < $per_page ) {

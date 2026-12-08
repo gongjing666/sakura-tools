@@ -1,6 +1,6 @@
 <?php
 /**
- * Visitor-facing labels shared by /lucky and the user-center lottery tab.
+ * Visitor-facing labels shared by the lottery page and the user-center tab.
  *
  * One source for game names, prize-type names, award statuses and the amount
  * strings derived from a stored request row. Keeping them here means the two

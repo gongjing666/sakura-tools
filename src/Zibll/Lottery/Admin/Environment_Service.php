@@ -22,7 +22,6 @@ namespace Sakura\ImageOptimizer\Zibll\Lottery\Admin;
 use Sakura\ImageOptimizer\Zibll\License;
 use Sakura\ImageOptimizer\Zibll\Lottery\Context;
 use Sakura\ImageOptimizer\Zibll\Lottery\Lifecycle;
-use Sakura\ImageOptimizer\Zibll\Lottery\Module;
 use Sakura\ImageOptimizer\Zibll\Lottery\Frontend\Page;
 use Sakura\ImageOptimizer\Zibll\Lottery\Schema;
 use Sakura\ImageOptimizer\Zibll\Lottery\Services\Audit_Service;
@@ -37,7 +36,7 @@ final class Environment_Service {
 	/**
 	 * Steps the repair endpoint accepts.
 	 */
-	public const STEPS = array( 'all', 'tables', 'option', 'cron', 'rewrite', 'page' );
+	public const STEPS = array( 'all', 'tables', 'option', 'cron', 'page' );
 
 	/**
 	 * Database handle.
@@ -198,29 +197,24 @@ final class Environment_Service {
 			'fix'   => $next > 0 ? '' : 'cron',
 		);
 
-		$permalinks  = (string) get_option( 'permalink_structure', '' );
-		$page_id     = Page::page_id();
-		$page_url    = $page_id > 0 ? (string) get_permalink( $page_id ) : '';
-		$page_path   = '' !== $page_url ? (string) wp_parse_url( $page_url, PHP_URL_PATH ) : '';
-		$template    = $page_id > 0 ? (string) get_page_template_slug( $page_id ) : '';
-		$page_ok     = $page_id > 0 && in_array( $template, array( Page::TEMPLATE, Page::LEGACY_TEMPLATE ), true );
-		$rows[]      = array(
+		$page_id   = Page::page_id();
+		$page_url  = $page_id > 0 ? (string) get_permalink( $page_id ) : '';
+		$page_path = '' !== $page_url ? (string) wp_parse_url( $page_url, PHP_URL_PATH ) : '';
+		$template  = $page_id > 0 ? (string) get_page_template_slug( $page_id ) : '';
+		$page_ok   = $page_id > 0 && in_array( $template, array( Page::TEMPLATE, Page::LEGACY_TEMPLATE ), true );
+		$rows[]    = array(
 			'key'   => 'entry',
-			'label' => __( '前台入口', 'sakura-imgopt' ),
-			'value' => '' === $permalinks
-				? __( '固定链接未开启', 'sakura-imgopt' )
+			'label' => __( '抽奖页面', 'sakura-imgopt' ),
+			'value' => $page_id > 0
+				? ( '' !== $page_path ? $page_path : sprintf( /* translators: %d: page id. */ __( '页面 #%d', 'sakura-imgopt' ), $page_id ) )
+				: __( '未创建', 'sakura-imgopt' ),
+			'tone'  => $page_ok ? 'ok' : 'warn',
+			'note'  => $page_ok
+				? __( '页面模板已接管：主题只输出页头和页脚，页面标题、文章盒子、侧栏和评论都不会包住抽奖。', 'sakura-imgopt' )
 				: ( $page_id > 0
-					? ( '' !== $page_path ? $page_path : sprintf( /* translators: %d: page id. */ __( '页面 #%d', 'sakura-imgopt' ), $page_id ) )
-					: '/lucky' ),
-			'tone'  => '' === $permalinks ? 'warn' : ( $page_ok ? 'ok' : 'warn' ),
-			'note'  => '' === $permalinks
-				? __( '站点使用朴素固定链接，/lucky 无法解析；请先在「设置 → 固定链接」里选择一种结构。', 'sakura-imgopt' )
-				: ( $page_ok
-					? __( '独立页 + 抽奖模板：主题只输出页头和页脚，页面标题、文章盒子、侧栏和评论都不会包住抽奖。', 'sakura-imgopt' )
-					: ( $page_id > 0
-						? __( '页面存在但模板不是「抽奖中心（沉浸式）」；点修复会写回模板并补上短代码。', 'sakura-imgopt' )
-						: __( '当前使用 /lucky 路由；创建独立页后可进菜单、可被 SEO 收录，/lucky 会 301 到该页。', 'sakura-imgopt' ) ) ),
-			'fix'   => '' !== $permalinks && ! $page_ok ? 'page' : '',
+					? __( '页面存在但模板不是「抽奖中心（沉浸式）」；请在页面编辑器的「模板」里选择它，或点修复写回。', 'sakura-imgopt' )
+					: __( '还没有使用「抽奖中心（沉浸式）」模板的页面；新建页面时在「模板」里选择该模板，或点修复自动创建。', 'sakura-imgopt' ) ),
+			'fix'   => $page_ok ? '' : 'page',
 		);
 
 		$functions = array( 'zibpay_get_user_points', 'zibpay_get_user_balance', 'zibpay_update_user_points', 'zibpay_update_user_balance' );
@@ -414,11 +408,6 @@ final class Environment_Service {
 					Lifecycle::schedule();
 					break;
 
-				case 'rewrite':
-					Page::flush();
-					update_option( Module::REWRITE_OPTION, Page::owns_route() ? 'page' : 'route', false );
-					break;
-
 				case 'page':
 					if ( Page::ensure_page() < 1 ) {
 						return new \WP_Error(
@@ -427,11 +416,6 @@ final class Environment_Service {
 							array( 'status' => 500 )
 						);
 					}
-					/*
-					 * 本请求的 init 早于建页，重写规则里还带着插件规则；交给下一次
-					 * 请求重写，避免把旧规则又写回数据库。
-					 */
-					Page::refresh_rewrites();
 					break;
 
 				case 'all':
@@ -442,7 +426,6 @@ final class Environment_Service {
 						return new \WP_Error( 'sakura_lottery_repair_failed', __( '修复未完成：建表仍然失败，请查看「最近错误」。', 'sakura-imgopt' ), array( 'status' => 500 ) );
 					}
 					Page::ensure_page();
-					Page::refresh_rewrites();
 					break;
 			}
 		} catch ( \Throwable $exception ) {

@@ -294,14 +294,14 @@ final class Center {
 	}
 
 	/**
-	 * Lottery entry permalink: the canonical page when one exists, else /lucky.
+	 * Lottery entry permalink: the page that carries the template, else the site home.
 	 *
 	 * @return string
 	 */
 	private static function entry_url(): string {
 		$url = Page::entry_url();
 
-		return '' !== $url ? $url : home_url( '/lucky/' );
+		return '' !== $url ? $url : home_url( '/' );
 	}
 
 	/**

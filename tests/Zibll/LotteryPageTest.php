@@ -11,7 +11,7 @@ use PHPUnit\Framework\TestCase;
 use Sakura\ImageOptimizer\Zibll\Lottery\Frontend\Page;
 
 /**
- * Covers the page template that replaced the bare /lucky route.
+ * Covers the page template that replaced the old /lucky route.
  */
 final class LotteryPageTest extends TestCase {
 
@@ -57,7 +57,7 @@ final class LotteryPageTest extends TestCase {
 	 * @return void
 	 */
 	public function test_page_template_is_offered_to_the_editor(): void {
-		// WordPress passes the inspected post object as the third filter argument.
+		// WordPress passes the inspected post as the third filter argument.
 		$templates = Page::templates( array( 'pages/forums.php' => 'Forum' ), null, (object) array( 'ID' => 12 ) );
 
 		self::assertArrayHasKey( 'pages/forums.php', $templates );
@@ -71,8 +71,8 @@ final class LotteryPageTest extends TestCase {
 	 * @return void
 	 */
 	public function test_template_include_swaps_the_theme_template(): void {
-		$GLOBALS['sakura_test_is_page']     = true;
-		$GLOBALS['sakura_test_queried_id']  = 12;
+		$GLOBALS['sakura_test_is_page']           = true;
+		$GLOBALS['sakura_test_queried_id']        = 12;
 		$GLOBALS['sakura_test_page_templates'][12] = Page::TEMPLATE;
 
 		self::assertSame(
@@ -87,8 +87,8 @@ final class LotteryPageTest extends TestCase {
 	 * @return void
 	 */
 	public function test_retired_template_slug_is_honoured(): void {
-		$GLOBALS['sakura_test_is_page']     = true;
-		$GLOBALS['sakura_test_queried_id']  = 12;
+		$GLOBALS['sakura_test_is_page']           = true;
+		$GLOBALS['sakura_test_queried_id']        = 12;
 		$GLOBALS['sakura_test_page_templates'][12] = Page::LEGACY_TEMPLATE;
 
 		self::assertSame(
@@ -103,11 +103,29 @@ final class LotteryPageTest extends TestCase {
 	 * @return void
 	 */
 	public function test_template_include_keeps_other_pages(): void {
-		$GLOBALS['sakura_test_is_page']     = true;
-		$GLOBALS['sakura_test_queried_id']  = 12;
+		$GLOBALS['sakura_test_is_page']           = true;
+		$GLOBALS['sakura_test_queried_id']        = 12;
 		$GLOBALS['sakura_test_page_templates'][12] = 'pages/forums.php';
 
 		self::assertSame( '/theme/page.php', Page::template_include( '/theme/page.php' ) );
+	}
+
+	/**
+	 * The entry is detected only through the page template.
+	 *
+	 * @return void
+	 */
+	public function test_is_entry_follows_the_page_template(): void {
+		self::assertFalse( Page::is_entry() );
+
+		$GLOBALS['sakura_test_queried_id']        = 12;
+		$GLOBALS['sakura_test_page_templates'][12] = Page::TEMPLATE;
+
+		self::assertTrue( Page::is_entry() );
+
+		$GLOBALS['sakura_test_page_templates'][12] = 'pages/forums.php';
+
+		self::assertFalse( Page::is_entry() );
 	}
 
 	/**
@@ -116,10 +134,10 @@ final class LotteryPageTest extends TestCase {
 	 * @return void
 	 */
 	public function test_maybe_adopt_takes_over_a_template_page(): void {
-		$GLOBALS['sakura_test_get_posts']       = array( 99 );
-		$GLOBALS['sakura_test_post_status'][99] = 'publish';
-		$GLOBALS['sakura_test_post_types'][99]  = 'page';
-		$GLOBALS['sakura_test_can']             = true;
+		$GLOBALS['sakura_test_get_posts']        = array( 99 );
+		$GLOBALS['sakura_test_post_status'][99]  = 'publish';
+		$GLOBALS['sakura_test_post_types'][99]   = 'page';
+		$GLOBALS['sakura_test_can']              = true;
 
 		Page::maybe_adopt();
 
@@ -133,40 +151,37 @@ final class LotteryPageTest extends TestCase {
 	 * @return void
 	 */
 	public function test_page_id_does_not_scan_on_its_own(): void {
-		$GLOBALS['sakura_test_get_posts']       = array( 99 );
-		$GLOBALS['sakura_test_post_status'][99] = 'publish';
-		$GLOBALS['sakura_test_post_types'][99]  = 'page';
+		$GLOBALS['sakura_test_get_posts']        = array( 99 );
+		$GLOBALS['sakura_test_post_status'][99]  = 'publish';
+		$GLOBALS['sakura_test_post_types'][99]   = 'page';
 
 		self::assertSame( 0, Page::page_id() );
 	}
 
 	/**
-	 * Without a page the entry stays on the /lucky route.
+	 * The saved page id resolves to its permalink for plugin links.
 	 *
 	 * @return void
 	 */
-	public function test_no_page_means_no_entry_url(): void {
-		self::assertSame( 0, Page::page_id() );
-		self::assertSame( '', Page::entry_url() );
-		self::assertFalse( Page::owns_route() );
-	}
-
-	/**
-	 * A page stored in the historical /lucky slot takes over the route.
-	 *
-	 * @return void
-	 */
-	public function test_owns_route_only_for_the_historical_slug(): void {
+	public function test_entry_url_uses_the_saved_page(): void {
 		$GLOBALS['sakura_test_options'][ Page::OPTION ] = 99;
 		$GLOBALS['sakura_test_post_status'][99]         = 'publish';
 		$GLOBALS['sakura_test_post_types'][99]          = 'page';
-		$GLOBALS['sakura_test_permalinks'][99]          = 'https://example.test/lucky/';
+		$GLOBALS['sakura_test_permalinks'][99]          = 'https://example.test/lucky';
 
-		self::assertSame( '/lucky/', Page::route_path() );
-		self::assertTrue( Page::owns_route() );
+		self::assertSame( 'https://example.test/lucky', Page::entry_url() );
+	}
 
-		$GLOBALS['sakura_test_permalinks'][99] = 'https://example.test/choujiang/';
+	/**
+	 * The removed /lucky rewrite marker is consumed once.
+	 *
+	 * @return void
+	 */
+	public function test_legacy_route_marker_is_dropped(): void {
+		$GLOBALS['sakura_test_options']['sakura_lottery_rewrite_version'] = 'page';
 
-		self::assertFalse( Page::owns_route() );
+		Page::maybe_drop_legacy_route();
+
+		self::assertArrayNotHasKey( 'sakura_lottery_rewrite_version', $GLOBALS['sakura_test_options'] );
 	}
 }

@@ -93,7 +93,7 @@ final class Prizes {
 	/**
 	 * Active pool items for several games in one query.
 	 *
-	 * The /lucky page shows the wheel and the scratch card together. Both read
+	 * The lottery page shows the wheel and the scratch card together. Both read
 	 * the same shared pool and differ only by `audience`, so a single query plus
 	 * an in-PHP split replaces one query per game.
 	 *

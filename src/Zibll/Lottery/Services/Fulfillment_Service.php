@@ -830,7 +830,7 @@ final class Fulfillment_Service {
 			);
 		}
 
-		$url     = function_exists( 'zib_get_user_center_url' ) ? (string) zib_get_user_center_url( 'lottery' ) : ( \Sakura\ImageOptimizer\Zibll\Lottery\Frontend\Page::entry_url() ?: home_url( '/lucky/' ) );
+		$url     = function_exists( 'zib_get_user_center_url' ) ? (string) zib_get_user_center_url( 'lottery' ) : ( \Sakura\ImageOptimizer\Zibll\Lottery\Frontend\Page::entry_url() ?: home_url( '/' ) );
 		$lines[] = '<a href="' . esc_url( $url ) . '">' . esc_html__( '查看我的抽奖中心', 'sakura-imgopt' ) . '</a>';
 
 		Theme_Message::send( $user_id, __( '你的虚拟奖品已发放', 'sakura-imgopt' ), implode( '<br>', $lines ) );

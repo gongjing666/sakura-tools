@@ -89,7 +89,7 @@ docs/                   文档（不进发布包）
 
 **数据落在哪**：41 张自定义表、`Sync\Schema` / `UserFiles\Schema` / `S3\Upload_Metrics` / `S3\Delete_Jobs` / `S3\Url_Rewrite_Repository` 等 Schema 类。option 前缀 `sakura_imgopt_`，UserFiles 用 `sufm_`。表名一律走各 Schema 的 `table()`，不手拼。
 
-**前台入口六处**：`fast-search.php`、`UserFiles\Module::register_frontend()`（挂 `after_setup_theme`，此时主题 helper 才存在）、`Space_Panel::register()`、`Zibll\Lottery\Frontend\Page`（抽奖主页：插件注册的页面模板 `sakura-lottery-center.php` + 短代码 `[sakura_lottery]`，页面 id 存 `sakura_lottery_page_id`；主题只输出 header/footer）、`Zibll\Lottery\Module::maybe_render_center()`（没有页面时的 `/lucky` 路由兜底：同一套 React 岛 + `assets/frontend/lottery.js/.css`，数据走 `sakura-tools/v1/lottery/*`）、`Zibll\Lottery\Frontend\Center`（用户中心「我的服务 → 抽奖中心」页签：PHP 首屏 + `assets/frontend/lottery-center.css/.js`，分页走 `lottery/center/rows`）。页面模板/短代码/路由三者怎么让位，见 `docs/开发规则/02-新增功能.md` §13。
+**前台入口五处**：`fast-search.php`、`UserFiles\Module::register_frontend()`（挂 `after_setup_theme`，此时主题 helper 才存在）、`Space_Panel::register()`、`Zibll\Lottery\Frontend\Page`（抽奖页：插件注册的页面模板 `sakura-lottery-center.php`，站点自建页面并在编辑器里选它；页面 id 存 `sakura_lottery_page_id`，主题只输出 header/footer，资源为 `assets/frontend/lottery.js/.css`，数据走 `sakura-tools/v1/lottery/*`）、`Zibll\Lottery\Frontend\Center`（用户中心「我的服务 → 抽奖中心」页签：PHP 首屏 + `assets/frontend/lottery-center.css/.js`，分页走 `lottery/center/rows`）。**没有插件私有路由和短代码**，旧 `/lucky` 重写规则的清理见 `docs/开发规则/02-新增功能.md` §13。
 
 ## 3. 十条铁律（摘要，原文与理由见 `00-索引.md`）
 

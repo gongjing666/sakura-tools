@@ -202,7 +202,7 @@ final class LotteryAdminTest extends TestCase {
 	 * @return void
 	 */
 	public function test_environment_repair_steps_are_closed(): void {
-		self::assertSame( array( 'all', 'tables', 'option', 'cron', 'rewrite', 'page' ), Environment_Service::STEPS );
+		self::assertSame( array( 'all', 'tables', 'option', 'cron', 'page' ), Environment_Service::STEPS );
 	}
 
 	/**

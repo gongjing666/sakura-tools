@@ -34,7 +34,7 @@ $all_html   = (string) ( $all['html'] ?? '' );
 $wins_html  = (string) ( $wins['html'] ?? '' );
 $all_pager  = (string) ( $all['pager'] ?? '' );
 $wins_pager = (string) ( $wins['pager'] ?? '' );
-$lucky_url  = (string) ( $center_url['lucky'] ?? home_url( '/lucky/' ) );
+$lucky_url  = (string) ( $center_url['lucky'] ?? home_url( '/' ) );
 ?>
 <div class="sakura-lottery-center" id="sakura-lottery-center">
 	<section class="slc-hero" aria-label="<?php esc_attr_e( '抽奖中心', 'sakura-imgopt' ); ?>">

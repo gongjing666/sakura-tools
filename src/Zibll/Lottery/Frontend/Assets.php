@@ -2,9 +2,9 @@
 /**
  * Front-of-site assets for the lottery page.
  *
- * One stylesheet and one bundle, enqueued only when /lucky renders. The bundle
- * is built by bin/build-ui.mjs from assets/frontend/src and committed, like the
- * admin bundle.
+ * One stylesheet and one bundle, enqueued only when a page uses the lottery
+ * template. The bundle is built by bin/build-ui.mjs from assets/frontend/src
+ * and committed, like the admin bundle.
  *
  * @package Sakura\ImageOptimizer
  */
@@ -66,7 +66,7 @@ final class Assets {
 	/**
 	 * Enqueue the user-center tab stack.
 	 *
-	 * Intentionally separate from the /lucky bundle: this tab is rendered by
+	 * Intentionally separate from the front-page bundle: this tab is rendered by
 	 * PHP and only needs its small pagination/copy/claim helper, not the games.
 	 *
 	 * @return void

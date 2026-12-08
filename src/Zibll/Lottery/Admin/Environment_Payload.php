@@ -68,7 +68,7 @@ final class Environment_Payload {
 					array(
 						'key'     => 'all',
 						'label'   => __( '一键修复', 'sakura-imgopt' ),
-						'hint'    => __( '建表 + 补设置 + 建活动 + 排队列 + 建抽奖页 + 刷重写规则', 'sakura-imgopt' ),
+						'hint'    => __( '建表 + 补设置 + 建活动 + 排队列 + 建抽奖页', 'sakura-imgopt' ),
 						'variant' => 'primary',
 					),
 					array(
@@ -87,20 +87,15 @@ final class Environment_Payload {
 						'hint'  => __( '每小时处理一次待发奖品', 'sakura-imgopt' ),
 					),
 					array(
-						'key'   => 'rewrite',
-						'label' => __( '刷新前台入口', 'sakura-imgopt' ),
-						'hint'  => __( '按当前入口（独立页或 /lucky 路由）重写规则', 'sakura-imgopt' ),
-					),
-					array(
 						'key'   => 'page',
 						'label' => __( '创建抽奖页面', 'sakura-imgopt' ),
-						'hint'  => __( '新建「幸运游乐场」独立页并套用抽奖模板；已在用的页面会被接管，不覆盖标题与内容', 'sakura-imgopt' ),
+						'hint'  => __( '新建「幸运游乐场」页并套用「抽奖中心（沉浸式）」模板；已经在用的页面会被接管，不覆盖标题与内容', 'sakura-imgopt' ),
 					),
 				),
 				'notes'       => array(
 					__( '检测到旧插件抽奖表时，所有修复都会被拒绝：先按切换手册完成 16 表改名。', 'sakura-imgopt' ),
 					__( '修复动作会写入审计日志，可以在「审计日志」里查到。', 'sakura-imgopt' ),
-					__( '独立页可进导航菜单、有自己的标题与固定链接；页面里也可以改用短代码 [sakura_lottery] 嵌入。', 'sakura-imgopt' ),
+					__( '抽奖页由「抽奖中心（沉浸式）」页面模板提供：新建页面时在「模板」里选择它，再放进导航菜单即可。', 'sakura-imgopt' ),
 				),
 			),
 		);
@@ -138,7 +133,7 @@ final class Environment_Payload {
 				'repaired'     => __( '修复动作已执行，下面是重新检测的结果。', 'sakura-imgopt' ),
 				'failed'       => __( '操作失败，请稍后重试。', 'sakura-imgopt' ),
 				'confirmTitle' => __( '执行修复动作？', 'sakura-imgopt' ),
-				'confirmBody'  => __( '修复只做加法：建表、补设置、排发奖队列、建抽奖页、刷新重写规则；不会删表或覆盖已保存的值。', 'sakura-imgopt' ),
+				'confirmBody'  => __( '修复只做加法：建表、补设置、排发奖队列、建抽奖页；不会删表或覆盖已保存的值。', 'sakura-imgopt' ),
 				'confirm'      => __( '执行', 'sakura-imgopt' ),
 				'cancel'       => __( '取消', 'sakura-imgopt' ),
 				'ok'           => __( '通过', 'sakura-imgopt' ),
@@ -184,7 +179,7 @@ final class Environment_Payload {
 			'tab'      => 'environment',
 			'eyebrow'  => __( '子比抽奖中心 / 环境自检', 'sakura-imgopt' ),
 			'title'    => __( '环境自检', 'sakura-imgopt' ),
-			'lede'     => __( '先确认依赖是否就绪：16 张数据表与存储引擎、抽奖设置、活动与快照、发奖队列、前台入口、子比资产函数、主题卡密表与 Redis 限流。缺项可以在本页直接修复。', 'sakura-imgopt' ),
+			'lede'     => __( '先确认依赖是否就绪：16 张数据表与存储引擎、抽奖设置、活动与快照、发奖队列、抽奖页面、子比资产函数、主题卡密表与 Redis 限流。缺项可以在本页直接修复。', 'sakura-imgopt' ),
 			'island'   => true,
 			'skeleton' => array( 'cards' => array( 'env-checks', 'env-versions', 'env-repair' ) ),
 		);

@@ -2,9 +2,9 @@
 /**
  * Front-of-site lottery page state.
  *
- * One builder produces the bootstrap printed into the /lucky shell and the
- * GET /lottery/page response, so the first paint and a REST refresh can never
- * disagree. It is the only place that turns repositories/settings into the
+ * One builder produces the bootstrap printed into the lottery page shell and
+ * the GET /lottery/page response, so the first paint and a REST refresh can
+ * never disagree. It is the only place that turns repositories/settings into the
  * camel-free public shape the React island consumes.
  *
  * @package Sakura\ImageOptimizer
@@ -93,8 +93,8 @@ final class State {
 			// page that was just rendered already carries the same data.
 			'served_at'   => (int) round( microtime( true ) * 1000 ),
 			'page'        => array(
-				// The /lucky rewrite has no queried post, so a fixed title keeps the
-				// intro stable instead of inheriting whichever post is global.
+				// The page template does not print the page title, so a fixed title
+				// keeps the intro stable instead of inheriting whichever post is global.
 				'title' => __( '幸运游乐场', 'sakura-imgopt' ),
 				'width' => $this->page_width(),
 			),

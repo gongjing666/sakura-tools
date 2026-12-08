@@ -1,28 +1,27 @@
 <?php
 /**
- * Lottery front entry as a real WordPress page.
+ * Lottery front entry: a WordPress page using a plugin-owned page template.
  *
- * The original entry was a bare rewrite: /lucky answered with a
- * template_redirect shell, so the lottery had no page behind it. That worked,
- * but the request resolved as the blog home (body class `home`, `is_home()`
- * true), which made the theme apply its home-page chrome to the lottery and
- * left no editable, linkable, indexable page for menus and SEO.
+ * The entry used to be a bare rewrite (/lucky answered with a template_redirect
+ * shell) and, for one beta, also a `[sakura_lottery]` shortcode. Both are gone:
+ * the lottery is now an ordinary page that the site owner creates and assigns
+ * the "抽奖中心（沉浸式）" template to, exactly like any other WordPress page.
  *
- * This class makes the lottery a first-class page:
+ * This class owns the three pieces that still need code:
  *
- * - a page template (`sakura-lottery-center.php`) registered by the plugin via
- *   `theme_page_templates` and resolved by `template_include`, so the island is
- *   rendered exactly like the old shell (theme header + footer only) and page.php
- *   never wraps it in its title header, article box, sidebar or comments;
- * - a `[sakura_lottery]` shortcode for themes or pages that prefer embedding
- *   the island inside normal page content;
- * - one canonical page per site (`sakura_lottery_page_id`), created by the
- *   environment repair action or adopted from a page that already carries the
- *   template (including the retired `zse-lottery-center.php` slug).
+ * - the page template itself (`sakura-lottery-center.php`), registered through
+ *   `theme_page_templates` and resolved through `template_include`, so page.php
+ *   never wraps the island in its title header, article box, sidebar or
+ *   comments — the theme prints only its header and footer;
+ * - asset loading, but only on a page that actually uses the template;
+ * - discovery of that page (`sakura_lottery_page_id`), used for the environment
+ *   check, the repair action and the links the plugin sends (user center,
+ *   fulfillment messages). A page created by the retired Site Enhance plugin
+ *   (`zse-lottery-center.php`) is adopted and re-stamped with the new template.
  *
- * The /lucky rewrite stays as the fallback while no page exists, and the route
- * redirects to the page once one does. When the page itself lives at /lucky the
- * route yields to WordPress' page rewrite instead of shadowing it.
+ * Routes removed: the old rewrite rule is deleted from the stored rules once
+ * (`sakura_lottery_rewrite_version` is the marker), so /lucky resolves through
+ * WordPress' ordinary page rewrite from then on.
  *
  * @package Sakura\ImageOptimizer
  */
@@ -32,11 +31,10 @@ declare(strict_types=1);
 namespace Sakura\ImageOptimizer\Zibll\Lottery\Frontend;
 
 use Sakura\ImageOptimizer\Support\Hook_Loader;
-use Sakura\ImageOptimizer\Zibll\Lottery\Module;
 use WP_Post;
 
 /**
- * Registers the page template, the shortcode and the canonical page.
+ * Registers the page template and finds the page that uses it.
  */
 final class Page {
 
@@ -51,19 +49,20 @@ final class Page {
 	public const LEGACY_TEMPLATE = 'zse-lottery-center.php';
 
 	/**
-	 * Shortcode tag.
-	 */
-	public const SHORTCODE = 'sakura_lottery';
-
-	/**
 	 * Option holding the canonical page id.
 	 */
 	public const OPTION = 'sakura_lottery_page_id';
 
 	/**
-	 * Preferred page slug, which keeps the historical /lucky URL.
+	 * Preferred page slug; also the historical /lucky URL.
 	 */
 	public const SLUG = 'lucky';
+
+	/**
+	 * Marker left by the removed /lucky rewrite; its presence means the stored
+	 * rewrite rules still contain the plugin rule and must be rebuilt once.
+	 */
+	private const LEGACY_ROUTE_OPTION = 'sakura_lottery_rewrite_version';
 
 	/**
 	 * Transient marking "no template page found", so admin requests do not run
@@ -88,8 +87,8 @@ final class Page {
 		$hooks->add_filter( 'theme_page_templates', array( __CLASS__, 'templates' ), 10, 3 );
 		$hooks->add_filter( 'template_include', array( __CLASS__, 'template_include' ) );
 		$hooks->add_filter( 'body_class', array( __CLASS__, 'body_class' ) );
-		$hooks->add_action( 'init', array( __CLASS__, 'register_shortcode' ) );
 		$hooks->add_action( 'wp_enqueue_scripts', array( __CLASS__, 'maybe_enqueue' ) );
+		$hooks->add_action( 'admin_init', array( __CLASS__, 'maybe_drop_legacy_route' ) );
 		$hooks->add_action( 'admin_init', array( __CLASS__, 'maybe_adopt' ) );
 	}
 
@@ -98,7 +97,7 @@ final class Page {
 	 *
 	 * @param array<string,string> $templates Registered page templates.
 	 * @param mixed                $theme     Theme object (unused).
-	 * @param mixed                $post      Post being edited (unused).
+	 * @param mixed                $post      Post being inspected (unused).
 	 * @return array<string,string>
 	 */
 	public static function templates( array $templates, $theme = null, $post = null ): array {
@@ -130,40 +129,7 @@ final class Page {
 	}
 
 	/**
-	 * Register `[sakura_lottery]`.
-	 *
-	 * @return void
-	 */
-	public static function register_shortcode(): void {
-		if ( function_exists( 'add_shortcode' ) ) {
-			add_shortcode( self::SHORTCODE, array( __CLASS__, 'shortcode' ) );
-		}
-	}
-
-	/**
-	 * Shortcode output: the same shell the template prints, without header/footer.
-	 *
-	 * @return string
-	 */
-	public static function shortcode(): string {
-		static $printed = false;
-
-		if ( $printed ) {
-			return '';
-		}
-
-		$printed = true;
-
-		self::maybe_enqueue();
-
-		ob_start();
-		require SAKURA_TOOLS_PATH . 'includes/views/lottery-shell.php';
-
-		return (string) ob_get_clean();
-	}
-
-	/**
-	 * Enqueue the island only on the entry screen.
+	 * Enqueue the island only on a page assigned to the lottery template.
 	 *
 	 * @return void
 	 */
@@ -176,28 +142,16 @@ final class Page {
 	}
 
 	/**
-	 * Whether the current request renders the lottery island.
+	 * Whether the current request is a page using the lottery template.
 	 *
 	 * @return bool
 	 */
 	public static function is_entry(): bool {
-		if ( function_exists( 'get_query_var' ) && get_query_var( Module::QUERY_VAR ) ) {
-			return true;
-		}
-
-		if ( function_exists( 'is_page_template' ) && ( is_page_template( self::TEMPLATE ) || is_page_template( self::LEGACY_TEMPLATE ) ) ) {
-			return true;
-		}
-
-		if ( ! function_exists( 'is_singular' ) || ! is_singular() ) {
+		if ( ! function_exists( 'is_page_template' ) ) {
 			return false;
 		}
 
-		$post = get_post();
-
-		return $post instanceof WP_Post
-			&& function_exists( 'has_shortcode' )
-			&& has_shortcode( (string) $post->post_content, self::SHORTCODE );
+		return is_page_template( self::TEMPLATE ) || is_page_template( self::LEGACY_TEMPLATE );
 	}
 
 	/**
@@ -217,20 +171,15 @@ final class Page {
 
 		$classes[] = 'sakura-lottery-page-body';
 
-		if ( is_page_template( self::TEMPLATE ) || is_page_template( self::LEGACY_TEMPLATE ) ) {
-			$classes[] = 'sakura-lottery-template-body';
-		}
-
 		return array_values( array_unique( $classes ) );
 	}
 
 	/**
-	 * Canonical lottery page id, 0 when the site still uses the route.
+	 * Canonical lottery page id, 0 when no page uses the template yet.
 	 *
 	 * Reads the saved id only: a page scan on every front-end request would run
-	 * a meta query on sites that never create a page. Adoption and creation go
-	 * through ensure_page(), which the environment repair action and the
-	 * admin-only maybe_adopt() call.
+	 * a meta query on sites that never assigned the template. Discovery and
+	 * creation go through maybe_adopt() and ensure_page().
 	 *
 	 * @return int
 	 */
@@ -249,10 +198,9 @@ final class Page {
 	/**
 	 * Adopt a page that already carries the template, once per admin visit.
 	 *
-	 * Upgrading an install that used the retired plugin kept its page (id, menu
-	 * entries, analytics); picking it up here means the first admin request
-	 * after the upgrade switches the entry to that page without a manual step.
-	 * Bounded to managers and to installs without a stored id.
+	 * Keeps the retired plugin's page id, menu entries and analytics; bounded to
+	 * managers, to installs without a stored id, and to one meta query per hour
+	 * when there is nothing to adopt.
 	 *
 	 * @return void
 	 */
@@ -281,15 +229,14 @@ final class Page {
 		self::stamp( $adopted );
 		update_option( self::OPTION, $adopted, false );
 		self::$resolved = $adopted;
-		self::refresh_rewrites();
 	}
 
 	/**
-	 * Create or repair the canonical page.
+	 * Create or repair the page that carries the template.
 	 *
-	 * Adopts an existing page (template page or /lucky page) before creating a
-	 * new one, so upgrading an install that already had the retired plugin's
-	 * page keeps its id, menu links and analytics history.
+	 * Adopts the retired plugin's page when it still exists, otherwise creates a
+	 * published page at /lucky. Used by the environment repair action; sites
+	 * that build the page by hand only need to pick the template in the editor.
 	 *
 	 * @return int Page id, 0 when WordPress cannot write pages.
 	 */
@@ -305,25 +252,13 @@ final class Page {
 		$adopted = self::find_template_page();
 
 		if ( $adopted > 0 ) {
-			delete_transient( self::MISS_TRANSIENT );
 			self::stamp( $adopted );
 			update_option( self::OPTION, $adopted, false );
+			delete_transient( self::MISS_TRANSIENT );
 			self::$resolved = $adopted;
-			self::refresh_rewrites();
+			self::flush();
 
 			return $adopted;
-		}
-
-		$existing = self::find_page_by_slug();
-
-		if ( $existing > 0 ) {
-			delete_transient( self::MISS_TRANSIENT );
-			self::stamp( $existing );
-			update_option( self::OPTION, $existing, false );
-			self::$resolved = $existing;
-			self::refresh_rewrites();
-
-			return $existing;
 		}
 
 		if ( ! function_exists( 'wp_insert_post' ) ) {
@@ -336,7 +271,6 @@ final class Page {
 				'post_status'    => 'publish',
 				'post_title'     => __( '幸运游乐场', 'sakura-imgopt' ),
 				'post_name'      => self::SLUG,
-				'post_content'   => '[' . self::SHORTCODE . ']',
 				'comment_status' => 'closed',
 				'ping_status'    => 'closed',
 				'meta_input'     => array( '_wp_page_template' => self::TEMPLATE ),
@@ -351,13 +285,13 @@ final class Page {
 		update_option( self::OPTION, (int) $created, false );
 		delete_transient( self::MISS_TRANSIENT );
 		self::$resolved = (int) $created;
-		self::refresh_rewrites();
+		self::flush();
 
 		return (int) $created;
 	}
 
 	/**
-	 * Canonical page permalink, empty when the site still uses the route.
+	 * Canonical page permalink, empty when no page uses the template yet.
 	 *
 	 * @return string
 	 */
@@ -374,38 +308,16 @@ final class Page {
 	}
 
 	/**
-	 * The historical route path, always `/lucky/`.
-	 *
-	 * @return string
-	 */
-	public static function route_path(): string {
-		return (string) wp_parse_url( home_url( '/lucky/' ), PHP_URL_PATH );
-	}
-
-	/**
-	 * Whether the canonical page owns the historical /lucky path.
-	 *
-	 * @return bool
-	 */
-	public static function owns_route(): bool {
-		$url = self::entry_url();
-
-		if ( '' === $url ) {
-			return false;
-		}
-
-		$page_path = (string) wp_parse_url( $url, PHP_URL_PATH );
-
-		return '' !== $page_path && untrailingslashit( $page_path ) === untrailingslashit( self::route_path() );
-	}
-
-	/**
-	 * Forget the cached resolution and refresh rewrite rules.
+	 * Forget the cached id and drop the removed /lucky rewrite rule.
 	 *
 	 * @return void
 	 */
 	public static function flush(): void {
 		self::$resolved = null;
+
+		if ( function_exists( 'delete_option' ) ) {
+			delete_option( self::LEGACY_ROUTE_OPTION );
+		}
 
 		if ( function_exists( 'flush_rewrite_rules' ) ) {
 			flush_rewrite_rules( false );
@@ -413,52 +325,45 @@ final class Page {
 	}
 
 	/**
-	 * Ask the next request to rebuild the rewrite rules.
+	 * Rebuild the stored rewrite rules once for installs that still carry the
+	 * removed /lucky rule.
 	 *
-	 * A page created during this request cannot be flushed now: the plugin's
-	 * /lucky rule was already queued at init (when the page did not exist yet)
-	 * and flushing would persist it again. Blanking the mode marker makes the
-	 * next init rebuild the rules in the new mode, without the stale rule.
+	 * The old rule pointed index.php at a query var this version no longer
+	 * handles; without a rebuild /lucky would render the blog home. The marker
+	 * is deleted before flushing so this runs once.
 	 *
 	 * @return void
 	 */
-	public static function refresh_rewrites(): void {
-		self::$resolved = null;
-
-		if ( function_exists( 'update_option' ) ) {
-			update_option( Module::REWRITE_OPTION, '', false );
+	public static function maybe_drop_legacy_route(): void {
+		if ( ! function_exists( 'get_option' ) ) {
+			return;
 		}
+
+		if ( false === get_option( self::LEGACY_ROUTE_OPTION, false ) ) {
+			return;
+		}
+
+		self::flush();
 	}
 
 	/**
-	 * Set the template (and a fallback shortcode) on an adopted page.
+	 * Set the template on an adopted page (and publish it when needed).
 	 *
 	 * @param int $id Page id.
 	 * @return void
 	 */
 	private static function stamp( int $id ): void {
-		if ( ! self::is_published_page( $id ) ) {
-			if ( function_exists( 'wp_update_post' ) ) {
-				wp_update_post(
-					array(
-						'ID'          => $id,
-						'post_status' => 'publish',
-					)
-				);
-			}
+		if ( ! self::is_published_page( $id ) && function_exists( 'wp_update_post' ) ) {
+			wp_update_post(
+				array(
+					'ID'          => $id,
+					'post_status' => 'publish',
+				)
+			);
 		}
 
 		if ( (string) get_page_template_slug( $id ) !== self::TEMPLATE && function_exists( 'update_post_meta' ) ) {
 			update_post_meta( $id, '_wp_page_template', self::TEMPLATE );
-		}
-
-		if ( function_exists( 'get_post_field' ) && function_exists( 'wp_update_post' ) && '' === trim( (string) get_post_field( 'post_content', $id ) ) ) {
-			wp_update_post(
-				array(
-					'ID'           => $id,
-					'post_content' => '[' . self::SHORTCODE . ']',
-				)
-			);
 		}
 	}
 
@@ -492,35 +397,6 @@ final class Page {
 		);
 
 		return isset( $ids[0] ) ? (int) $ids[0] : 0;
-	}
-
-	/**
-	 * The historical /lucky page, if a site already had one without the template.
-	 *
-	 * Only an empty page or a page already embedding the shortcode is adopted:
-	 * a site can legitimately own an unrelated page at /lucky, and hijacking it
-	 * (template + content rewrite) would be destructive.
-	 *
-	 * @return int
-	 */
-	private static function find_page_by_slug(): int {
-		if ( ! function_exists( 'get_page_by_path' ) ) {
-			return 0;
-		}
-
-		$page = get_page_by_path( self::SLUG, OBJECT, 'page' );
-
-		if ( ! $page instanceof WP_Post || 'publish' !== $page->post_status ) {
-			return 0;
-		}
-
-		$content = trim( (string) $page->post_content );
-
-		if ( '' !== $content && ! ( function_exists( 'has_shortcode' ) && has_shortcode( $content, self::SHORTCODE ) ) ) {
-			return 0;
-		}
-
-		return (int) $page->ID;
 	}
 
 	/**

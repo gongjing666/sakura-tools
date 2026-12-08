@@ -4,7 +4,7 @@ Tags: image optimization, webp, avif, imagick, media library
 Requires at least: 6.4
 Tested up to: 7.1.5
 Requires PHP: 8.2
-Stable tag: 1.32.2-beta-4
+Stable tag: 1.33.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -80,6 +80,16 @@ Access Key 和 Secret 会加密后存进数据库，页面和源码都不会显�
 插件目前没有接管这个跳转。等出现「既要防直链、又要保留购买校验」的需求时再研发，方向是在主题之前拦截下载请求，由插件代理输出或签发短时有效的预签名地址；若暂时需要这层保护，请关闭「上传后删除本地文件」，让文件保留在本地。
 
 == Changelog ==
+
+= 1.33.0 =
+
+* 新增：**抽奖前台改为 WordPress 页面模板**——插件注册 `sakura-lottery-center.php` 页面模板并接管渲染，站点页面（建议 slug `lucky`）就是入口；页面 id 存 `sakura_lottery_page_id`，环境自检新增「抽奖页面」检查与一次性修复。旧的 `/lucky` 重写规则与 `[sakura_lottery]` 短代码已删除。
+* 新增：**共用奖池明细多选与批量操作**——勾选/全选后可一次批量启用、停用或删除。启停走 `POST /pools/{game}/toggle-batch`，一个事务、一份概率快照、一条审计，仍受「至少保留一条可发奖」保护；删除只改浏览器草稿，保存奖池后才落库。弹窗 Esc 关闭也会把焦点还给触发按钮。
+* 修复：**登录态抽奖页被管理条顶出 32px**——`body.sakura-lottery-page-body.nav-fixed.admin-bar .header` 在 ≥783px 下改为 `top:32px`，页面内容与管理条重新对齐。
+* 修复：**卸载补全抽奖模块**——`Zibll\Lottery\Lifecycle::uninstall()` 现在无论是否勾选「删除数据」都会先清派生标记（`schema_error` / `rewrite_version`）、运行时瞬态（`runtime_ready` / `page_miss` / `innodb_ok` / `economics_report`）与预算分片钉；勾选删除数据时才 drop 全部 16 张表、设置与页面指针。页面本身作为内容保留，只移除 `_wp_page_template` 引用；`Uninstaller` 的瞬态前缀清扫也覆盖 `sakura_lottery_*`。
+* 调整：抽奖页前台资源只在页面模板命中时加载；没有页面 id 时链接回落到首页，不再依赖 `/lucky` 重写规则。
+* 升级注意：升级后到「子比抽奖中心 → 环境自检」点一次「抽奖页面」修复，或新建页面并在编辑器选择「抽奖中心（沉浸式）」模板。页面建议保留 slug `lucky`，原菜单/外链的 `/lucky/` 会由该页面承接；没有 `sakura_lottery_page_id` 的站点在修复前 `/lucky` 会 404。
+* 影响范围：抽奖前台入口与视图、共用奖池后台列表与 REST、卸载清理与文档；不改表结构与既有 option 键、钩子语义（新增 `sakura_lottery_page_id` 与 `rest.pools.toggleBatch`）。
 
 = 1.32.2 =
 

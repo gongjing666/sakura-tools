@@ -166,6 +166,151 @@ final class Migration_Service {
 	}
 
 	/**
+	 * Copy legacy per-game pools into the shared pool.
+	 *
+	 * The shared pool is the authoritative admin model. Older installs that
+	 * still draw from the wheel/scratch pools therefore need a one-time copy;
+	 * otherwise the admin shows an empty shared pool while the front end keeps
+	 * rendering the legacy pools through the fallback.
+	 *
+	 * Each legacy item keeps its own audience, weight and stock bucket. Copying
+	 * per game (rather than merging by prize name) preserves the old per-game
+	 * odds. The legacy pools are left untouched so the cutover can be rolled
+	 * back.
+	 *
+	 * @param bool $apply Write the copy. False only reports what would happen.
+	 * @return array<string,mixed>|WP_Error
+	 */
+	public function import_legacy_pools( bool $apply = false ) {
+		$campaign = $this->deps['pools']->campaign();
+		if ( ! $campaign ) {
+			return new WP_Error( 'migration_campaign_missing', __( '未找到 main 活动。', 'sakura-imgopt' ), array( 'status' => 404 ) );
+		}
+
+		$shared = $this->deps['pools']->items( (int) $campaign->id, 'shared' );
+		if ( $shared ) {
+			return new WP_Error( 'migration_shared_not_empty', __( '共用奖池已有条目，停止导入旧池，避免重复。', 'sakura-imgopt' ), array( 'status' => 409 ) );
+		}
+
+		$tables = $this->deps['schema']->tables();
+		$rows   = $this->deps['db']->get_results(
+			$this->deps['db']->prepare(
+				"SELECT i.*,p.game FROM {$tables['pool_items']} i JOIN {$tables['pools']} p ON p.id=i.pool_id WHERE p.campaign_id=%d AND p.game IN ('wheel','scratch') AND p.purpose='main' ORDER BY p.game ASC,i.sort_order ASC,i.id ASC",
+				(int) $campaign->id
+			)
+		);
+		if ( ! $rows ) {
+			return new WP_Error( 'migration_legacy_pools_empty', __( '没有可导入的旧轮盘/刮刮乐奖池。', 'sakura-imgopt' ), array( 'status' => 404 ) );
+		}
+
+		if ( ! $apply ) {
+			return array(
+				'legacy_items' => count( $rows ),
+				'apply'        => false,
+				'shared_pool'  => false,
+			);
+		}
+
+		$pool = $this->deps['pools']->pool( (int) $campaign->id, 'shared' );
+		if ( ! $pool ) {
+			$pool_id = $this->deps['db']->insert(
+				$tables['pools'],
+				array(
+					'campaign_id' => (int) $campaign->id,
+					'pool_key'    => 'shared_main',
+					'name'        => __( '共用奖池', 'sakura-imgopt' ),
+					'game'        => 'shared',
+					'purpose'     => 'main',
+					'status'      => 1,
+					'created_at'  => $this->deps['clock']->now(),
+					'updated_at'  => $this->deps['clock']->now(),
+				)
+			);
+			if ( false === $pool_id ) {
+				return new WP_Error( 'migration_shared_pool_failed', __( '无法创建共用奖池。', 'sakura-imgopt' ), array( 'status' => 500 ) );
+			}
+			$pool = $this->deps['pools']->pool( (int) $campaign->id, 'shared' );
+		}
+		if ( ! $pool ) {
+			return new WP_Error( 'migration_shared_pool_missing', __( '无法读取共用奖池。', 'sakura-imgopt' ), array( 'status' => 500 ) );
+		}
+
+		$map     = array();
+		$created = 0;
+		$skipped = 0;
+		$now     = $this->deps['clock']->now();
+		foreach ( $rows as $row ) {
+			$old_id = (int) $row->id;
+			$key    = (string) $row->item_key;
+			$exists = $this->deps['db']->get_var(
+				$this->deps['db']->prepare(
+					"SELECT id FROM {$tables['pool_items']} WHERE pool_id=%d AND item_key=%s LIMIT 1",
+					(int) $pool->id,
+					$key
+				)
+			);
+			if ( $exists ) {
+				$map[ $old_id ] = (int) $exists;
+				++$skipped;
+				continue;
+			}
+
+			$new_id = $this->deps['db']->insert(
+				$tables['pool_items'],
+				array(
+					'pool_id'            => (int) $pool->id,
+					'prize_catalog_id'   => (int) $row->prize_catalog_id,
+					'inventory_bucket_id' => null === $row->inventory_bucket_id ? null : (int) $row->inventory_bucket_id,
+					'item_key'           => $key,
+					'audience'           => (string) $row->game,
+					'weight'             => (int) $row->weight,
+					'per_user_limit'     => (int) $row->per_user_limit,
+					'conflict_policy'    => (string) $row->conflict_policy,
+					'fallback_item_id'   => null,
+					'sort_order'         => (int) $row->sort_order,
+					'status'             => (int) $row->status,
+					'created_at'         => $now,
+					'updated_at'         => $now,
+				)
+			);
+			if ( false === $new_id ) {
+				return new WP_Error( 'migration_pool_item_failed', __( '导入旧奖池条目失败。', 'sakura-imgopt' ), array( 'status' => 500 ) );
+			}
+			$map[ $old_id ] = (int) $new_id;
+			++$created;
+		}
+
+		foreach ( $rows as $row ) {
+			$old_fallback = (int) ( $row->fallback_item_id ?? 0 );
+			if ( $old_fallback <= 0 || ! isset( $map[ (int) $row->id ], $map[ $old_fallback ] ) ) {
+				continue;
+			}
+			$this->deps['db']->update(
+				$tables['pool_items'],
+				array( 'fallback_item_id' => $map[ $old_fallback ] ),
+				array( 'id' => $map[ (int) $row->id ] ),
+				array( '%d' ),
+				array( '%d' )
+			);
+		}
+
+		try {
+			$snapshot = $this->deps['snapshots']->publish( (int) $campaign->id, 0, true );
+		} catch ( RuntimeException $exception ) {
+			return new WP_Error( 'migration_snapshot_failed', $exception->getMessage(), array( 'status' => 500 ) );
+		}
+
+		return array(
+			'legacy_items' => count( $rows ),
+			'created'      => $created,
+			'skipped'      => $skipped,
+			'shared_pool'  => (int) $pool->id,
+			'snapshot'     => $snapshot,
+			'apply'        => true,
+		);
+	}
+
+	/**
 	 * Post-cutover acceptance checks.
 	 *
 	 * @return array{pass:bool,checks:array<string,bool>}

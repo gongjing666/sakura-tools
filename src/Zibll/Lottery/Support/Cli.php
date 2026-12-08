@@ -30,6 +30,7 @@ final class Cli {
 		\WP_CLI::add_command( 'sakura-lottery grants', array( __CLASS__, 'grants' ) );
 		\WP_CLI::add_command( 'sakura-lottery preflight', array( __CLASS__, 'preflight' ) );
 		\WP_CLI::add_command( 'sakura-lottery import-options', array( __CLASS__, 'import_options' ) );
+		\WP_CLI::add_command( 'sakura-lottery import-pools', array( __CLASS__, 'import_pools' ) );
 		\WP_CLI::add_command( 'sakura-lottery snapshot', array( __CLASS__, 'snapshot' ) );
 		\WP_CLI::add_command( 'sakura-lottery verify', array( __CLASS__, 'verify' ) );
 	}
@@ -83,6 +84,26 @@ final class Cli {
 		}
 
 		\WP_CLI::success( (string) wp_json_encode( array( 'legacy_keys' => $out['legacy_lottery_keys'], 'mapped_keys' => $out['mapped_keys'], 'applied' => $out['applied'] ) ) );
+	}
+
+	/**
+	 * Copy legacy per-game pools into the shared pool.
+	 *
+	 * @param array<int,string>    $args  Args.
+	 * @param array<string,string> $assoc Assoc args.
+	 * @return void
+	 */
+	public static function import_pools( array $args, array $assoc ): void {
+		unset( $args );
+		global $wpdb;
+
+		$apply = isset( $assoc['apply'] ) && 'false' !== (string) $assoc['apply'];
+		$out   = Context::create( $wpdb )->migration_service()->import_legacy_pools( $apply );
+		if ( is_wp_error( $out ) ) {
+			\WP_CLI::error( $out->get_error_message() );
+		}
+
+		\WP_CLI::success( (string) wp_json_encode( $out ) );
 	}
 
 	/**

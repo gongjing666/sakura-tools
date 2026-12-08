@@ -34,9 +34,24 @@ $flags   = wp_json_encode(
 	JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
 );
 
-get_header();
+// /lucky is a standalone surface: do not render the theme header/hero/footer.
+add_filter(
+	'pre_get_document_title',
+	static function (): string {
+		return __( '抽奖中心', 'sakura-imgopt' );
+	}
+);
 ?>
-<main id="sakura-lottery-page" class="container sakura-lottery-page" style="--sakura-lottery-page-width: <?php echo (int) $payload['page']['width']; ?>px" data-preview="<?php echo $payload['preview'] ? '1' : '0'; ?>" data-activity-open="<?php echo $payload['activity']['open'] ? '1' : '0'; ?>">
+<!DOCTYPE html>
+<html <?php language_attributes(); ?>>
+<head>
+	<meta charset="<?php bloginfo( 'charset' ); ?>">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<?php wp_head(); ?>
+</head>
+<body <?php body_class( 'sakura-lottery-standalone' ); ?>>
+<?php wp_body_open(); ?>
+<main id="sakura-lottery-page" class="sakura-lottery-page" style="--sakura-lottery-page-width: <?php echo (int) $payload['page']['width']; ?>px" data-preview="<?php echo $payload['preview'] ? '1' : '0'; ?>" data-activity-open="<?php echo $payload['activity']['open'] ? '1' : '0'; ?>">
 	<div id="sakura-lottery-root">
 		<div class="sakura-lottery-boot" role="status" aria-live="polite">
 			<span class="sakura-lottery-boot__dot" aria-hidden="true"></span>
@@ -46,5 +61,6 @@ get_header();
 </main>
 <script type="application/json" id="sakura-lottery-bootstrap"><?php echo $flags; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON encoded with JSON_HEX_* flags. ?></script>
 <noscript><p class="sakura-lottery-noscript">抽奖中心需要启用 JavaScript。</p></noscript>
-<?php
-get_footer();
+<?php wp_footer(); ?>
+</body>
+</html>

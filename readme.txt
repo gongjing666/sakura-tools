@@ -4,7 +4,7 @@ Tags: image optimization, webp, avif, imagick, media library
 Requires at least: 6.4
 Tested up to: 7.1.5
 Requires PHP: 8.2
-Stable tag: 1.32.0
+Stable tag: 1.32.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -80,6 +80,12 @@ Access Key 和 Secret 会加密后存进数据库，页面和源码都不会显�
 插件目前没有接管这个跳转。等出现「既要防直链、又要保留购买校验」的需求时再研发，方向是在主题之前拦截下载请求，由插件代理输出或签发短时有效的预签名地址；若暂时需要这层保护，请关闭「上传后删除本地文件」，让文件保留在本地。
 
 == Changelog ==
+
+= 1.32.1 =
+
+* 修复：**`/lucky` 不再套用主题页头/首屏 Hero/页脚**——抽奖页改为独立 HTML 外壳（只保留 `wp_head()` / `wp_footer()`），不再调用主题 `get_header()` / `get_footer()`；主题 logo、导航、搜索、首屏大图和底部用户条不会出现在抽奖页，移动端与桌面共用同一套页面背景。
+* 修复：**旧轮盘/刮刮乐奖池与后台共用奖池不一致**——升级/切换后，如果共用奖池为空但旧分玩法池仍有数据，前台的回落逻辑会继续显示旧奖品，而后台「独立奖池」是空的。新增 `wp sakura-lottery import-pools [--apply]`：把旧 wheel/scratch 条目按原玩法、权重、库存批次和排序复制到共用奖池（保留旧池供回滚），校验顺序、发布新快照；后台与前台的奖品列表由此一致。
+* 影响范围：抽奖前台视图、抽奖迁移服务与 CLI；不改表结构、不改 option 键、不改既有钩子语义。已有共用奖池条目的站点不会重复导入。
 
 = 1.32.0 =
 

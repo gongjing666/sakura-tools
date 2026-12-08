@@ -93,3 +93,22 @@
    slider (hero, search box and icon cards) is suppressed. */
 body.sakura-lottery-page-body .header-slider-container{display:none!important}
 body.sakura-lottery-page-body .header.show-slide{--header-bg:var(--blur-bg)!important;--header-color:var(--main-color)!important;margin-bottom:20px}
+
+/* The page-template entry replaces page.php, so nothing wraps the island. The
+   shortcode entry can sit inside the theme's article box; strip that box so the
+   embedded island keeps the same full-width layout. */
+body.sakura-lottery-page-body .article.page-article{background:none;box-shadow:none;padding:0}
+body.sakura-lottery-page-body .article.page-article>.wp-posts-content{padding:0}
+/* Inside page.php the theme's article rules give the avatar an auto right
+   margin, which pushes the greeting card to the right of its flex row. Pin the
+   avatar back to the flex start (the island only needs this in embed mode). */
+body.sakura-lottery-page-body .article .sakura-lottery-profile-avatar,
+body.sakura-lottery-page-body .article .sakura-lottery-profile-main>img.avatar{margin-right:13px!important;margin-left:0!important}
+
+/* Logged-in viewports: WordPress pushes the document down for its fixed admin
+   bar (html{margin-top:32px}) while the theme keeps its sticky header at top:0.
+   The header ends up under the bar and the page starts 32px lower than on a
+   guest view, which reads as a blank band above the first card. Move the header
+   below the bar so its 20px bottom margin is the only gap. Mobile keeps the
+   theme's own admin-bar compensation. */
+@media (min-width:783px){body.sakura-lottery-page-body.nav-fixed.admin-bar .header{top:32px}}

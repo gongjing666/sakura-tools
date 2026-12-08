@@ -68,7 +68,7 @@ final class Environment_Payload {
 					array(
 						'key'     => 'all',
 						'label'   => __( '一键修复', 'sakura-imgopt' ),
-						'hint'    => __( '建表 + 补设置 + 建活动 + 排队列 + 刷重写规则', 'sakura-imgopt' ),
+						'hint'    => __( '建表 + 补设置 + 建活动 + 排队列 + 建抽奖页 + 刷重写规则', 'sakura-imgopt' ),
 						'variant' => 'primary',
 					),
 					array(
@@ -89,12 +89,18 @@ final class Environment_Payload {
 					array(
 						'key'   => 'rewrite',
 						'label' => __( '刷新前台入口', 'sakura-imgopt' ),
-						'hint'  => __( '重新生成 /lucky 的重写规则', 'sakura-imgopt' ),
+						'hint'  => __( '按当前入口（独立页或 /lucky 路由）重写规则', 'sakura-imgopt' ),
+					),
+					array(
+						'key'   => 'page',
+						'label' => __( '创建抽奖页面', 'sakura-imgopt' ),
+						'hint'  => __( '新建「幸运游乐场」独立页并套用抽奖模板；已在用的页面会被接管，不覆盖标题与内容', 'sakura-imgopt' ),
 					),
 				),
 				'notes'       => array(
 					__( '检测到旧插件抽奖表时，所有修复都会被拒绝：先按切换手册完成 16 表改名。', 'sakura-imgopt' ),
 					__( '修复动作会写入审计日志，可以在「审计日志」里查到。', 'sakura-imgopt' ),
+					__( '独立页可进导航菜单、有自己的标题与固定链接；页面里也可以改用短代码 [sakura_lottery] 嵌入。', 'sakura-imgopt' ),
 				),
 			),
 		);
@@ -132,7 +138,7 @@ final class Environment_Payload {
 				'repaired'     => __( '修复动作已执行，下面是重新检测的结果。', 'sakura-imgopt' ),
 				'failed'       => __( '操作失败，请稍后重试。', 'sakura-imgopt' ),
 				'confirmTitle' => __( '执行修复动作？', 'sakura-imgopt' ),
-				'confirmBody'  => __( '修复只做加法：建表、补设置、排发奖队列、刷新重写规则；不会删表或覆盖已保存的值。', 'sakura-imgopt' ),
+				'confirmBody'  => __( '修复只做加法：建表、补设置、排发奖队列、建抽奖页、刷新重写规则；不会删表或覆盖已保存的值。', 'sakura-imgopt' ),
 				'confirm'      => __( '执行', 'sakura-imgopt' ),
 				'cancel'       => __( '取消', 'sakura-imgopt' ),
 				'ok'           => __( '通过', 'sakura-imgopt' ),

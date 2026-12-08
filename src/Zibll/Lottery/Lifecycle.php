@@ -114,6 +114,8 @@ final class Lifecycle {
 		delete_option( Schema::VERSION_OPTION );
 		delete_option( 'sakura_lottery_schema_error' );
 		delete_option( 'sakura_lottery_rewrite_version' );
+		// The page itself is content and is left alone; only the pointer goes.
+		delete_option( Frontend\Page::OPTION );
 		delete_transient( Schema::READY_TRANSIENT );
 		delete_transient( 'sakura_lottery_innodb_ok' );
 		delete_transient( 'sakura_lottery_economics_report' );

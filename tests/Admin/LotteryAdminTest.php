@@ -197,12 +197,12 @@ final class LotteryAdminTest extends TestCase {
 	}
 
 	/**
-	 * The repair endpoint only accepts the four documented steps plus "all".
+	 * The repair endpoint only accepts the documented steps plus "all".
 	 *
 	 * @return void
 	 */
 	public function test_environment_repair_steps_are_closed(): void {
-		self::assertSame( array( 'all', 'tables', 'option', 'cron', 'rewrite' ), Environment_Service::STEPS );
+		self::assertSame( array( 'all', 'tables', 'option', 'cron', 'rewrite', 'page' ), Environment_Service::STEPS );
 	}
 
 	/**

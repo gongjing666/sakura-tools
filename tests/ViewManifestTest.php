@@ -36,6 +36,8 @@ final class ViewManifestTest extends TestCase {
 		'userfiles-space-panel.php',
 		'userfiles-tab.php',
 		'lottery-center.php',
+		'lottery-page.php',
+		'lottery-shell.php',
 		'lottery-center-tab.php',
 		'lottery-environment-island.php',
 		'lottery-rules-island.php',

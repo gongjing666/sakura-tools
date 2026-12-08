@@ -288,9 +288,20 @@ final class Center {
 			'filters'   => self::filter_options( $stats ),
 			'spotlight' => self::spotlight( $stats ),
 			'urls'      => array(
-				'lucky' => home_url( '/lucky/' ),
+				'lucky' => self::entry_url(),
 			),
 		);
+	}
+
+	/**
+	 * Lottery entry permalink: the canonical page when one exists, else /lucky.
+	 *
+	 * @return string
+	 */
+	private static function entry_url(): string {
+		$url = Page::entry_url();
+
+		return '' !== $url ? $url : home_url( '/lucky/' );
 	}
 
 	/**

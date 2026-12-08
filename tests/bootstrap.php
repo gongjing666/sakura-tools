@@ -2250,7 +2250,7 @@ if ( ! function_exists( 'size_format' ) ) {
 }
 if ( ! function_exists( 'get_posts' ) ) {
 	function get_posts( $args = array() ) {
-		return array();
+		return $GLOBALS['sakura_test_get_posts'] ?? array();
 	}
 }
 if ( ! function_exists( 'wp_count_posts' ) ) {
@@ -2302,5 +2302,104 @@ if ( ! function_exists( 'wp_date' ) ) {
 	 */
 	function wp_date( $format, $timestamp = null ) {
 		return gmdate( $format, null === $timestamp ? time() : (int) $timestamp );
+	}
+}
+
+// ── Page-entry shims (lottery page template + shortcode) ─────────────
+if ( ! function_exists( 'is_page' ) ) {
+	/**
+	 * Minimal is_page shim.
+	 *
+	 * @param mixed $page Page id/slug/array.
+	 * @return bool
+	 */
+	function is_page( $page = '' ) {
+		return (bool) ( $GLOBALS['sakura_test_is_page'] ?? false );
+	}
+}
+if ( ! function_exists( 'is_singular' ) ) {
+	/**
+	 * Minimal is_singular shim.
+	 *
+	 * @param mixed $post_types Post types.
+	 * @return bool
+	 */
+	function is_singular( $post_types = '' ) {
+		return (bool) ( $GLOBALS['sakura_test_is_singular'] ?? false );
+	}
+}
+if ( ! function_exists( 'get_queried_object_id' ) ) {
+	/**
+	 * Minimal queried object id shim.
+	 *
+	 * @return int
+	 */
+	function get_queried_object_id() {
+		return (int) ( $GLOBALS['sakura_test_queried_id'] ?? 0 );
+	}
+}
+if ( ! function_exists( 'get_page_template_slug' ) ) {
+	/**
+	 * Minimal page template slug shim.
+	 *
+	 * @param mixed $post Post id or object.
+	 * @return string
+	 */
+	function get_page_template_slug( $post = 0 ) {
+		$id = is_object( $post ) ? (int) $post->ID : (int) $post;
+
+		return (string) ( $GLOBALS['sakura_test_page_templates'][ $id ] ?? '' );
+	}
+}
+if ( ! function_exists( 'is_page_template' ) ) {
+	/**
+	 * Minimal is_page_template shim, read from the queried page.
+	 *
+	 * @param string $template Template file name.
+	 * @return bool
+	 */
+	function is_page_template( $template = '' ) {
+		$current = (string) ( $GLOBALS['sakura_test_page_templates'][ (int) ( $GLOBALS['sakura_test_queried_id'] ?? 0 ) ] ?? '' );
+
+		return '' !== $current && basename( (string) $template ) === $current;
+	}
+}
+if ( ! function_exists( 'get_post_status' ) ) {
+	/**
+	 * Minimal post status shim; unknown ids behave like a missing post.
+	 *
+	 * @param mixed $post Post id or object.
+	 * @return string|false
+	 */
+	function get_post_status( $post = 0 ) {
+		$id = is_object( $post ) ? (int) $post->ID : (int) $post;
+
+		return $GLOBALS['sakura_test_post_status'][ $id ] ?? false;
+	}
+}
+if ( ! function_exists( 'get_permalink' ) ) {
+	/**
+	 * Minimal permalink shim.
+	 *
+	 * @param mixed $post Post id or object.
+	 * @return string
+	 */
+	function get_permalink( $post = 0 ) {
+		$id = is_object( $post ) ? (int) $post->ID : (int) $post;
+
+		return (string) ( $GLOBALS['sakura_test_permalinks'][ $id ] ?? home_url( '/?page_id=' . $id ) );
+	}
+}
+if ( ! function_exists( 'get_page_by_path' ) ) {
+	/**
+	 * Minimal page-by-slug shim.
+	 *
+	 * @param string $page_path Page path.
+	 * @param string $output    Output type.
+	 * @param string $post_type Post type.
+	 * @return object|null
+	 */
+	function get_page_by_path( $page_path, $output = 'OBJECT', $post_type = 'page' ) {
+		return $GLOBALS['sakura_test_page_by_path'] ?? null;
 	}
 }

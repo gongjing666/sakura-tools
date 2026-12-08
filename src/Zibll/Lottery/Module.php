@@ -12,6 +12,7 @@ namespace Sakura\ImageOptimizer\Zibll\Lottery;
 use Sakura\ImageOptimizer\Contracts\Module as Module_Contract;
 use Sakura\ImageOptimizer\Support\Hook_Loader;
 use Sakura\ImageOptimizer\Zibll\Lottery\Frontend\Center;
+use Sakura\ImageOptimizer\Zibll\Lottery\Frontend\Page;
 use Sakura\ImageOptimizer\Zibll\Lottery\Services\Admission_Service;
 use Sakura\ImageOptimizer\Zibll\Lottery\Services\Audit_Service;
 use Sakura\ImageOptimizer\Zibll\Lottery\Services\Budget_Service;
@@ -36,6 +37,12 @@ final class Module implements Module_Contract {
 	public const QUERY_VAR = 'sakura_lottery';
 
 	/**
+	 * Option holding the rewrite mode the current rules were generated for:
+	 * `route` (plugin owns /lucky) or `page` (the canonical page owns it).
+	 */
+	public const REWRITE_OPTION = 'sakura_lottery_rewrite_version';
+
+	/**
 	 * Register hooks.
 	 *
 	 * @param Hook_Loader $hooks Hook loader.
@@ -51,6 +58,7 @@ final class Module implements Module_Contract {
 		$hooks->add_action( 'admin_init', array( $this, 'maybe_install_admin' ) );
 
 		( new Center() )->register_hooks( $hooks );
+		Page::register_hooks( $hooks );
 	}
 
 	/**
@@ -67,15 +75,32 @@ final class Module implements Module_Contract {
 	/**
 	 * Register the /lucky rewrite.
 	 *
+	 * Once a canonical page owns /lucky (the preferred slug), WordPress' page
+	 * rewrite has to win: registering the plugin rule would shadow the page and
+	 * serve the route shell instead. The rule is still registered when the page
+	 * lives elsewhere (then maybe_render_center() redirects) or when no page
+	 * exists (the route remains the entry).
+	 *
 	 * @return void
 	 */
 	public function register_rewrite(): void {
-		add_rewrite_rule( '^lucky/?$', 'index.php?' . self::QUERY_VAR . '=1', 'top' );
-		if ( '1' !== (string) get_option( 'sakura_lottery_rewrite_version', '' ) ) {
+		$owns_route = Page::owns_route();
+
+		if ( ! $owns_route ) {
+			add_rewrite_rule( '^lucky/?$', 'index.php?' . self::QUERY_VAR . '=1', 'top' );
+		}
+
+		$mode = $owns_route ? 'page' : 'route';
+
+		/*
+		 * 页面接管 /lucky（或页面被删除、改了别名）时，规则必须在“没有插件
+		 * 规则”的那一次请求里重写，否则会把上一次的规则再写回数据库。
+		 */
+		if ( $mode !== (string) get_option( self::REWRITE_OPTION, '' ) ) {
 			if ( function_exists( 'flush_rewrite_rules' ) ) {
 				flush_rewrite_rules( false );
 			}
-			update_option( 'sakura_lottery_rewrite_version', '1', false );
+			update_option( self::REWRITE_OPTION, $mode, false );
 		}
 	}
 
@@ -92,7 +117,11 @@ final class Module implements Module_Contract {
 	}
 
 	/**
-	 * Render the front page for /lucky.
+	 * Route fallback for /lucky.
+	 *
+	 * With a canonical page the route only answers when the page lives at a
+	 * different permalink: send visitors to the page and keep one canonical URL.
+	 * Without a page it renders the shell as before.
 	 *
 	 * @return void
 	 */
@@ -104,6 +133,19 @@ final class Module implements Module_Contract {
 			status_header( 404 );
 
 			return;
+		}
+
+		$page_id = Page::page_id();
+
+		if ( $page_id > 0 ) {
+			$target  = (string) get_permalink( $page_id );
+			$request = (string) wp_parse_url( (string) ( $_SERVER['REQUEST_URI'] ?? '' ), PHP_URL_PATH ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Path only, compared below.
+			$path    = (string) wp_parse_url( $target, PHP_URL_PATH );
+
+			if ( '' !== $target && '' !== $path && untrailingslashit( $request ) !== untrailingslashit( $path ) ) {
+				wp_safe_redirect( $target, 301 );
+				exit;
+			}
 		}
 
 		\Sakura\ImageOptimizer\Zibll\Lottery\Frontend\Assets::enqueue();

@@ -22,6 +22,8 @@ namespace Sakura\ImageOptimizer\Zibll\Lottery\Admin;
 use Sakura\ImageOptimizer\Zibll\License;
 use Sakura\ImageOptimizer\Zibll\Lottery\Context;
 use Sakura\ImageOptimizer\Zibll\Lottery\Lifecycle;
+use Sakura\ImageOptimizer\Zibll\Lottery\Module;
+use Sakura\ImageOptimizer\Zibll\Lottery\Frontend\Page;
 use Sakura\ImageOptimizer\Zibll\Lottery\Schema;
 use Sakura\ImageOptimizer\Zibll\Lottery\Services\Audit_Service;
 use Sakura\ImageOptimizer\Zibll\Lottery\Settings;
@@ -35,7 +37,7 @@ final class Environment_Service {
 	/**
 	 * Steps the repair endpoint accepts.
 	 */
-	public const STEPS = array( 'all', 'tables', 'option', 'cron', 'rewrite' );
+	public const STEPS = array( 'all', 'tables', 'option', 'cron', 'rewrite', 'page' );
 
 	/**
 	 * Database handle.
@@ -197,16 +199,28 @@ final class Environment_Service {
 		);
 
 		$permalinks  = (string) get_option( 'permalink_structure', '' );
-		$rewrite_ver = (string) get_option( 'sakura_lottery_rewrite_version', '' );
+		$page_id     = Page::page_id();
+		$page_url    = $page_id > 0 ? (string) get_permalink( $page_id ) : '';
+		$page_path   = '' !== $page_url ? (string) wp_parse_url( $page_url, PHP_URL_PATH ) : '';
+		$template    = $page_id > 0 ? (string) get_page_template_slug( $page_id ) : '';
+		$page_ok     = $page_id > 0 && in_array( $template, array( Page::TEMPLATE, Page::LEGACY_TEMPLATE ), true );
 		$rows[]      = array(
-			'key'   => 'rewrite',
+			'key'   => 'entry',
 			'label' => __( '前台入口', 'sakura-imgopt' ),
-			'value' => '' === $permalinks ? __( '固定链接未开启', 'sakura-imgopt' ) : ( '1' === $rewrite_ver ? '/lucky' : __( '待写入规则', 'sakura-imgopt' ) ),
-			'tone'  => '' === $permalinks ? 'warn' : ( '1' === $rewrite_ver ? 'ok' : 'warn' ),
+			'value' => '' === $permalinks
+				? __( '固定链接未开启', 'sakura-imgopt' )
+				: ( $page_id > 0
+					? ( '' !== $page_path ? $page_path : sprintf( /* translators: %d: page id. */ __( '页面 #%d', 'sakura-imgopt' ), $page_id ) )
+					: '/lucky' ),
+			'tone'  => '' === $permalinks ? 'warn' : ( $page_ok ? 'ok' : 'warn' ),
 			'note'  => '' === $permalinks
 				? __( '站点使用朴素固定链接，/lucky 无法解析；请先在「设置 → 固定链接」里选择一种结构。', 'sakura-imgopt' )
-				: ( '1' === $rewrite_ver ? __( '重写规则已写入。', 'sakura-imgopt' ) : __( '规则曾未刷新；访问 /lucky 可能 404。', 'sakura-imgopt' ) ),
-			'fix'   => '' !== $permalinks && '1' !== $rewrite_ver ? 'rewrite' : '',
+				: ( $page_ok
+					? __( '独立页 + 抽奖模板：主题只输出页头和页脚，页面标题、文章盒子、侧栏和评论都不会包住抽奖。', 'sakura-imgopt' )
+					: ( $page_id > 0
+						? __( '页面存在但模板不是「抽奖中心（沉浸式）」；点修复会写回模板并补上短代码。', 'sakura-imgopt' )
+						: __( '当前使用 /lucky 路由；创建独立页后可进菜单、可被 SEO 收录，/lucky 会 301 到该页。', 'sakura-imgopt' ) ) ),
+			'fix'   => '' !== $permalinks && ! $page_ok ? 'page' : '',
 		);
 
 		$functions = array( 'zibpay_get_user_points', 'zibpay_get_user_balance', 'zibpay_update_user_points', 'zibpay_update_user_balance' );
@@ -401,10 +415,23 @@ final class Environment_Service {
 					break;
 
 				case 'rewrite':
-					if ( function_exists( 'flush_rewrite_rules' ) ) {
-						flush_rewrite_rules( false );
+					Page::flush();
+					update_option( Module::REWRITE_OPTION, Page::owns_route() ? 'page' : 'route', false );
+					break;
+
+				case 'page':
+					if ( Page::ensure_page() < 1 ) {
+						return new \WP_Error(
+							'sakura_lottery_page_failed',
+							__( '创建抽奖页面失败：请检查当前账号是否有新建页面的权限。', 'sakura-imgopt' ),
+							array( 'status' => 500 )
+						);
 					}
-					update_option( 'sakura_lottery_rewrite_version', '1', false );
+					/*
+					 * 本请求的 init 早于建页，重写规则里还带着插件规则；交给下一次
+					 * 请求重写，避免把旧规则又写回数据库。
+					 */
+					Page::refresh_rewrites();
 					break;
 
 				case 'all':
@@ -414,6 +441,8 @@ final class Environment_Service {
 					if ( ! $this->schema->maybe_install( $this->wpdb ) ) {
 						return new \WP_Error( 'sakura_lottery_repair_failed', __( '修复未完成：建表仍然失败，请查看「最近错误」。', 'sakura-imgopt' ), array( 'status' => 500 ) );
 					}
+					Page::ensure_page();
+					Page::refresh_rewrites();
 					break;
 			}
 		} catch ( \Throwable $exception ) {

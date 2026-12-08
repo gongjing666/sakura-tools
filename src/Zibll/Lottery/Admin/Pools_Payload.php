@@ -72,9 +72,10 @@ final class Pools_Payload {
 		$pool_base     = rest_url( 'sakura-tools/v1/zibll/lottery/pools/shared' );
 		$rest['media'] = \Sakura\ImageOptimizer\Admin\UI\Media_Picker::rest();
 		$rest['pools'] = array(
-			'url'    => esc_url_raw( $pool_base ),
-			'draft'  => esc_url_raw( $pool_base . '/draft' ),
-			'toggle' => esc_url_raw( $pool_base . '/toggle' ),
+			'url'         => esc_url_raw( $pool_base ),
+			'draft'       => esc_url_raw( $pool_base . '/draft' ),
+			'toggle'      => esc_url_raw( $pool_base . '/toggle' ),
+			'toggleBatch' => esc_url_raw( $pool_base . '/toggle-batch' ),
 		);
 
 		return array(
@@ -190,6 +191,22 @@ final class Pools_Payload {
 			'colAudience'  => __( '归属', 'sakura-imgopt' ),
 			'colStatus'    => __( '状态', 'sakura-imgopt' ),
 			'colActions'   => __( '操作', 'sakura-imgopt' ),
+			'selectAll'    => __( '全选', 'sakura-imgopt' ),
+			'selectColumn' => __( '选择', 'sakura-imgopt' ),
+			'selectRow'    => __( '选择「{name}」', 'sakura-imgopt' ),
+			'selectedCount' => __( '已选 {count} 项', 'sakura-imgopt' ),
+			'bulkToolbar'  => __( '奖池明细批量操作', 'sakura-imgopt' ),
+			'bulkEnable'   => __( '批量启用', 'sakura-imgopt' ),
+			'bulkDisable'  => __( '批量停用', 'sakura-imgopt' ),
+			'bulkDelete'   => __( '批量删除', 'sakura-imgopt' ),
+			'bulkClear'    => __( '清除选择', 'sakura-imgopt' ),
+			'bulkDeleteTitle' => __( '从草稿中移除 {count} 项？', 'sakura-imgopt' ),
+			'bulkDeleteMessage' => __( '这些条目只是从浏览器草稿里移除；保存奖池后才会从数据库删除并发布新的概率快照。', 'sakura-imgopt' ),
+			'bulkDeleteConfirm' => __( '移除', 'sakura-imgopt' ),
+			'bulkToggleFailed' => __( '批量启停失败，请重试。', 'sakura-imgopt' ),
+			'bulkBusy'     => __( '处理中…', 'sakura-imgopt' ),
+			'bulkNeedsClean' => __( '有未保存的改动；先保存或撤销这些改动，再批量启停。', 'sakura-imgopt' ),
+			'cancel'       => __( '取消', 'sakura-imgopt' ),
 			'edit'         => __( '编辑', 'sakura-imgopt' ),
 			'remove'       => __( '删除', 'sakura-imgopt' ),
 			'enable'       => __( '启用', 'sakura-imgopt' ),

@@ -292,6 +292,17 @@ git diff --check
 - **布局**：两张卡固定 6/6 等宽；状态卡用 `table--records`，窄屏按记录行排布，值与说明同行流式换行。1440 两列、390 单列，均无页面横溢。
 - **验收**：1440/390 无页面横溢、console 0 error；无改动保存只打 `POST /zibll/performance`、复验只打 `POST /zibll/performance/warm`，均 200 且页面不刷新；复验后状态卡的验证时间、来源和下次复验同步更新；失败路径返回新 `sections` 与 `bad` notice。
 
+### 11.9 奖池明细多选与批量启停（1.32.2-beta-3）
+
+- **选择状态是页面内的 `Set<uid>`**：uid 由数据库 id 或 `nextUid()` 生成；服务端回包会重建行（uid 变了），所以 `apply()` 里必须清空选择，否则会留下悬空 uid。
+- **三态「全选」用共享 `CheckAll`**（`shared/ui.jsx`）。`indeterminate` 是 DOM 属性，只有它需要写节点；重写页原来的本地 `SelectAll` 已删掉，不许再复制第二份。
+- **批量启停只发一个请求**：`POST …/pools/{game}/toggle-batch`，body `{ids, enabled, baseline}`；服务端一次事务、一次快照、一条审计。`Pool_Service::set_status()` 与单条 `toggle()` 共用实现；`normalize_ids()` 负责去重、丢掉非正数、上限 `MAX_BATCH=100`。
+- **「至少保留一条可发奖」按实际会从激活变停用的行数算**（`item_status=1 && catalog_status=1 && stock_remaining != 0`），不是按选中的行数。
+- **批量删除仍只删浏览器草稿**（与行内删除一致），确认走共享 `Dialog`；点「保存奖池」才真正删库并发布新快照。确认文案必须写明这一点。
+- **禁用条件**：有未保存改动、或选中项含未保存的新奖品（id=0）时，启用/停用按钮禁用，并在工具条下显示 `bulkNeedsClean`；请求进行中，另一颗按钮禁用，当前按钮用 `aria-busy` + `BusyLabel`（不改宽度、不丢焦点）。
+- **文案全部来自 `Pools_Payload::strings()`**（`selectAll` / `selectColumn` / `selectRow` / `selectedCount` / `bulk*` / `cancel`），JSX 不写中文。
+- **布局**：选择列 `data-label=""`、桌面 42px，复选框 `margin:0`；≤782px 工具条第二行放操作按钮，表格堆叠时选择列只留复选框。
+
 ## 12. 持久壳实验：hydration 契约（2026-11-26，1.29.0-beta-1）
 
 23 个后台页面统一加载 `assets/ui/src/admin-app/` 打出的 `admin-app.js`：PHP 照旧打印顶栏与页签条，React 用 `hydrateRoot()` 就地接管这两个节点，内容区另开 `createRoot()`。**没有开关，也没有第二套渲染路径**（1.29.0-beta-5 起拆掉了实验开关与 per-page bundle）。方案与勘误见 `docs/plans/2026-11-26-admin-persistent-shell.md`。

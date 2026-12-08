@@ -412,4 +412,18 @@ final class LotteryPoolNormalizeTest extends TestCase {
 		$this->assertSame( 1, $out[0]['per_user_limit'] );
 		$this->assertArrayNotHasKey( 'allow_repeat', json_decode( $out[0]['fulfillment_json'], true ) );
 	}
+
+	/**
+	 * Batch ids are positive, unique and bounded.
+	 *
+	 * @return void
+	 */
+	public function test_batch_ids_are_positive_unique_and_capped(): void {
+		self::assertSame( array( 3, 5 ), Pool_Service::normalize_ids( array( '3', 3, -1, 0, 5, 'abc' ) ) );
+
+		$many = Pool_Service::normalize_ids( range( 1, 150 ) );
+		self::assertCount( Pool_Service::MAX_BATCH, $many );
+		self::assertSame( 1, $many[0] );
+		self::assertSame( Pool_Service::MAX_BATCH, $many[ count( $many ) - 1 ] );
+	}
 }

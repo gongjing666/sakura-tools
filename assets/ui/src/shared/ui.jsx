@@ -355,6 +355,46 @@ export function BusyLabel( { idle, active, busy } ) {
 }
 
 /**
+ * Tri-state "select all" checkbox.
+ *
+ * `indeterminate` is a DOM property, so it is the one thing this component has to
+ * push onto the node; everything else is React state. The `.check` markup is the
+ * same one PHP prints (03-后台UI §6), so the round checkbox and the 10px gap come
+ * from components.css.
+ *
+ * @param {Object}   props               Props.
+ * @param {boolean}  props.checked       All rows selected.
+ * @param {boolean}  props.indeterminate Some (but not all) rows selected.
+ * @param {Function} props.onChange      Receives the next checked state.
+ * @param {string}   props.label         Visible label from the payload.
+ * @param {boolean}  props.disabled      Disable while a batch request runs.
+ * @return {JSX.Element} Checkbox row.
+ */
+export function CheckAll( { checked = false, indeterminate = false, onChange, label, disabled = false } ) {
+	const ref = useRef( null );
+
+	useEffect( () => {
+		if ( ref.current ) {
+			ref.current.indeterminate = !! indeterminate;
+		}
+	}, [ indeterminate ] );
+
+	return (
+		<label className="check">
+			<input
+				ref={ ref }
+				type="checkbox"
+				checked={ !! checked }
+				disabled={ !! disabled }
+				onChange={ ( event ) => onChange( event.target.checked ) }
+			/>
+			<span className="check__box" aria-hidden="true" />
+			<span className="check__text">{ label }</span>
+		</label>
+	);
+}
+
+/**
  * One card. Placement travels as CSS custom properties so Layout::card() stays
  * the single source of the grid, exactly like Card::render().
  */

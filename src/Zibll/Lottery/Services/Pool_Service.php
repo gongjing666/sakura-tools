@@ -37,6 +37,11 @@ final class Pool_Service {
 	public const POOL_GAMES = array( 'shared', 'wheel', 'scratch' );
 
 	/**
+	 * Upper bound for one batch enable/disable request.
+	 */
+	public const MAX_BATCH = 100;
+
+	/**
 	 * Per-item audience values; `both` keeps an item in every game.
 	 */
 	public const AUDIENCES = array( 'both', 'wheel', 'scratch' );
@@ -325,30 +330,105 @@ final class Pool_Service {
 	 * @return array<string,mixed>|WP_Error
 	 */
 	public function toggle( string $game, int $id, bool $enabled, string $baseline, int $user_id ) {
+		if ( $id < 1 ) {
+			return new WP_Error( 'pool_item_missing', __( '奖池条目不存在。', 'sakura-imgopt' ), array( 'status' => 400 ) );
+		}
+
+		return $this->set_status( $game, array( $id ), $enabled, $baseline, $user_id, false );
+	}
+
+	/**
+	 * Enable or disable a batch of items in one transaction and one snapshot.
+	 *
+	 * @param string       $game     Game.
+	 * @param array<mixed> $ids      Pool item IDs.
+	 * @param bool         $enabled  Target state.
+	 * @param string       $baseline Client baseline.
+	 * @param int          $user_id  User ID.
+	 * @return array<string,mixed>|WP_Error
+	 */
+	public function toggle_many( string $game, array $ids, bool $enabled, string $baseline, int $user_id ) {
+		$ids = self::normalize_ids( $ids );
+
+		if ( ! $ids ) {
+			return new WP_Error( 'pool_items_missing', __( '请先选择奖池条目。', 'sakura-imgopt' ), array( 'status' => 400 ) );
+		}
+
+		return $this->set_status( $game, $ids, $enabled, $baseline, $user_id, true );
+	}
+
+	/**
+	 * Normalize a client-supplied id list: positive ints, unique, bounded.
+	 *
+	 * @param array<mixed> $ids Raw ids.
+	 * @return array<int,int>
+	 */
+	public static function normalize_ids( array $ids ): array {
+		$clean = array();
+
+		foreach ( $ids as $id ) {
+			$id = (int) $id;
+
+			if ( $id > 0 && ! in_array( $id, $clean, true ) ) {
+				$clean[] = $id;
+			}
+
+			if ( count( $clean ) >= self::MAX_BATCH ) {
+				break;
+			}
+		}
+
+		return $clean;
+	}
+
+	/**
+	 * Shared enable/disable implementation for one or many items.
+	 *
+	 * One transaction, one snapshot and one audit entry for the whole batch; the
+	 * "keep at least one drawable item" guard counts the selected rows that would
+	 * actually lose their active state.
+	 *
+	 * @param string       $game     Game.
+	 * @param array<int,int> $ids    Pool item IDs.
+	 * @param bool         $enabled  Target state.
+	 * @param string       $baseline Client baseline.
+	 * @param int          $user_id  User ID.
+	 * @param bool         $batch    Batch semantics (messages and audit wording).
+	 * @return array<string,mixed>|WP_Error
+	 */
+	private function set_status( string $game, array $ids, bool $enabled, string $baseline, int $user_id, bool $batch ) {
 		if ( ! self::accepts( $game ) ) {
 			return new WP_Error( 'pool_game_invalid', __( '未知的奖池玩法。', 'sakura-imgopt' ), array( 'status' => 400 ) );
 		}
+
 		$campaign = $this->deps['pools']->campaign();
 		if ( ! $campaign ) {
 			return new WP_Error( 'pool_campaign_missing', __( '尚未创建抽奖活动，请先完成安装。', 'sakura-imgopt' ), array( 'status' => 409 ) );
 		}
-		$current = $this->deps['pools']->items( (int) $campaign->id, $game );
+
+		$current  = $this->deps['pools']->items( (int) $campaign->id, $game );
 		$conflict = $this->conflict( $baseline, $this->deps['pools']->baseline( $current ), $current );
 		if ( $conflict ) {
 			return $conflict;
 		}
 
+		$error_code = $batch ? 'pool_toggle_batch_failed' : 'pool_toggle_failed';
+
 		$tx = $this->deps['tx'];
 		if ( ! $tx->begin() ) {
-			return new WP_Error( 'pool_toggle_failed', __( '无法启动奖池事务。', 'sakura-imgopt' ), array( 'status' => 500 ) );
+			return new WP_Error( $error_code, __( '无法启动奖池事务。', 'sakura-imgopt' ), array( 'status' => 500 ) );
 		}
+
+		$snapshot = array( 'id' => 0 );
+		$changed  = 0;
 
 		try {
 			$locked = $this->deps['pools']->campaign_for_update( (int) $campaign->id );
 			if ( ! $locked ) {
 				throw new RuntimeException( __( '无法锁定抽奖活动。', 'sakura-imgopt' ) );
 			}
-			$current = $this->deps['pools']->items( (int) $campaign->id, $game );
+
+			$current  = $this->deps['pools']->items( (int) $campaign->id, $game );
 			$conflict = $this->conflict( $baseline, $this->deps['pools']->baseline( $current ), $current );
 			if ( $conflict ) {
 				$tx->rollback();
@@ -356,40 +436,105 @@ final class Pool_Service {
 				return $conflict;
 			}
 
-			$target = null;
-			$active = 0;
+			$map = array();
 			foreach ( $current as $row ) {
-				if ( (int) $row->pool_item_id === $id ) {
-					$target = $row;
-				}
-				if ( 1 === (int) $row->item_status && 1 === (int) $row->catalog_status && (int) $row->stock_remaining !== 0 ) {
-					++$active;
-				}
-			}
-			if ( ! $target ) {
-				throw new RuntimeException( __( '奖池条目不存在。', 'sakura-imgopt' ) );
-			}
-			if ( ! $enabled && 1 === (int) $target->item_status && $active <= 1 ) {
-				throw new RuntimeException( __( '至少保留一条可发奖的奖池条目。', 'sakura-imgopt' ) );
+				$map[ (int) $row->pool_item_id ] = $row;
 			}
 
-			$now  = $this->deps['clock']->now();
-			$flag = $enabled ? 1 : 0;
-			$this->deps['db']->update( $this->deps['schema']->table( 'pool_items' ), array( 'status' => $flag, 'updated_at' => $now ), array( 'id' => $id ), array( '%d', '%s' ), array( '%d' ) );
-			$this->deps['db']->update( $this->deps['schema']->table( 'prize_catalog' ), array( 'status' => $flag, 'updated_at' => $now ), array( 'id' => (int) $target->prize_catalog_id ), array( '%d', '%s' ), array( '%d' ) );
+			foreach ( $ids as $id ) {
+				if ( ! isset( $map[ $id ] ) ) {
+					throw new RuntimeException(
+						$batch
+							? __( '选中的条目已不存在，请刷新后重试。', 'sakura-imgopt' )
+							: __( '奖池条目不存在。', 'sakura-imgopt' )
+					);
+				}
+			}
+
+			$flag    = $enabled ? 1 : 0;
+			$targets = array();
+			foreach ( $ids as $id ) {
+				$row = $map[ $id ];
+				if ( (int) $row->item_status === $flag && (int) $row->catalog_status === $flag ) {
+					continue;
+				}
+				$targets[] = $row;
+			}
+
+			// Nothing to flip: the caller already has the right state, so skip the
+			// snapshot/audit noise and just hand back a fresh read model.
+			if ( ! $targets ) {
+				$tx->commit();
+
+				return $this->data( $game );
+			}
+
+			if ( ! $enabled ) {
+				$active    = 0;
+				$disabling = 0;
+				foreach ( $current as $row ) {
+					if ( 1 === (int) $row->item_status && 1 === (int) $row->catalog_status && (int) $row->stock_remaining !== 0 ) {
+						++$active;
+					}
+				}
+				foreach ( $targets as $row ) {
+					if ( 1 === (int) $row->item_status && 1 === (int) $row->catalog_status && (int) $row->stock_remaining !== 0 ) {
+						++$disabling;
+					}
+				}
+				if ( $active - $disabling < 1 ) {
+					throw new RuntimeException( __( '至少保留一条可发奖的奖池条目。', 'sakura-imgopt' ) );
+				}
+			}
+
+			$now = $this->deps['clock']->now();
+			foreach ( $targets as $row ) {
+				$this->deps['db']->update( $this->deps['schema']->table( 'pool_items' ), array( 'status' => $flag, 'updated_at' => $now ), array( 'id' => (int) $row->pool_item_id ), array( '%d', '%s' ), array( '%d' ) );
+				$this->deps['db']->update( $this->deps['schema']->table( 'prize_catalog' ), array( 'status' => $flag, 'updated_at' => $now ), array( 'id' => (int) $row->prize_catalog_id ), array( '%d', '%s' ), array( '%d' ) );
+			}
 
 			$snapshot = $this->deps['snapshot']->publish( (int) $campaign->id, $user_id );
+			$changed  = count( $targets );
+
 			if ( ! $tx->commit() ) {
 				throw new RuntimeException( __( '无法提交奖池事务。', 'sakura-imgopt' ) );
 			}
 		} catch ( Throwable $exception ) {
 			$tx->rollback();
-			$this->deps['audit']->record( 'pool', 'failed', $exception->getMessage(), array( 'game' => $game, 'item' => $id ), '', $user_id );
+			$this->deps['audit']->record( 'pool', 'failed', $exception->getMessage(), array( 'game' => $game, 'items' => $ids ), '', $user_id );
 
-			return new WP_Error( 'pool_toggle_failed', $exception->getMessage(), array( 'status' => 400 ) );
+			return new WP_Error( $error_code, $exception->getMessage(), array( 'status' => 400 ) );
 		}
 
-		$this->deps['audit']->record( 'pool', 'success', $enabled ? __( '奖池条目已启用', 'sakura-imgopt' ) : __( '奖池条目已停用', 'sakura-imgopt' ), array( 'game' => $game, 'item' => $id, 'snapshot_id' => $snapshot['id'] ), '', $user_id );
+		if ( $batch ) {
+			$message = $enabled
+				? sprintf(
+					/* translators: %d: number of pool items. */
+					__( '已批量启用 %d 条奖池条目', 'sakura-imgopt' ),
+					$changed
+				)
+				: sprintf(
+					/* translators: %d: number of pool items. */
+					__( '已批量停用 %d 条奖池条目', 'sakura-imgopt' ),
+					$changed
+				);
+		} else {
+			$message = $enabled ? __( '奖池条目已启用', 'sakura-imgopt' ) : __( '奖池条目已停用', 'sakura-imgopt' );
+		}
+
+		$this->deps['audit']->record(
+			'pool',
+			'success',
+			$message,
+			array(
+				'game'        => $game,
+				'items'       => $ids,
+				'changed'     => $changed,
+				'snapshot_id' => (int) ( $snapshot['id'] ?? 0 ),
+			),
+			'',
+			$user_id
+		);
 
 		return $this->data( $game );
 	}

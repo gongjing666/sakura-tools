@@ -9,7 +9,7 @@
  * 可用数来自主题卡密表的未使用计数；保存与中奖时服务端都会再校验一次。
  */
 import { startTransition, useActionState, useMemo, useRef, useState } from 'react';
-import { BusyLabel, Card, Field, PageHead, Prompt } from '../shared/ui.jsx';
+import { BusyLabel, Card, CheckAll, Field, PageHead, Prompt } from '../shared/ui.jsx';
 import { Dialog } from '../shared/Dialog.jsx';
 import { errorMessage, promptFor, request } from '../lottery/transport.js';
 import Cabinet from '../shared/cabinet/index.jsx';
@@ -251,6 +251,9 @@ function PoolWorkspace( { card, rest, strings, look, policy, mediaStrings, expan
 	const [ auditError, setAuditError ] = useState( '' );
 	const [ mediaPickOpen, setMediaPickOpen ] = useState( false );
 	const [ dismissed, setDismissed ] = useState( true );
+	const [ selected, setSelected ] = useState( () => new Set() );
+	const [ batchBusy, setBatchBusy ] = useState( '' );
+	const [ bulkConfirm, setBulkConfirm ] = useState( null );
 	const mediaApi = useMemo(
 		() => createMediaApi( { rest: ( rest && rest.media ) || {}, nonce: ( rest && rest.nonce ) || '' } ),
 		[ rest ]
@@ -264,6 +267,8 @@ function PoolWorkspace( { card, rest, strings, look, policy, mediaStrings, expan
 		setPool( ( current ) => ( { ...current, ...data, stocks: data.stocks || current.stocks || [] } ) );
 		setItems( withUids( data.items ) );
 		setSaved( withUids( data.items ) );
+		// uids are rebuilt from the server rows, so any selection would dangle.
+		setSelected( new Set() );
 	};
 
 	const [ state, saveAction, pending ] = useActionState( async ( _previous, payload ) => {
@@ -286,6 +291,7 @@ function PoolWorkspace( { card, rest, strings, look, policy, mediaStrings, expan
 
 	const titleRef = useRef( null );
 	const auditRef = useRef( null );
+	const bulkDeleteRef = useRef( null );
 	const dirty = JSON.stringify( items.map( wire ) ) !== JSON.stringify( saved.map( wire ) );
 	const wheelWeight = items.reduce( ( sum, item ) => [ 'both', 'wheel' ].includes( item.audience ) ? sum + Number( item.weight || 0 ) : sum, 0 );
 	const scratchWeight = items.reduce( ( sum, item ) => [ 'both', 'scratch' ].includes( item.audience ) ? sum + Number( item.weight || 0 ) : sum, 0 );
@@ -448,7 +454,16 @@ function PoolWorkspace( { card, rest, strings, look, policy, mediaStrings, expan
 	};
 
 	const remove = ( index ) => {
+		const removedUid = items[ index ] ? items[ index ].uid : '';
 		setItems( ( current ) => current.filter( ( _, i ) => i !== index ) );
+		if ( removedUid ) {
+			setSelected( ( current ) => {
+				const next = new Set( current );
+				next.delete( removedUid );
+
+				return next;
+			} );
+		}
 
 		if ( editing === index ) {
 			cancel();
@@ -546,7 +561,95 @@ function PoolWorkspace( { card, rest, strings, look, policy, mediaStrings, expan
 		setActionError( errorMessage( result, strings ) || strings.toggleFailed );
 	};
 
+	const selectRow = ( uid, on ) => {
+		setSelected( ( current ) => {
+			const next = new Set( current );
+			if ( on ) {
+				next.add( uid );
+			} else {
+				next.delete( uid );
+			}
+
+			return next;
+		} );
+	};
+
+	const selectAll = ( on ) => setSelected( on ? new Set( items.map( ( item ) => item.uid ) ) : new Set() );
+	const clearSelection = () => setSelected( new Set() );
+
+	const batchToggle = async ( enabled ) => {
+		if ( batchBusy || pending || toggling || dirty || selectedHasDraft || ! selectedIds.length ) {
+			return;
+		}
+
+		setActionError( '' );
+		setBatchBusy( enabled ? 'enable' : 'disable' );
+		const result = await request( rest.pools.toggleBatch, rest.nonce, 'POST', {
+			ids: selectedIds,
+			enabled,
+			baseline: pool.baseline,
+		} );
+		setBatchBusy( '' );
+
+		if ( result.ok && result.payload && result.payload.data ) {
+			apply( result.payload.data );
+
+			return;
+		}
+
+		if ( 409 === result.status && result.payload && result.payload.data ) {
+			apply( result.payload.data );
+		}
+		setActionError( errorMessage( result, strings ) || strings.bulkToggleFailed );
+	};
+
+	const askBulkDelete = () => {
+		if ( ! selectedRows.length || batchBusy ) {
+			return;
+		}
+
+		setBulkConfirm( { uids: selectedRows.map( ( item ) => item.uid ) } );
+	};
+
+	const confirmBulkDelete = () => {
+		if ( ! bulkConfirm || ! bulkConfirm.uids.length ) {
+			setBulkConfirm( null );
+
+			return;
+		}
+
+		const uids = new Set( bulkConfirm.uids );
+		const editingUid = editing >= 0 && items[ editing ] ? items[ editing ].uid : '';
+		const removedBefore = editing >= 0 ? items.slice( 0, editing ).filter( ( item ) => uids.has( item.uid ) ).length : 0;
+
+		setItems( items.filter( ( item ) => ! uids.has( item.uid ) ) );
+		if ( editingUid && uids.has( editingUid ) ) {
+			setEditing( -1 );
+			setForm( blank() );
+			setFormError( '' );
+		} else if ( editing >= 0 ) {
+			setEditing( editing - removedBefore );
+		}
+		setSelected( ( current ) => {
+			const next = new Set( current );
+			uids.forEach( ( uid ) => next.delete( uid ) );
+
+			return next;
+		} );
+		setBulkConfirm( null );
+	};
+
 	const summary = pool.summary || {};
+	const selectedRows = items.filter( ( item ) => selected.has( item.uid ) );
+	const selectedIds = selectedRows.filter( ( item ) => Number( item.id ) > 0 ).map( ( item ) => Number( item.id ) );
+	const selectedHasDraft = selectedRows.some( ( item ) => ! Number( item.id ) );
+	const allSelected = items.length > 0 && selectedRows.length === items.length;
+	const someSelected = selectedRows.length > 0 && ! allSelected;
+	const bulkBlocked = Boolean( pending ) || Boolean( batchBusy ) || Boolean( toggling );
+	const bulkToggleDisabled = ! selectedIds.length || bulkBlocked || dirty || selectedHasDraft;
+	// 草稿里只要有未保存的行，dirty 就为真；selectedHasDraft 只是兜底，
+	// 两种情况下能给出的建议相同 —— 先保存或撤销，再批量启停。
+	const bulkNote = selectedRows.length && ( dirty || selectedHasDraft ) ? strings.bulkNeedsClean : '';
 	const isCard  = 'card' === uiType( form.prize_type );
 	const showValue = VALUE_TYPES.includes( form.prize_type );
 	const showStock = STOCK_TYPES.includes( form.prize_type );
@@ -820,6 +923,60 @@ function PoolWorkspace( { card, rest, strings, look, policy, mediaStrings, expan
 					<p>{ strings.detailHint }</p>
 				</header>
 
+				{ items.length ? (
+					<div className="lottery-bulk" role="toolbar" aria-label={ strings.bulkToolbar }>
+						<CheckAll
+							checked={ allSelected }
+							indeterminate={ someSelected }
+							label={ strings.selectAll }
+							disabled={ Boolean( batchBusy ) }
+							onChange={ selectAll }
+						/>
+						<span className="lottery-bulk__count" role="status" aria-live="polite">
+							{ fill( strings.selectedCount, { count: selectedRows.length } ) }
+						</span>
+						<div className="lottery-bulk__actions">
+							<button
+								type="button"
+								className="btn btn--ghost btn--small"
+								aria-busy={ 'enable' === batchBusy ? 'true' : undefined }
+								disabled={ bulkToggleDisabled || ( Boolean( batchBusy ) && 'enable' !== batchBusy ) }
+								onClick={ () => batchToggle( true ) }
+							>
+								<BusyLabel idle={ strings.bulkEnable } active={ strings.bulkBusy } busy={ 'enable' === batchBusy } />
+							</button>
+							<button
+								type="button"
+								className="btn btn--ghost btn--small"
+								aria-busy={ 'disable' === batchBusy ? 'true' : undefined }
+								disabled={ bulkToggleDisabled || ( Boolean( batchBusy ) && 'disable' !== batchBusy ) }
+								onClick={ () => batchToggle( false ) }
+							>
+								<BusyLabel idle={ strings.bulkDisable } active={ strings.bulkBusy } busy={ 'disable' === batchBusy } />
+							</button>
+							<button
+								ref={ bulkDeleteRef }
+								type="button"
+								className="btn btn--ghost btn--small"
+								disabled={ ! selectedRows.length || Boolean( batchBusy ) || Boolean( pending ) }
+								onClick={ askBulkDelete }
+							>
+								{ strings.bulkDelete }
+							</button>
+							<button
+								type="button"
+								className="btn btn--ghost btn--small"
+								disabled={ ! selectedRows.length || Boolean( batchBusy ) || Boolean( pending ) }
+								onClick={ clearSelection }
+							>
+								{ strings.bulkClear }
+							</button>
+						</div>
+					</div>
+				) : null }
+
+				{ bulkNote ? <p className="lottery-note lottery-note--warn" role="status">{ bulkNote }</p> : null }
+
 				{ ! items.length ? (
 					<p className="lottery-note">{ strings.empty }</p>
 				) : (
@@ -827,6 +984,7 @@ function PoolWorkspace( { card, rest, strings, look, policy, mediaStrings, expan
 						<table className="table table--responsive lottery-pool-table">
 							<thead>
 								<tr>
+									<th scope="col" className="lottery-pool-table__pick"><span className="screen-reader-text">{ strings.selectColumn }</span></th>
 									<th scope="col">{ strings.colId }</th>
 									<th scope="col">{ strings.colName }</th>
 									<th scope="col">{ strings.colType }</th>
@@ -842,8 +1000,20 @@ function PoolWorkspace( { card, rest, strings, look, policy, mediaStrings, expan
 								{ items.map( ( item, index ) => {
 									const card = isCardPrize( item.prize_type );
 
+									const isSelected = selected.has( item.uid );
+									const rowClass = [ editing === index ? 'is-editing' : '', isSelected ? 'is-selected' : '' ].filter( Boolean ).join( ' ' );
+
 									return (
-										<tr key={ item.uid } className={ editing === index ? 'is-editing' : undefined }>
+										<tr key={ item.uid } className={ rowClass || undefined }>
+											<td className="lottery-pool-table__pick" data-label="">
+												<input
+													type="checkbox"
+													checked={ isSelected }
+													disabled={ Boolean( batchBusy ) }
+													aria-label={ fill( strings.selectRow, { name: item.name } ) }
+													onChange={ ( event ) => selectRow( item.uid, event.target.checked ) }
+												/>
+											</td>
 											<td data-label={ strings.colId }>{ item.id || '—' }</td>
 											<td data-label={ strings.colName }>{ item.name }</td>
 											<td data-label={ strings.colType }>{ typeLabel( strings, item.prize_type ) }</td>
@@ -957,6 +1127,19 @@ function PoolWorkspace( { card, rest, strings, look, policy, mediaStrings, expan
 							change( 'image_url', picked[ 0 ].insert );
 						}
 					} }
+				/>
+			) : null }
+
+			{ bulkConfirm ? (
+				<Dialog
+					tone="bad"
+					title={ fill( strings.bulkDeleteTitle, { count: bulkConfirm.uids.length } ) }
+					message={ strings.bulkDeleteMessage }
+					confirmLabel={ strings.bulkDeleteConfirm }
+					cancelLabel={ strings.cancel }
+					onConfirm={ confirmBulkDelete }
+					onClose={ () => setBulkConfirm( null ) }
+					returnFocus={ bulkDeleteRef }
 				/>
 			) : null }
 

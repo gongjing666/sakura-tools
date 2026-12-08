@@ -81,6 +81,11 @@ export function Dialog( {
 			if ( 'Escape' === event.key ) {
 				event.preventDefault();
 				onCloseRef.current();
+				// Esc has to restore focus too (03-后台UI §6); the scrim/cancel path
+				// goes through close(), this branch is the one that skipped it.
+				if ( opener ) {
+					window.setTimeout( () => opener.focus( { preventScroll: true } ), 0 );
+				}
 				return;
 			}
 

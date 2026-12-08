@@ -994,6 +994,59 @@
 }
 
 
+/* 奖池明细的批量选择：工具条常驻在明细表上方；选择列 42px，与重写页一致。
+ * 手机堆叠（.table--responsive）时选择列只留复选框，靠 data-label="" 去掉标签。 */
+.sakura-admin .lottery-bulk {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px 14px;
+	padding: 10px 14px;
+	border: 1px solid var(--g-line-soft);
+	border-radius: var(--g-radius-md);
+	background: var(--g-wash);
+}
+
+.sakura-admin .lottery-bulk__count {
+	color: var(--g-muted);
+	font-size: 12.5px;
+	font-variant-numeric: tabular-nums;
+}
+
+.sakura-admin .lottery-bulk__actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-left: auto;
+}
+
+.sakura-admin .lottery-pool-table__pick {
+	width: 42px;
+}
+
+.sakura-admin .lottery-pool-table__pick input[type="checkbox"] {
+	margin: 0;
+}
+
+.sakura-admin .lottery-pool-table tr.is-selected {
+	background: var(--g-accent-soft);
+}
+
+.sakura-admin .lottery-note--warn {
+	color: var(--g-warn);
+}
+
+@media (max-width: 782px) {
+	.sakura-admin .lottery-bulk__actions {
+		width: 100%;
+		margin-left: 0;
+	}
+
+	.sakura-admin .lottery-pool-table__pick {
+		width: auto;
+	}
+}
+
 /* 单元格里的补充说明（概率、主题库存）单独一行，别和主值粘在一起 */
 .sakura-admin .lottery-pool-table .lottery-note {
 	display: block;

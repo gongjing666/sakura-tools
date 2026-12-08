@@ -277,4 +277,27 @@ final class LotteryAdminTest extends TestCase {
 		self::assertArrayHasKey( 'cardStock', $payload['strings'] );
 		self::assertArrayHasKey( 'cardStockOption', $payload['strings'] );
 	}
+
+	/**
+	 * The pools page hands the island one absolute URL for the batch toggle.
+	 *
+	 * 14 §3: the island never concatenates a path; the batch endpoint and every
+	 * string the bulk toolbar reads must arrive in the payload.
+	 *
+	 * @return void
+	 */
+	public function test_pools_payload_exposes_batch_toggle(): void {
+		$payload = ( new Pools_Payload() )->build();
+
+		self::assertArrayHasKey( 'toggleBatch', $payload['rest']['pools'] );
+		self::assertSame(
+			esc_url_raw( rest_url( 'sakura-tools/v1/zibll/lottery/pools/shared/toggle-batch' ) ),
+			$payload['rest']['pools']['toggleBatch']
+		);
+
+		foreach ( array( 'selectAll', 'selectColumn', 'selectRow', 'selectedCount', 'bulkToolbar', 'bulkEnable', 'bulkDisable', 'bulkDelete', 'bulkClear', 'bulkDeleteTitle', 'bulkDeleteMessage', 'bulkDeleteConfirm', 'bulkToggleFailed', 'bulkNeedsClean', 'bulkBusy', 'cancel' ) as $key ) {
+			self::assertArrayHasKey( $key, $payload['strings'], $key );
+			self::assertNotSame( '', $payload['strings'][ $key ], $key );
+		}
+	}
 }

@@ -1,30 +1,6 @@
-import { useEffect, useRef } from 'react';
 import { statusInfo, numberLabel } from './status.js';
+import { CheckAll } from '../shared/ui.jsx';
 import Preview from './preview.jsx';
-
-function SelectAll( { checked, indeterminate, onChange, label, disabled } ) {
-	const ref = useRef( null );
-
-	useEffect( () => {
-		if ( ref.current ) {
-			ref.current.indeterminate = !! indeterminate;
-		}
-	}, [ indeterminate ] );
-
-	return (
-		<label className="check">
-			<input
-				ref={ ref }
-				type="checkbox"
-				checked={ checked }
-				disabled={ disabled }
-				onChange={ ( event ) => onChange( event.target.checked ) }
-			/>
-			<span className="check__box" aria-hidden="true" />
-			<span className="check__text">{ label }</span>
-		</label>
-	);
-}
 
 export default function Scan( {
 	state,
@@ -76,7 +52,7 @@ export default function Scan( {
 			</div>
 
 			<div className="rewrite-toolbar">
-				<SelectAll
+				<CheckAll
 					checked={ all }
 					indeterminate={ indeterminate }
 					onChange={ onSelectAll }

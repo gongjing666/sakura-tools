@@ -606,6 +606,21 @@
 	transform: translate(-50%, -50%) scale(1);
 }
 
+/* Partially selected "select all" (e.g. the pools detail list): the disc fills
+ * like :checked, but a bar replaces the centre dot. The property is set from
+ * React (CheckAll); without this rule the mixed state would look unticked. */
+.sakura-admin input[type="checkbox"]:indeterminate {
+	border-color: var(--g-check-line);
+	background: var(--g-check-fill);
+}
+
+.sakura-admin input[type="checkbox"]:indeterminate::before {
+	width: 8px;
+	height: 2px;
+	border-radius: 1px;
+	transform: translate(-50%, -50%) scale(1);
+}
+
 /* Focus is an outline on keyboard focus only: core also paints a two-ring
  * box-shadow on plain :focus, which would fight the disc's own depth. */
 .sakura-admin input[type="checkbox"]:focus,

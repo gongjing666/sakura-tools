@@ -62,6 +62,15 @@ final class Pools_Controller {
 		);
 		register_rest_route(
 			self::NS,
+			'/zibll/lottery/pools/(?P<game>[a-z]+)/toggle-batch',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( __CLASS__, 'toggle_batch' ),
+				'permission_callback' => array( __CLASS__, 'can_manage' ),
+			)
+		);
+		register_rest_route(
+			self::NS,
 			'/zibll/lottery/pools/(?P<game>[a-z]+)/items/(?P<id>\d+)/toggle',
 			array(
 				'methods'             => 'POST',
@@ -140,6 +149,40 @@ final class Pools_Controller {
 			array(
 				'data'   => $out,
 				'notice' => array( 'tone' => 'success', 'text' => __( '已更新。', 'sakura-imgopt' ) ),
+			)
+		);
+	}
+
+	/**
+	 * POST one batch enable/disable.
+	 *
+	 * The ids travel in the body (14 §3: the island only gets absolute URLs), and
+	 * the whole batch runs in one transaction with one snapshot and one audit row.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function toggle_batch( WP_REST_Request $request ) {
+		$ids = $request->get_param( 'ids' );
+		if ( ! is_array( $ids ) ) {
+			return new WP_Error( 'pool_items_missing', __( '请先选择奖池条目。', 'sakura-imgopt' ), array( 'status' => 400 ) );
+		}
+
+		$out = self::service()->toggle_many(
+			(string) $request->get_param( 'game' ),
+			$ids,
+			(bool) $request->get_param( 'enabled' ),
+			(string) $request->get_param( 'baseline' ),
+			get_current_user_id()
+		);
+		if ( is_wp_error( $out ) ) {
+			return $out;
+		}
+
+		return rest_ensure_response(
+			array(
+				'data'   => $out,
+				'notice' => array( 'tone' => 'success', 'text' => __( '已批量更新奖池条目。', 'sakura-imgopt' ) ),
 			)
 		);
 	}

@@ -7,9 +7,9 @@ license. They are copied verbatim; the plugin only renames nothing, it maps
 file extensions to these files in `assets/userfiles.js` and ships them as
 static assets.
 
-Chosen subset (23): pdf, word, excel, powerpoint, text, markdown, zip, audio,
+Chosen subset (24): pdf, word, excel, powerpoint, text, markdown, zip, audio,
 video, image, photoshop, php, js, typescript, css, html, json, xml, sql,
-python, csv, android, binary.
+python, csv, android, binary, avif.
 
 The rest of the icon set is not bundled: a format without an icon falls back
 to the plugin's own text chip (`assets/userfiles.js` → `fileMark()`), so

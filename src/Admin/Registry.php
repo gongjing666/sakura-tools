@@ -100,16 +100,46 @@ final class Registry {
 				'label' => __( '子比增强', 'sakura-imgopt' ),
 				'slug'  => 'sakura-tools-zibll',
 				'caps'  => 'manage_options',
+				/*
+				 * Module level gate: every tab under this module is closed while the site
+				 * does not run the Zibll theme. Tab gates can still stack on top; the first
+				 * failing layer supplies the note and code.
+				 */
+				'gate'  => array(
+					'when' => static fn(): bool => \Sakura\ImageOptimizer\Zibll\License::is_zibll_theme(),
+					'note' => static fn(): string => __( '当前主题不是子比（zibll），没有可缓存的授权校验。切换到子比主题后本页才可用。', 'sakura-imgopt' ),
+					'code' => 'zibll',
+					'caps' => 'manage',
+				),
 				'tabs'  => array(
 					'performance' => array(
 						'label' => __( '性能优化', 'sakura-imgopt' ),
-						'gate'  => array(
-							'when' => static fn(): bool => \Sakura\ImageOptimizer\Zibll\License::is_zibll_theme(),
-							'note' => static fn(): string => __( '当前主题不是子比（zibll），没有可缓存的授权校验。切换到子比主题后本页才可用。', 'sakura-imgopt' ),
-							'code' => 'zibll',
-							'caps' => 'manage',
-						),
 					),
+				),
+			),
+			'lottery' => array(
+				'label' => __( '子比抽奖中心', 'sakura-imgopt' ),
+				'slug'  => 'sakura-tools-lottery',
+				'caps'  => 'manage_options',
+				/*
+				 * Same theme gate as 子比增强: the lottery reads zibpay assets and the
+				 * card password table, neither of which exists without Zibll.
+				 */
+				'gate'  => array(
+					'when' => static fn(): bool => \Sakura\ImageOptimizer\Zibll\License::is_zibll_theme(),
+					'note' => static fn(): string => __( '当前主题不是子比（zibll），抽奖模块不可用。切换到子比主题后本页才可用。', 'sakura-imgopt' ),
+					'code' => 'zibll',
+					'caps' => 'manage',
+				),
+				'tabs'  => array(
+					'environment' => array( 'label' => __( '环境自检', 'sakura-imgopt' ) ),
+					'rules'       => array( 'label' => __( '活动与规则', 'sakura-imgopt' ) ),
+					'pools'       => array( 'label' => __( '独立奖池', 'sakura-imgopt' ) ),
+					'board'       => array( 'label' => __( '骰子棋盘', 'sakura-imgopt' ) ),
+					'fulfillment' => array( 'label' => __( '发货与物流', 'sakura-imgopt' ) ),
+					'records'     => array( 'label' => __( '中奖记录', 'sakura-imgopt' ) ),
+					'audit'       => array( 'label' => __( '审计日志', 'sakura-imgopt' ) ),
+					'economics'   => array( 'label' => __( '经济自检', 'sakura-imgopt' ) ),
 				),
 			),
 		);
@@ -271,45 +301,75 @@ final class Registry {
 	public static function tab_gate( string $module, string $tab ): array {
 		$modules     = self::modules();
 		$definition  = $modules[ $module ]['tabs'][ $tab ] ?? null;
+		$module_gate = isset( $modules[ $module ]['gate'] ) && is_array( $modules[ $module ]['gate'] )
+			? $modules[ $module ]['gate']
+			: array();
+		$tab_gate    = is_array( $definition ) && isset( $definition['gate'] ) && is_array( $definition['gate'] )
+			? $definition['gate']
+			: array();
 		$module_caps = (string) ( $modules[ $module ]['caps'] ?? 'manage' );
-		$caps        = ( is_array( $definition ) && isset( $definition['gate']['caps'] ) )
-			? (string) $definition['gate']['caps']
-			: $module_caps;
+		$caps        = isset( $tab_gate['caps'] )
+			? (string) $tab_gate['caps']
+			: ( isset( $module_gate['caps'] ) ? (string) $module_gate['caps'] : $module_caps );
 		$capable     = self::tab_can( $module, $tab );
+		$state       = self::resolve_gate( $module_gate, $tab_gate );
 
-		// Fast path: tabs without a gate behave exactly as before.
-		if ( ! is_array( $definition ) || ! isset( $definition['gate']['when'] ) ) {
-			return array(
-				'enabled' => true,
-				'note'    => '',
-				'code'    => '',
-				'caps'    => $caps,
-				'capable' => $capable,
-			);
-		}
+		return array(
+			'enabled' => $state['enabled'],
+			'note'    => $state['note'],
+			'code'    => $state['code'],
+			'caps'    => $caps,
+			'capable' => $capable,
+		);
+	}
 
-		try {
-			$enabled = (bool) call_user_func( $definition['gate']['when'] );
-		} catch ( \Throwable $e ) {
-			$enabled = false;
-		}
+	/**
+	 * Resolve a module gate stacked with an optional tab gate.
+	 *
+	 * Both layers must pass. The first failing layer owns the note and code, so a
+	 * closed module never borrows a tab's explanation. A layer without `when`
+	 * (for example a caps-only tab gate) always passes.
+	 *
+	 * @param array<string,mixed> $module_gate Module level gate definition.
+	 * @param array<string,mixed> $tab_gate    Tab level gate definition.
+	 * @return array{enabled:bool,note:string,code:string}
+	 */
+	private static function resolve_gate( array $module_gate, array $tab_gate ): array {
+		$enabled = true;
+		$note    = '';
+		$code    = '';
 
-		$note = '';
-
-		if ( ! $enabled && isset( $definition['gate']['note'] ) ) {
-			try {
-				$note = (string) call_user_func( $definition['gate']['note'] );
-			} catch ( \Throwable $e ) {
-				$note = '';
+		foreach ( array( $module_gate, $tab_gate ) as $gate ) {
+			if ( ! isset( $gate['when'] ) || ! is_callable( $gate['when'] ) ) {
+				continue;
 			}
+
+			try {
+				$enabled = (bool) call_user_func( $gate['when'] );
+			} catch ( \Throwable $e ) {
+				$enabled = false;
+			}
+
+			if ( $enabled ) {
+				continue;
+			}
+
+			if ( isset( $gate['note'] ) && is_callable( $gate['note'] ) ) {
+				try {
+					$note = (string) call_user_func( $gate['note'] );
+				} catch ( \Throwable $e ) {
+					$note = '';
+				}
+			}
+
+			$code = isset( $gate['code'] ) ? (string) $gate['code'] : '';
+			break;
 		}
 
 		return array(
 			'enabled' => $enabled,
 			'note'    => $note,
-			'code'    => (string) ( $definition['gate']['code'] ?? '' ),
-			'caps'    => $caps,
-			'capable' => $capable,
+			'code'    => $code,
 		);
 	}
 

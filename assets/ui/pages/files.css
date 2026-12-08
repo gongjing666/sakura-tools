@@ -734,7 +734,8 @@
 }
 
 .sakura-admin[data-sakura-page="files-settings"] .theme-limits,
-.sakura-admin[data-sakura-page="files-settings"] .type-field {
+.sakura-admin[data-sakura-page="files-settings"] .type-field,
+.sakura-admin[data-sakura-page="files-settings"] .zibll-compat {
 	min-width: 0;
 	margin: 24px 0 0;
 	padding: 16px;
@@ -744,7 +745,8 @@
 }
 
 .sakura-admin[data-sakura-page="files-settings"] .theme-limits legend,
-.sakura-admin[data-sakura-page="files-settings"] .type-field legend {
+.sakura-admin[data-sakura-page="files-settings"] .type-field legend,
+.sakura-admin[data-sakura-page="files-settings"] .zibll-compat legend {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
@@ -762,13 +764,101 @@
 	margin-top: 8px;
 }
 
+.sakura-admin[data-sakura-page="files-settings"] .zibll-table {
+	display: grid;
+	gap: 8px;
+	margin-top: 10px;
+}
+
+.sakura-admin[data-sakura-page="files-settings"] .zibll-row {
+	display: grid;
+	grid-template-columns: 120px repeat(3, minmax(0, 1fr));
+	gap: 10px;
+	align-items: center;
+}
+
+.sakura-admin[data-sakura-page="files-settings"] .zibll-row--head {
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--g-muted);
+}
+
+.sakura-admin[data-sakura-page="files-settings"] .zibll-row strong {
+	font-size: 13px;
+	font-weight: 600;
+}
+
+.sakura-admin[data-sakura-page="files-settings"] .zibll-cell,
+.sakura-admin[data-sakura-page="files-settings"] .zibll-inline {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+}
+
+.sakura-admin[data-sakura-page="files-settings"] .zibll-cell input,
+.sakura-admin[data-sakura-page="files-settings"] .zibll-inline input {
+	width: 100%;
+	max-width: 130px;
+}
+
+.sakura-admin[data-sakura-page="files-settings"] .zibll-cell em,
+.sakura-admin[data-sakura-page="files-settings"] .zibll-inline em {
+	font-style: normal;
+	font-size: 12px;
+	color: var(--g-muted);
+}
+
+.sakura-admin[data-sakura-page="files-settings"] .zibll-extra {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px 24px;
+	margin-top: 14px;
+}
+
+.sakura-admin[data-sakura-page="files-settings"] .zibll-inline {
+	font-size: 13px;
+}
+
+.sakura-admin[data-sakura-page="files-settings"] .type-group + .type-group {
+	margin-top: 14px;
+}
+
+.sakura-admin[data-sakura-page="files-settings"] .type-group h4 {
+	margin: 0;
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1.4;
+	color: var(--g-muted);
+}
+
+@media (min-width: 783px) {
+	.sakura-admin[data-sakura-page="files-settings"] .type-field .check-grid {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+}
+
 /* The global mobile rule collapses every check grid to one column. The policy
- * card has nine short labels, so two columns fit at 390px and keep the card
- * from growing by four extra rows. */
+ * card has 45 short labels, so two columns fit at 390px and keep the card from
+ * growing by another 25 rows. */
 @media (max-width: 782px) {
 	.sakura-admin[data-sakura-page="files-settings"] .type-field .check-grid {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: 8px 10px;
+	}
+
+	.sakura-admin[data-sakura-page="files-settings"] .zibll-row {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 8px;
+	}
+
+	.sakura-admin[data-sakura-page="files-settings"] .zibll-row--head {
+		display: none;
+	}
+
+	.sakura-admin[data-sakura-page="files-settings"] .zibll-row strong {
+		grid-column: 1 / -1;
 	}
 }
 

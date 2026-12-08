@@ -4,7 +4,9 @@
 > 日期：2026-11-28
 > 来源：/path/to/wordpress/wp-content/plugins/zibll-site-enhance（v2.66.1，DB schema 2.4.1）
 > 目标：sakura-tools（基线 1.30.1，PHP 8.2+，WordPress 6.4+）
-> 已定决策：全量迁入；16 张表改名为 sakura_lottery_*；子比增强下新增 3 个页签；配置用新 option、不迁旧值。
+> 已定决策：全量迁入；16 张表改名为 sakura_lottery_*；**新增独立模块「子比抽奖中心」（3 个页签）**，不是挂在「子比增强」下；配置用新 option、不迁旧值。
+>
+> 2026-12-01 地基校正：本文件原为静态扫描结论，实测差异见 [地基事实清单](2026-12-01-lottery-foundation-facts.md) §6（24 条）。本次已按实测修正：D3 预算默认值、D9/D11 模块级 gate、D13 模块口径、D14 入口钩子、D15 退休表、D16 后台 REST、D18 版本串、D19 卸载语义、D20 Activation 测试、D21 island 检查。
 
 ## 0. 摘要
 
@@ -12,7 +14,7 @@
 
 1. **内核语义原样搬，结构按 02 重建**：16 张表、抽奖事务、行锁、幂等键、概率快照、预算/库存、发奖 worker、棋盘与 RNG 证明保持原有语义；类改为实例化 + 构造注入，`Engine` 拆成 Snapshot/Prize/Budget/Rng/Grant/Audit/Disclosure 服务。
 2. **后台重写**：原 CSF 左侧导航里的 8 个分区，重构为独立「子比抽奖中心」模块下的 3 个 React 页签，与「子比增强」并列，走樱花工具箱的页面契约（payload 六键 + REST 写操作）。
-3. **前台 PHP 壳 + React 岛**：页面模板 slug、用户中心钩子、draw/claim 语义保持；主抽奖页由 React 岛接管，数据统一 REST，不保留 PHP 业务模板回退；用户中心 P3 仍 PHP，并修掉预览模式与 nonce 失效两个安全/可用性问题。
+3. **前台 PHP 壳 + React 岛**：页面模板 slug、用户中心钩子、draw/claim 语义保持；主抽奖页由 React 岛接管，数据统一 REST，不保留 PHP 业务模板回退；用户中心在 P3 仍 PHP，最终收敛为一个「抽奖中心」页签（PHP 首屏 + 小脚本），并修掉预览模式与 nonce 失效两个安全/可用性问题。
 
 上线采用「停旧插件 → 备份 → 表改名 → 重录配置 → 发快照 → 开活动」的维护窗口；旧 zse_options 原样保留，回滚时反向改名并重启旧插件即可。
 
@@ -36,7 +38,7 @@
 
 ### 1.1 现状
 
-抽奖中心是 zibll-site-enhance 的一个模块，前台是「幸运游乐场」页面模板 + 用户中心两个 tab，后台挂在插件 CSF 设置页的「抽奖中心」顶层条目下，包含 8 个子分区：
+抽奖中心是 zibll-site-enhance 的一个模块，前台是「幸运游乐场」页面模板 + 用户中心（旧插件两个 tab，新实现收敛为一个），后台挂在插件 CSF 设置页的「抽奖中心」顶层条目下，包含 8 个子分区：
 
 - 设置：活动与参与规则（13 字段）、玩法动画设置（20 字段）、安全风控与资产预算（10 字段）。
 - 业务：独立奖池（轮盘/刮刮乐）、中奖记录、审计日志、骰子棋盘、经济自检。
@@ -59,7 +61,7 @@
 - 不把 Admission 的 Redis Lua 换成 MySQL 令牌桶；不把发奖 worker 换成 Action Scheduler。
 - 不做无主题的资产降级（积分/余额仍只走 zibpay_*）。
 - 不做历史数据归档/清理（只记录增长风险，留到后续版本）。
-- 不改前台视觉风格；主抽奖页 DOM 由 React 重绘、动画外观保持一致；CSS 类名按 02 改为 sakura-lottery-*（P3 一次性替换旧 .zse-*）；用户中心 P3 仍 PHP。
+- 不改前台视觉风格；主抽奖页 DOM 由 React 重绘、动画外观保持一致；CSS 类名按 02 改为 sakura-lottery-*（P3 一次性替换旧 .zse-*）；用户中心在 P3 仍 PHP，最终也不引入 React bundle。
 - 不实现 fallback_item_id / conflict_policy 的冲突退款（原实现也未实现）。
 
 ### 1.4 已定决策
@@ -71,12 +73,12 @@
 | D3 | 新增独立模块/子菜单「子比抽奖中心」，下 3 个页签：抽奖中心 / 奖池与棋盘 / 发放记录 | 原 CSF 左侧导航改为独立模块，属有意的产品改造 |
 | D4 | 配置写入新 option，不迁旧值 | 上线后按清单重录；默认活动关闭、预算 0，切站不会自动发奖 |
 | D5 | 只修运维/安全缺陷，不改业务算法 | 修正清单见 §11；算法/经济/事务/RNG 原样继承 |
-| D6 | 主抽奖页改 React 岛（P3）；CSS 类名改 sakura-lottery-*；所有前台数据交互走 REST；用户中心 P3 保留 PHP | 主页面组件化；用户中心避开主题 tab DOM 风险 |
+| D6 | 主抽奖页改 React 岛（P3）；CSS 类名改 sakura-lottery-*；所有前台数据交互走 REST；用户中心不引入 React bundle | 主页面组件化；用户中心避开主题 tab DOM 风险 |
 | D7 | 卸载默认保留抽奖数据，只有删除数据开关才删 | 抽奖记录/领取信息属用户数据，不能默认丢 |
 | D8 | 新增 wp sakura-lottery 运维命令 | 迁移、校验、经济自检、播种、发快照、跑发奖队列 |
 | D9 | 内核不设 legacy freeze，P1 直接按 02 实例化/构造注入/拆分 Engine；P4 前完成 | P1 约 24–54 人日（预期 39）；P2/P3 直接依赖新服务 |
-| D10 | 主抽奖页只保留 React 岛一条渲染路径；PHP 只做主页面壳/骨架；用户中心 P3 仍 PHP（独立 tab，不参与主页面渲染或回退）；回退=整包回滚旧插件 | 避免主页面双维护；React 失败态只提示，不切 PHP |
-| D11 | 抽奖模块使用模块级 zibll gate，3 个 tab 共用；不重复挂 tab gate | 主题切换时整块锁定，避免漏 gate |
+| D10 | 主抽奖页只保留 React 岛一条渲染路径；PHP 只做主页面壳/骨架；用户中心仍 PHP（独立 tab，不参与主页面渲染或回退）；回退=整包回滚旧插件 | 避免主页面双维护；React 失败态只提示，不切 PHP |
+| D11 | 抽奖模块使用模块级 zibll gate，3 个 tab 共用；不重复挂 tab gate（需先给 Registry 增加模块级 gate，见 §3.1） | 主题切换时整块锁定，避免漏 gate |
 
 ### 1.5 术语
 
@@ -112,6 +114,8 @@
 | assets/js/lottery-admin.js | 1171 | 后台奖池/棋盘编辑器 |
 | inc/options-lottery.php | 830 | 43 字段 CSF 定义与清洗 |
 
+- 入口类**没有** `register_hooks`：`class-zse-lottery.php:185` 直接调用 `ZSE_Lottery::init()`，include 即挂钩。迁移时按 02 的模块契约重写，不能照搬这个结构。
+
 ### 2.2 数据表
 
 16 张活表，全部 InnoDB、无外键、逻辑引用：
@@ -135,7 +139,7 @@
 | zse_lottery_boards | 当前棋盘 | campaign_board |
 | zse_lottery_board_tiles | 棋盘格 | board_tile |
 
-已退休但仍可能存在于生产库的两张：zse_lottery_prizes（旧共享奖品表）、zse_lottery_pity_counters（保底计数表）。本次不迁、不改，观察期后按旧插件卸载逻辑处理。
+已退休的两张：zse_lottery_prizes（旧共享奖品表）与 zse_lottery_pity_counters（保底计数表）。旧插件会在迁移成功/退休流程中**主动 DROP**（migration.php:400、class-zse-lottery.php:171-172），因此跑过 2.66.1 的站点上它们通常已不存在；迁移前置检查按「可能不存在」写。
 
 ### 2.3 配置
 
@@ -165,13 +169,15 @@
 | 7 | 骰子棋盘 | 业务 | 画布 + 检查器 + 外观/动效 |
 | 8 | 经济自检 | 业务 | 期望产出、返还率、棋盘落点分布 |
 
+- 后台**没有任何 REST 路由**：全部写操作走 `admin_post_*` / `wp_ajax_*`（admin.php:26-36）。§7 的 REST 是新建接口，不是把旧接口搬到 REST。
+
 ### 2.5 前台
 
 - 页面模板 slug：zse-lottery-center.php，页面编辑器里显示为「幸运游乐场（抽奖中心）」；template_include 优先级 99 换成 template-lottery.php。
-- 用户中心：filter user_ctnter_main_tabs_array（注意主题原文拼写 ctnter），加「抽奖记录」「我的奖品」两个 tab；两条 rewrite ^user/(lottery_records|lottery_prizes)。
+- 用户中心（旧插件）：filter user_ctnter_main_tabs_array（注意主题原文拼写 ctnter），加「抽奖记录」「我的奖品」两个 tab；两条 rewrite ^user/(lottery_records|lottery_prizes)。新实现的单页签方案见 §9.8。
 - draw/claim：admin-ajax JSON；draw 入参 nonce/game/request_uuid，claim 入参 request_id/name/phone/address；未登录 401 JSON。
 - 前台 JS 实际不依赖 jQuery（外层包裹但 0 处 $()），用原生 fetch/Canvas/WAAPI；CSS 约 25KB，74 个 .zse-* 选择器，硬编码浅色，无暗色模式。
-- 迁移后主抽奖页改 React 岛（见 §9）；用户中心 P3 仍 PHP。
+- 迁移后主抽奖页改 React 岛（见 §9）；用户中心仍 PHP，最终收敛为一个页签。
 
 ### 2.6 生命周期与 cron
 
@@ -224,19 +230,38 @@
 | module | tab | 页面 id | 标题 | 内容 | 卡片 |
 |---|---|---|---|---|---|
 | zibll | performance | zibll-performance | 性能优化 | 现有授权缓存页，不动 | 2 |
-| lottery | center | lottery-center | 抽奖中心 | 运行状态、经济自检、活动、风控预算、动画、文案 | 6 |
-| lottery | pools | lottery-pools | 奖池与棋盘 | 轮盘池、刮刮乐池、骰子棋盘 | 3 |
-| lottery | records | lottery-records | 发放记录 | 中奖记录、审计日志 | 2 |
+| lottery | environment | lottery-environment | 环境自检 | 依赖检查（表/Redis/主题/cron/入口）、版本标识、四类修复 | 3 |
+| lottery | rules | lottery-rules | 活动与规则 | 运行状态、活动与参与、风控与预算、玩法动画、公告文案 | 5 |
+| lottery | pools | lottery-pools | 独立奖池 | 轮盘池、刮刮乐池 | 2 |
+| lottery | board | lottery-board | 骰子棋盘 | 棋盘编辑与仿真 | 1 |
+| lottery | records | lottery-records | 中奖与审计 | 中奖记录、审计日志 | 2 |
+| lottery | economics | lottery-economics | 经济自检 | 三玩法期望与返还率、棋盘落点分布 | 2 |
 
 模块配置：
 
 - `lottery` 模块：label「子比抽奖中心」，slug `sakura-tools-lottery`，caps `manage_options`，菜单顺序在 `zibll` 后；不新增第二个顶级菜单。
-- 模块级 gate：`when` = `License::is_zibll_theme()`，note 同 performance，code `zibll`；`Registry::tab_gate()` 先合并模块 gate，再合并 tab gate，3 个 tab 不重复写。
+- 模块级 gate：`when` = `License::is_zibll_theme()`，note 同 performance，code `zibll`；6 个页签不重复写。
+- **前置改造（2026-12-01 决定）**：1.31.4 的 `Registry::tab_gate()` 只读 tab 级 gate，没有模块级 gate。开工前先给 Registry 加模块级 `gate` 支持：模块 gate 对全部 tab 生效；tab gate 可在其上再叠加（两者都通过才 enabled）；note/code 取失败的那一层；返回值仍是 5 键（enabled/note/code/caps/capable）。
 - REST 命名空间仍保留 `/zibll/lottery`，与菜单归属解耦；不因为换菜单再改 API。
 
-页面 1 布局（12 列）：status(1,1,6) + economics(1,7,6)；campaign(2,1,6) + risk(2,7,6)；animation(3,1,12)；copy(4,1,12)。
-页面 2：pool-wheel(1,1,12)、pool-scratch(2,1,12)、board(3,1,12)。
-页面 3：records(1,1,12)、audit(2,1,12)。
+布局（12 列）：
+环境自检：env-checks(1,1,7，跨两行)；env-versions(1,8,5) + env-repair(2,8,5)（右列上下排列）。
+活动与规则：rules-status(1,1,12)；rules-campaign(2,1,6) + rules-risk(2,7,6)；rules-animation(3,1,12)；rules-copy(4,1,12)。
+独立奖池：pool-wheel(1,1,12)、pool-scratch(2,1,12)。
+骰子棋盘：board(1,1,12)。
+中奖与审计：records(1,1,12)、audit(2,1,12)。
+经济自检：econ-games(1,1,12)、econ-dice(2,1,12)。
+
+**实施状态（2026-12-01）**：本节的独立模块已落地。`Registry` 新增 `lottery` 模块（label「子比抽奖中心」、slug `sakura-tools-lottery`、菜单在 `zibll` 后、模块级 gate 复用主题判定）；`zibll` 恢复为只有 `performance`。
+
+**2026-12-01 第二轮（后台 UI 改版）**：按开发者要求把三个页签重整为六个——三块设置合并为「活动与规则」、记录与审计合并为「中奖与审计」、骰子棋盘从奖池页独立、新增排首位的「环境自检」、经济自检独立成页。路由总数 18 → 21。新增 `Admin/Environment_Service`（13 项检查 + 建表/补设置/排 cron/刷重写四类修复）、`Services/Economics_Report_Service`（10 分钟缓存、20 万次棋盘仿真）与 `/zibll/lottery/health`、`/repair`、`/economics`、`/economics/refresh` 四条后台 REST。
+
+纠错记录：实现过程中曾短暂把抽奖页挂在 `zibll` 模块下（`zibll-lottery`），与本节要求不符；该路由与页面文件已删除，按独立模块重建。
+
+已完成地基：`Schema`(16 表)、`Settings`(43 键)、`Rng_Service`、9 个仓储、`Board_Simulator`/`Economics_Service`、`Draw_Service` + `Settlement_Service`、`Admission_Service`、`Theme_Assets`、`Module`（REST `/zibll/lottery` 抽奖端点、`/lucky`）与三页只读后台。
+
+M1–M5 已于 2026-12-01 全部在 demo 验证完成：三页写操作、骰子棋盘结算、卡密/实物/虚拟发放与领取、worker、admitted 恢复扫描、Activation/Deactivation/Uninstaller 与发奖 cron、16 表改名与 43 键重录及回滚。切换与回滚手册见 `docs/plans/2026-12-01-lottery-cutover-runbook.md`；后台 `health`/`economics` 已接线。本条是 2026-12-01 的进度快照：前台 REST 与用户中心页签随后已接线，用户中心在 beta-152 收敛为一个「抽奖中心」页签。
+
 
 ### 3.2 目录与类布局
 
@@ -310,7 +335,9 @@ assets/frontend/src/lottery/index.jsx          前台 React 源（不属于 asse
 assets/frontend/src/lottery/...                前台组件/画布/传输
 assets/frontend/lottery.js                     前台构建产物（提交）
 assets/frontend/lottery.css                    前台样式（类名 sakura-lottery-*）
-assets/frontend/lottery-user-center.css        用户中心样式
+includes/views/lottery-center-tab.php         用户中心页签（PHP 首屏）
+assets/frontend/lottery-center.css            用户中心页签样式
+assets/frontend/lottery-center.js             用户中心页签分页/复制/领取脚本（手写，不经 esbuild）
 assets/ui/src/lottery/app.jsx                  后台页面 1
 assets/ui/src/lottery-pools/app.jsx            后台页面 2
 assets/ui/src/lottery-records/app.jsx          后台页面 3
@@ -323,7 +350,7 @@ assets/ui/pages/lottery-records.css
 
 - `Plugin::build_modules()` 先 `$context = Lottery\Context::create( $wpdb )`；`Context` 是组合根/工厂，按固定顺序 new 出 Support → Repositories → Services；服务自身构造函数只赋值，不做 IO、不挂钩子。
 - 无条件段：`new Lottery\Module( $context )`；`new Lottery\Rest\Lottery_Routes( $context )` / `Pools_Routes` / `Records_Routes` / `Frontend_Routes`。原因：前台钩子、cron、REST 不是 admin 页面，挂进 is_admin 会 404 或前台失效。
-- `Registry::modules()` 新增 `lottery` 模块，菜单顺序在 `zibll` 后；模块级 gate 由 `tab_gate()` 合并，3 个 tab 不重复写；不新增第二个顶级菜单。
+- `Registry::modules()` 新增 `lottery` 模块，菜单顺序在 `zibll` 后；模块级 gate 由改造后的 `tab_gate()` 合并（见 §3.1 前置改造），3 个 tab 不重复写；不新增第二个顶级菜单。
 - is_admin 段：`new Lottery\Admin_Module( $context )`，并注册 3 个 renderer；必须早于 `Admin\Menu`。
 - `Module` 只做装配与钩子：cron、前台模板/用户中心、CLI；业务在 `Services`。cron 回调只调注入的 `Grant_Service` 的 `process()`，不写业务。
 - `Admin_Module` 只做 renderer/enqueue；payload 由 `Lottery_*_Payload` 建，数据从 `Context` 的服务取。
@@ -358,7 +385,7 @@ Route::page_id(module, tab) 拼出 {module}-{tab}；同一个 id 同时是：
 
 ### 3.6 与现有子比增强的关系
 
-- performance 页保持原样；抽奖模块的模块级 gate 与 performance 相同：when = License::is_zibll_theme()，note 提示切回子比主题；3 个 tab 共用，不重复挂。
+- performance 页保持原样；抽奖模块的模块级 gate 与 performance 相同：when = License::is_zibll_theme()，note 提示切回子比主题；3 个 tab 共用，不重复挂。performance 现有的 tab 级 gate 在改造后迁到 `zibll` 模块级，页签不再单独写。
 - 不把抽奖塞进 performance 页；一个页面只回答一个问题。
 - 子比授权缓存与本功能无耦合；REST 命名空间共用 sakura-tools/v1，但路径分组到 zibll/lottery，避免与 performance 的 /zibll/performance 冲突。
 
@@ -434,7 +461,7 @@ Route::page_id(module, tab) 拼出 {module}-{tab}；同一个 id 同时是：
 | 仓储 SQL（staging 库） | `LotteryRepositoriesTest.php` | `tests/Services/` |
 | 三页 payload 六键/cards/placement/strings | `LotteryPayloadTest.php` | `tests/Admin/` |
 | 18 条路由契约 | `PageContractTest.php`（扩展） | `tests/Admin/` |
-| 激活建表/option/cron；停用清 cron；卸载清单 | `ActivationTest.php` / `DeactivationTest.php` / `UninstallerTest.php`（扩展） | `tests/` |
+| 激活建表/option/cron；停用清 cron；卸载清单 | `ActivationTest.php`（**新建**，仓库当前没有）/ `DeactivationTest.php` / `UninstallerTest.php`（扩展） | `tests/` |
 
 `Draw_Service` 的资金流/并发不能靠 shim 验证，必须 staging 集成（§13.5）；单测用假 `Clock`/`Random`/`Admission_Store`/`Theme_Assets` 验证分支与错误码。
 
@@ -786,7 +813,9 @@ requests / request_events / audit 是增长最快的三张表（每次抽奖 1 �
 
 ### 5.3 默认值与上线建议值
 
-代码默认值以**安全**为先：活动关闭、两类预算 0。因此改名完成后，即使有人误开总开关，积分/余额奖也会因预算 0 而 fail closed，不会发钱。
+代码默认值以**安全**为先：活动关闭、两类预算 0（2026-12-01 已拍板）。
+
+注意：旧插件 2.66.1 的实际代码默认值是 `lottery_budget_daily_points=20000`、`_balance=300`（options-lottery.php:768/780），迁移**不沿用**，新插件从 0 开始。因此改名完成后，即使有人误开总开关，积分/余额奖也会因预算 0 而 fail closed，不会发钱；上线重录时按旧站点实际值填，不要照抄代码默认。
 
 上线建议值（按旧手册与当前生产配置重录）：
 
@@ -920,7 +949,7 @@ array(
 
 | 文件 | 改动 | 漏了会怎样 |
 |---|---|---|
-| Registry.php | 新增 lottery 模块（3 tabs：center/pools/records）；模块级 gate 用 License::is_zibll_theme()，tab_gate 增加模块 gate 合并；菜单顺序在 zibll 后 | 菜单没有入口或主题切换不锁 |
+| Registry.php | 新增 lottery 模块（3 tabs：center/pools/records）；模块级 gate 用 License::is_zibll_theme()（**先做 §3.1 前置改造**：tab_gate 支持模块 gate 合并）；菜单顺序在 zibll 后 | 菜单没有入口或主题切换不锁 |
 | Plugin.php | 3 个 renderer；无条件装配 Lottery\Module 与 4 个 Rest\*_Routes | 页面打不开或 REST 404 |
 | Lottery/Admin_Module.php | 新模块的 3 个 renderer + enqueue；用 Registry::on('lottery', …) 判页 | CSS/JS 不加载，永久骨架屏 |
 | App_Manifest.php | ROUTES 加 3 条（module=lottery）；raw_payload 加 3 个 case | 壳内导航 404 |
@@ -928,6 +957,11 @@ array(
 | admin-app/app.jsx | 3 个 import + APPS 键 | 内容区空白 |
 | PageContractTest.php | STRICT 加 3 条；assertCount(15) 改 18 | 测试红 |
 | UI/Page.php boot_height | 补 11 个卡高度 | 骨架高度不准 |
+| tests/Admin/AppManifestTest.php | 硬编码 15 条路由 + `assertCount(13)`（13 = 15 − 2 个 zibll gate 关闭） | 新路由不进 manifest，测试红 |
+| tests/Admin/ShellMarkupTest.php + tests/fixtures/admin-shell.json | 快照 chrome.mods 内嵌 5 个模块 | `npm run fixture` 重生成，否则测试红 |
+| tests/ViewManifestTest.php | 硬编码 15 个视图 | 新 island 未登记，测试红 |
+| tests/TranslationCoverageTest.php | PHP 中文字面量必须全部 `__()` | 新模块译文覆盖失败 |
+| tests/DeactivationTest.php | 维护第三份 18 个 cron 清单 | 新 cron 三处不同步 |
 | docs/开发规则 02 | 前台 bundle 例外、表前缀、测试目录 | 02 与实际不一致 |
 | docs/开发规则 04 | 表前缀加 sakura_lottery_、option | 04 缺条目 |
 | docs/开发规则 10 | 前台 bundle/CSS | 10 缺条目 |
@@ -1263,7 +1297,7 @@ assets/ui/src/lottery-records/
 - 如果目标是“和后台同一套技术栈、组件化、REST 统一、可测试、长期维护”：**React 岛是这次迁移的合理选择**。它不是性能优化；包体会从 13.9KB 涨到 60–80KB gzip，首屏多一次挂载。
 - 如果团队是 Vue 优先，或要复用主题商城 Vue 组件：才考虑 **Vue 3 岛**。但 `/lucky` 现在不加载主题 Vue，Vue 3 运行时 57.6KB gzip 要单独入队，主题升级还可能带版本来回；本插件后台是 React，最终会变成两套框架。
 - petite-vue（7.1KB gzip）只适合小部件/简单交互；本页有 3 玩法、Canvas、结果弹窗、记录分页、领取表单，不建议用它重写主页面。
-- 本设计的结论：**P3 主抽奖页只保留 React 岛一条渲染路径；PHP 只做主页面壳/骨架；用户中心 P3 仍 PHP（独立 tab）；Vue 不采用；不保留主页面 PHP 业务模板回退。** 选 React 的理由是长期维护/栈统一，不是“更快”。
+- 本设计的结论：**P3 主抽奖页只保留 React 岛一条渲染路径；PHP 只做主页面壳/骨架；用户中心仍 PHP（独立 tab，最终收敛为一个）；Vue 不采用；不保留主页面 PHP 业务模板回退。** 选 React 的理由是长期维护/栈统一，不是“更快”。
 
 #### 9.0.4 工作量（仅前台 P3，不含 P1 内核）
 
@@ -1283,7 +1317,7 @@ assets/ui/src/lottery-records/
 
 ### 9.1 决策与边界
 
-前台主抽奖页改为 **React 岛**，纳入本次 P3；用户中心两个 tab 在 P3 仍保留 PHP 首屏。数据交互统一走 REST，不再使用 admin-ajax。
+前台主抽奖页改为 **React 岛**，纳入本次 P3；用户中心在 P3 仍保留 PHP 首屏，最终在 beta-152 收敛为一个「抽奖中心」页签（两个视图）。数据交互统一走 REST，不再使用 admin-ajax。
 
 这个边界不是折中，而是按 DOM 生命周期划的：
 
@@ -1301,7 +1335,7 @@ assets/ui/src/lottery-records/
 | React 岛 | 唯一实现（P3） | 与后台同栈；不是性能优化，是维护性选择 |
 | Vue 岛 | 不采用 | 主题 Vue 不在本页；会引入第二套框架 |
 
-主抽奖页只有 React 一条渲染路径；用户中心两个 tab 是独立区域，P3 仍 PHP，不参与主页面渲染，也不作为 React 失败时的回退；P4 再评估用户中心 React 化。
+主抽奖页只有 React 一条渲染路径；用户中心页签是独立区域，P3 仍 PHP，不参与主页面渲染，也不作为 React 失败时的回退；P4 再评估用户中心 React 化。
 
 ### 9.2 与主题 Vue 的关系（先纠正一个前提）
 
@@ -1335,7 +1369,7 @@ get_footer();
 - 不再输出旧模板 117-308 行的业务 HTML；旧展示函数迁到 React 工具函数；PHP 业务模板不保留，不能作为 React 失败时的回退。
 - bootstrap 在挂载节点之外；与 `GET /lottery/page` 使用同一个 builder，首屏和刷新不可能不一致。
 - 首帧骨架只占位，不带业务数据；React `createRoot` 挂载后整体替换，不做 hydration。
-- 资源只在该模板页入队：`sakura-lottery`（JS/CSS）。用户中心只入队 `sakura-lottery-user-center.css`。
+- 资源只在该模板页入队：`sakura-lottery`（JS/CSS）。用户中心只入队 `lottery-center.css` 与 `lottery-center.js`；旧插件的 `lottery-user-center.css` 不再使用。
 
 ### 9.4 React app 结构
 
@@ -1403,12 +1437,21 @@ frontend: assets/frontend/src/lottery/index.jsx → assets/frontend/lottery.js�
 - 产物必须提交：`assets/frontend/lottery.js`。CSS 仍是 `assets/frontend/lottery.css`，不经过 esbuild。
 - 包体预算：前台 JS 目标 ≤80KB gzip，硬上限 100KB；超了先查重复 React/未 tree-shake，再考虑拆包。上线前用 `gzip -c | wc -c` 记录实际值。
 
-### 9.8 用户中心（P3 边界）
+### 9.8 用户中心（2026-12-06 定稿：一个「抽奖中心」页签）
 
-- 两个 tab 继续 PHP：`user_ctnter_main_tabs_array`、`main_user_tab_content_lottery_records|prizes`、sidebar 按钮、rewrite 规则全部保留。
-- CSS 仍用 `lottery-user-center.css` 与主题 `--main-*` 变量；不加载 React bundle。
-- 数据层仍走同一 Service；`zib_get_ajax_next_paginate` 的“加载更多”保留。这是 P3 唯一的非 REST 读取路径（主题 tab 的 AJAX 分页）；主抽奖页没有 admin-ajax，P4 React 化用户中心时一并统一。
-- P4 可选：把 tab 内容改成 root + React，先验证主题 tab 是否 innerHTML 替换；用 MutationObserver 重挂载。P3 不承诺，避免把主页面风险和用户中心风险绑在一起。
+> 本节在 beta-152 按最终实现改写，beta-153 补高价值奖品入口与类型筛选，beta-154 换后台同款分页并收敛查询。P3 原来的「抽奖记录 / 我的奖品」两个 PHP tab 已被用户明确否掉——生产旧插件两个按钮各开一个 tab，内容几乎重复；新实现只保留一个入口。
+
+- 一个 tab、一个按钮：`Zibll\Lottery\Frontend\Center` 通过 `user_ctnter_main_tabs_array` 加 `lottery` 页签，通过 `zib_user_center_page_sidebar_button_1_args` 在「我的服务」加「抽奖中心」；`main_user_tab_content_lottery` 输出页签体。tab key 用 `lottery`（全字母），直接命中主题的 `user/([A-Za-z]+)` 路由，不需要旧插件的自定义 rewrite。
+- 页签内两个视图：「全部记录 / 中奖记录」，首屏各 10 条服务端渲染；切换只切 `hidden`，不重新请求。`Center::format_row()` / `row_html()` 是唯一行渲染，`GET /lottery/center/rows` 的分页 HTML 复用它。
+- 高价值奖品不被积分/余额淹没：hero 与面板之间有一个「我的高价值奖品」spotlight，按 `user_record_type_counts()` 的 `GROUP BY prize_type` 结果列出卡密/优惠券/实物/虚拟数量（有待领取实物时带徽标），点击直接切「中奖记录」并套用 `high` 筛选。中奖记录内再提供 `all / high / 六种类型` 筛选条，只显示数量大于 0 的类型；筛选走 `GET /lottery/center/rows?view=wins&filter=...`，`Requests::user_records()` 在服务端追加 `prize_type IN (...)` 或 `prize_type=%s`，分页、复制、领取复用同一份 HTML 与事件委托，空结果返回服务端渲染的空态。
+- 分页与后台记录列表同款：`Center::pager_html()` 输出「每页 10/20/30 + 显示 x–y 条 · 共 z 条 + ‹ 当前页 / 总页数 ›」，默认 10；每页大小与当前页由 REST 的 `per_page` / `page` 决定，`page=999` 自动夹到末页，非法档位回落 10。分页 HTML 由服务端返回，前端只替换列表与分页槽。
+- 查询预算：分页只跑 `COUNT` + `LIMIT` 两条（`count_user_records()` 与 `user_records()` 共用 `record_where()`）；首屏用一条 `user_record_summary()` 同时得到统计与类型计数，再加两个首屏列表共 3 条。`requests` 表加 `user_type_status` / `user_award_created` 索引（Schema 2.6.0），summary 在 `EXPLAIN` 中命中 `Using index`。
+- 资产：`assets/frontend/lottery-center.css` 与 `.js`，只在用户中心页入队；JS 约 12 KB，不引入 React，也不加载 `/lucky` 的 `lottery.js`。主题 tab 首次点击用 AJAX 拉整页并只取 `.ajax-item`，脚本会被剥离，所以交互脚本必须随用户中心首屏加载；分页、复制、领取都用事件委托，AJAX 换入的节点不需要重挂载。
+- 实物领取：`pending_claim` / `claim_submitted` 行给出「填写/修改领取信息」，用原生 `<dialog>` 提交 `POST /lottery/claim`，成功后原地更新状态、提示与「待领取」统计。
+- 奖品类型：`points` / `balance` / `zib_card_pass` / `coupon` / `physical` / `virtual` / `none` 分色分图标；卡密显示卡号+密码两个复制字段，优惠券显示 `coupon_code` 与有效期，虚拟奖品明确「待人工发放」。
+- 入口闭环：`/lucky` 页「我的中奖记录」的「查看全部 ›」通过 `State::records()['view_url'] = zib_get_user_center_url('lottery')` 指回本页签，不再留空链接。
+- 移动端：≤700px 时给内容右侧让出主题浮动按钮条的宽度；主题抽屉标题已经显示「抽奖中心」，hero 的重复标题在抽屉内隐藏。
+- P4 仍可评估把页签改成 React，但当前不必要：首屏已由 PHP 输出，交互面只有三个动作，保持小脚本可以避免在用户中心再加载一份 React。
 
 ### 9.9 预览、nonce、重复提交
 
@@ -1442,10 +1485,23 @@ frontend: assets/frontend/src/lottery/index.jsx → assets/frontend/lottery.js�
 | React 运行时增加前台包体 | 独立 bundle、只装这一页、包体预算；不加载后台 18 页代码 |
 | 主题 CSS 与 `sakura-lottery-*` 冲突 | 只改本页 scope；不改主题全局样式 |
 | 主题 DOM 替换 | 主页面独立模板，不在主题 Vue 根内；用户中心 P3 不 React 化 |
-| 脚本 404/缓存旧包 | 产物提交；版本串含 filemtime；部署检查 stat；骨架失败态 |
+| 脚本 404/缓存旧包 | 产物提交；版本串是**内容 md5**（`Page_Assets::group_version()`），不是 mtime；部署检查新产物是否被引用；骨架失败态 |
 | React 失败时想回退 PHP | 不提供页面内回退；失败态只提示；回退只能整包回滚旧插件 |
 | 动画回归 | 按玩法拆组件；保留旧 Canvas 数学与配置键；逐玩法对照旧版 |
 | 用户中心仍 PHP | 明确 P3 边界；数据仍同 Service；P4 再评估 React 化 |
+
+### 9.13 实施状态（2026-12-01）
+
+P3 主抽奖页已按本节落地，生产站尚未切换（只在 demo 验证）：
+
+- PHP 壳：`includes/views/lottery-center.php` 只输出 `#sakura-lottery-page` 骨架与 `#sakura-lottery-bootstrap` JSON；业务 DOM 全部由 React 渲染，不保留 PHP 业务模板回退。
+- 读模型：`src/Zibll/Lottery/Frontend/State.php` 同时供给 bootstrap、`GET /lottery/page`、`GET /lottery/config`，首屏与刷新不可能不一致（含活动、资产、次数、奖池展示、棋盘、最近记录、概率披露、动画设置与文案）。
+- REST 五条：`GET /lottery/page`、`GET /lottery/config`、`POST /lottery/draw`、`POST /lottery/claim`、`GET /lottery/records`，统一 `{success,data}`；抽奖从 `Module` 抽到 `Rest\Draw_Controller`，返回奖品、棋盘事件、RNG 完整凭证与刷新后的资产/次数；draw 响应带 `record`，前端无需为一行记录再请求一次。
+- 前端源码：`assets/frontend/src/lottery/`（boot/transport/components/records/claim-form/result-dialog/rng + `games/{canvas,wheel,scratch,dice}.jsx`），入口 `index.jsx`；RNG 证明由浏览器用 Web Crypto 独立复算（HMAC 计数器从 0 开始、uint32 无符号读取，与 `Rng_Service` 逐字节一致）。
+- 构建：`bin/build-ui.mjs` 第二条 entry 产出 `assets/frontend/lottery.js`（约 258 KB / gzip 80 KB，符合 ≤80 KB 目标），CSS 为 `assets/frontend/lottery.css`（旧 `lottery.css` 机械替换 `.zse-*→.sakura-lottery-*`、`--zse-*→--sakura-lottery-*`，规则未改，只追加骨架/提示少量规则）。
+- 资源入队：`Frontend\Assets::enqueue()` 只在 `/lucky` 模板前入队，版本串为「插件版本.mtime.字节数」；用户中心在 beta-152 接线，由 `Frontend\Assets::enqueue_center()` 在用户中心页入队 `lottery-center.css/.js`，不加载 `/lucky` bundle。
+- 已验证（demo，登录态 1440/390）：三玩法各抽一次并出结果、刮刮乐揭晓、骰子按 `movement_path` 移动并归位、实物领取提交写库、记录即时插入、RNG 复算通过、无横向溢出、抽奖网络只走 `wp-json`。
+- 主题适配（2026-12-01 补）：头像优先 `zib_get_user_avatar_url()`（子比通过 `pre_get_avatar` 换掉了 Gravatar，`get_avatar_url()` 会绕过它），失败时回退 `zib_default_avatar()`，再失败 React 渲染占位图标；页面最大宽度读主题 `layout_max_width`（`_pz()`，1200–2200，默认 1250），由 bootstrap 下发、壳写 `--sakura-lottery-page-width`、React 在 config 刷新后同步。
 
 
 ## 10. 生命周期与运维
@@ -1488,7 +1544,7 @@ Uninstaller：
 
 | 类别 | 处理 |
 |---|---|
-| 设置 option（sakura_imgopt_zibll_lottery） | 无条件删除 |
+| 设置 option（sakura_imgopt_zibll_lottery） | 计划无条件删除；注意现有 `Uninstaller` 的设置 option 只在 `sakura_imgopt_delete_data_on_uninstall=1` 时删（src/Uninstaller.php:223-327），需新增无条件步骤，见地基清单 D19 |
 | 版本/状态/错误 option | 无条件删除 |
 | 16 张表 | 只有 sakura_imgopt_delete_data_on_uninstall=1 时删除；否则保留 |
 | 旧 zse_options / 旧 zse_lottery_* | 不归樱花工具箱管，不碰 |
@@ -1596,7 +1652,7 @@ wp sakura-lottery settings-dump           # 导出新 option（JSON）
 | P0 准备 | 备份、staging 拷贝、迁移 dry-run、配置快照、切换检查单 | 备份文件、dry-run 日志、检查单 | 备份可恢复；dry-run 16 表计划正确；检查单评审通过 |
 | P1 内核 02 化 | Support/Repositories/Services、Engine 拆分、Legacy_Migration、Health、Theme_Assets | PHP 类、单测、WP-CLI verify | 无 static/global；单测全绿；PHPStan/PHPCS 0；staging 只读+试抽/发奖/对账通过 |
 | P2 后台 | Settings + 3 payload + REST + 3 React 页（lottery-center/pools/records）+ 契约测试 | 3 个页面、18 条 STRICT | 保存/弹窗/分页/冲突/1440/390 通过；控制台 0 error |
-| P3 前台 | PHP 壳 + React 岛、独立 bundle、REST page/config/records/draw/claim、用户中心 PHP 保留、预览/nonce | 前台 React 页、用户中心页、frontend bundle | 三玩法/领取/记录/预览/限流通过；1440/390；包体 ≤80KB gzip；控制台 0 error；网络面板无 admin-ajax |
+| P3 前台 | PHP 壳 + React 岛、独立 bundle、REST page/config/records/draw/claim、用户中心一个页签（PHP 首屏）、预览/nonce | 前台 React 页、用户中心页、frontend bundle | 三玩法/领取/记录/预览/限流通过；1440/390；包体 ≤80KB gzip；控制台 0 error；网络面板无 admin-ajax |
 | P4 切换 | 停旧插件 → 改名 → 重录配置 → 发快照 → 开活动 | 切换记录、verify 输出 | 行数一致；试抽/发奖/台账/审计一致 |
 | P5 观察 | 72 小时观察、卸载旧插件、清理旧资源、更新文档 | 观察报告、运维手册 | 无 fatal/warning；回滚窗口关闭 |
 
@@ -1630,7 +1686,7 @@ P1 Gate（P4 门禁，全部满足才进 P2）：
 后续：
 
 - P2 后台：lottery 模块 + 3 payload + 3 island + 18 路由 + 3 React 页 + 契约测试；先 settings/奖池/记录，棋盘最后。
-- P3 前台：PHP 壳 + React 岛（唯一路径）+ REST + 用户中心 PHP；P3 约 16/26/38 人日。
+- P3 前台：PHP 壳 + React 岛（唯一路径）+ REST + 用户中心一个 PHP 页签（beta-152 收敛）；P3 约 16/26/38 人日。
 - P4 切换：维护窗口；P1+P2+P3 全绿才开窗；窗口内不改代码。
 - P5 观察：72 小时无 fatal/warning；之后卸载旧插件、清理资源、更新文档。
 
@@ -1673,7 +1729,7 @@ P1 Gate（P4 门禁，全部满足才进 P2）：
 ### 12.5 P3 细节
 
 - 先搭 PHP 壳 + bootstrap + 独立 bundle，确认 React 挂载/骨架/失败态；再逐玩法移植动画；最后接 REST page/config/records/draw/claim。
-- 用户中心 P3 只做 CSS/钩子回归，不 React 化；P4 再评估。
+- 用户中心不 React 化，保持 PHP 首屏 + 小脚本；P4 再评估。
 - 每个玩法完成即与旧版并排对照（转盘角度、刮卡揭示、骰子路径、结果弹窗），不攒到最后。
 - 每次构建记录 raw/gzip；超过 80KB 先查重复依赖与未 tree-shake，再决定拆包。
 
@@ -1756,7 +1812,7 @@ gzip -c assets/frontend/lottery.js | wc -c   # 目标 ≤80KB
 - 控制台 0 error / 0 warning；网络面板只有预期的 REST 请求。
 - 前台：骨架→React 无明显 CLS；三玩法/领取/记录/预览；网络面板只有 `/lottery/*` REST；无 admin-ajax。
 - 前台 bundle：`stat` + `gzip -c | wc -c` ≤80KB；脚本 404/JSON 损坏时显示失败态。
-- 用户中心：两个 tab 仍正常（PHP），CSS 不被前台 React 样式污染。
+- 用户中心：一个「抽奖中心」页签正常（PHP 首屏），CSS 不被前台 React 样式污染。
 
 ### 13.7 切换检查单
 
@@ -1809,7 +1865,7 @@ gzip -c assets/frontend/lottery.js | wc -c   # 目标 ≤80KB
 | 全页缓存导致 nonce 过期 | 中 | 中 | /config 刷新；403 重试一次 |
 | OCP 不可用导致全部抽奖拒绝 | 低 | 高 | 健康卡检查；切换前确认 |
 | 前台 React 回归/包体 | 中 | 中 | 独立 bundle；保留 CSS 视觉、类名改 `sakura-lottery-*`；逐玩法对照；包体预算；staging 验收 |
-| 前台 bundle 404/旧缓存 | 中 | 高 | 产物提交；版本串含 filemtime；部署检查 stat；骨架失败态 |
+| 前台 bundle 404/旧缓存 | 中 | 高 | 产物提交；版本串是**内容 md5**（`Page_Assets::group_version()`），不是 mtime；部署检查新产物是否被引用；骨架失败态 |
 | 用户中心仍 PHP 与主页面不一致 | 低 | 低 | P3 明确边界；数据同 Service；P4 再评估 React 化 |
 | 发奖 worker 不触发 | 中 | 中 | hourly WP-Cron + 系统 cron 兜底；健康卡 next_run |
 | 记录/事件表膨胀 | 高 | 低 | 健康卡行数；运维手册月度归档；后续版本自动清理 |
@@ -1825,7 +1881,7 @@ gzip -c assets/frontend/lottery.js | wc -c   # 目标 ≤80KB
 2. 迁移检查单（§13.7）与回滚演练记录模板（§13.8）。
 3. 实施顺序：P1 内核 02 化 → P2 后台 → P3 前台 → P4 切换 → P5 收尾；原 P6 合并进 P1。
 4. P1 交付物：Support/Repositories/Services + 单测 + `wp sakura-lottery verify`；P1 约 24–54 人日（预期 39，5–8 周）。
-5. P3 交付物：assets/frontend/lottery.js（独立 React bundle）+ assets/frontend/src/lottery/ 源码；用户中心 P3 保持 PHP。
+5. P3 交付物：assets/frontend/lottery.js（独立 React bundle）+ assets/frontend/src/lottery/ 源码；用户中心保持 PHP，beta-152 起为 `lottery-center.css/.js`。
 
 实现阶段不在本轮范围；开始实现时按 P1 先建分支，每个阶段单独提交，产物 `assets/ui/dist/admin-app.js` 与 `assets/frontend/lottery.js` 都必须提交。
 
@@ -1859,6 +1915,3 @@ gzip -c assets/frontend/lottery.js | wc -c   # 目标 ≤80KB
 - 樱花工具箱后台 UI：docs/开发规则/03-后台UI.md
 - 樱花工具箱数据规范：docs/开发规则/04-数据与存储.md
 - 樱花工具箱装配：docs/开发规则/01-架构与装配.md、02-新增功能.md
-
-
-

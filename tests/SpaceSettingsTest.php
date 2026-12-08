@@ -13,8 +13,7 @@ use PHPUnit\Framework\TestCase;
 require_once dirname( __DIR__ ) . '/src/UserFiles/Space_Settings.php';
 
 /**
- * Covers Space_Settings::allowed_methods(), points_enabled() and the
- * checkbox-group sanitisation rules.
+ * Covers points_enabled() and the points/packages sanitisation rules.
  */
 final class SpaceSettingsTest extends TestCase {
 
@@ -33,6 +32,18 @@ final class SpaceSettingsTest extends TestCase {
 	}
 
 	/**
+	 * A legacy payment-channel allow-list is no longer exposed at all.
+	 *
+	 * @return void
+	 */
+	public function test_defaults_do_not_expose_legacy_payment_allow_list(): void {
+		$settings = Space_Settings::get();
+
+		$this->assertArrayNotHasKey( 'allowed_methods', $settings );
+		$this->assertTrue( Space_Settings::points_enabled() );
+	}
+
+	/**
 	 * Clears the option after each test.
 	 *
 	 * @return void
@@ -40,58 +51,6 @@ final class SpaceSettingsTest extends TestCase {
 	protected function tearDown(): void {
 		unset( $GLOBALS['sakura_test_options'][ Space_Settings::OPTION ] );
 		Space_Settings::flush();
-	}
-
-	/**
-	 * A fresh install keeps the safe balance channel checked.
-	 *
-	 * @return void
-	 */
-	public function test_defaults_keep_balance_checked(): void {
-		$this->assertSame( array( 'balance' ), Space_Settings::allowed_methods() );
-		$this->assertTrue( Space_Settings::points_enabled() );
-	}
-
-	/**
-	 * Clearing every checkbox must close the cash checkout, not fall back.
-	 *
-	 * @return void
-	 */
-	public function test_all_boxes_cleared_closes_the_checkout(): void {
-		$out = Space_Settings::sanitize(
-			array(
-				'_partial'               => 1,
-				'allowed_methods_present' => 1,
-			)
-		);
-
-		$this->assertSame( array(), $out['allowed_methods'] );
-	}
-
-	/**
-	 * A card that does not edit the allow-list must preserve the stored value.
-	 *
-	 * @return void
-	 */
-	public function test_partial_save_preserves_allow_list(): void {
-		update_option(
-			Space_Settings::OPTION,
-			array(
-				'allowed_methods' => array( 'alipay', 'wechat' ),
-				'points'          => array( 'enabled' => false ),
-			)
-		);
-		Space_Settings::flush();
-
-		$out = Space_Settings::sanitize(
-			array(
-				'_partial' => 1,
-				'enabled'  => true,
-			)
-		);
-
-		$this->assertSame( array( 'alipay', 'wechat' ), $out['allowed_methods'] );
-		$this->assertFalse( $out['points']['enabled'] );
 	}
 
 	/**
@@ -124,23 +83,6 @@ final class SpaceSettingsTest extends TestCase {
 		$this->assertSame( 120, $out['points']['points_per_gb'] );
 		$this->assertSame( 40, $out['points']['max_gb_per_order'] );
 		$this->assertSame( 50, $out['points']['daily_cap_gb'] );
-	}
-
-	/**
-	 * Method ids are normalised, de-duplicated and bounded.
-	 *
-	 * @return void
-	 */
-	public function test_allow_list_is_normalised(): void {
-		$out = Space_Settings::sanitize(
-			array(
-				'_partial'                => 1,
-				'allowed_methods_present' => 1,
-				'allowed_methods'         => array( ' Alipay! ', 'alipay', 'wechat', '', 123 ),
-			)
-		);
-
-		$this->assertSame( array( 'alipay', 'wechat' ), $out['allowed_methods'] );
 	}
 
 	/**

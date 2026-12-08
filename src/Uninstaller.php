@@ -81,6 +81,8 @@ final class Uninstaller {
 		// Capabilities are not user data: they are removed even when the owner
 		// asked to keep files and ledger rows.
 		\Nboke\UserFiles\Capabilities::revoke();
+		// 抽奖：cron 总是清；数据按「删除数据」开关决定是否删（D7）。
+		\Sakura\ImageOptimizer\Zibll\Lottery\Lifecycle::uninstall( self::should_delete_data() );
 
 		/*
 		 * The sync index is a rebuildable cache derived from the uploads
@@ -294,6 +296,9 @@ final class Uninstaller {
 		delete_option( 'sufm_space_settings' );
 		delete_option( 'sufm_schema_version' );
 		delete_option( 'sufm_backfill_pending' );
+		delete_option( 'sufm_folder_counts_after' );
+		delete_option( 'sufm_folder_sweep_cursor' );
+		delete_option( 'sufm_folder_sweep_due' );
 		delete_option( 'sufm_tokens_pending' );
 		delete_option( 'sufm_tokens_after' );
 		// Role-capability bookkeeping: both options only describe grants this
@@ -374,6 +379,8 @@ final class Uninstaller {
 			'_transient_timeout_sufm_',
 			// Per-job delete locks, e.g. sakura_imgopt_lock_sio_ul_4f2a....
 			'sakura_imgopt_lock_',
+			// Per-campaign/day shard-count pins created by the budget queue.
+			'sakura_lottery_budget_shards_',
 		);
 
 		foreach ( $prefixes as $prefix ) {

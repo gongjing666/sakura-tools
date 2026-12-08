@@ -25,31 +25,47 @@ final class Assets {
 	 * @return void
 	 */
 	public static function enqueue(): void {
-		// The panel owns its own copies of the stylesheet and the manager script
-		// (assets/editor-picker.css, assets/editor-picker-manager.js). They were
-		// forked from the user-centre pair so panel tweaks never disturb
-		// /user/files. Only the config object is still built by Tab.
+		// The cabinet inside the panel is the user-centre React cabinet, so it
+		// uses the user-centre stylesheet verbatim; assets/editor-panel.css only
+		// adds the fixed shell, close button and sidebar entry card.
 		wp_enqueue_style(
-			'sufm-picker',
-			SAKURA_TOOLS_URL . 'assets/editor-picker.css',
+			'sufm-editor-cabinet',
+			SAKURA_TOOLS_URL . 'assets/userfiles.css',
 			array(),
-			Versioned::version( 'assets/editor-picker.css' )
+			Versioned::version( 'assets/userfiles.css' )
 		);
 
+		wp_enqueue_style(
+			'sufm-picker',
+			SAKURA_TOOLS_URL . 'assets/editor-panel.css',
+			array( 'sufm-editor-cabinet' ),
+			Versioned::version( 'assets/editor-panel.css' )
+		);
+
+		// The panel is the same React cabinet as the user centre (surface=editor),
+		// so only the shell glue remains editor-specific.
 		wp_enqueue_script(
-			'sufm-picker-manager',
-			SAKURA_TOOLS_URL . 'assets/editor-picker-manager.js',
+			'sufm-userfiles',
+			SAKURA_TOOLS_URL . 'assets/frontend/userfiles.js',
 			array(),
-			Versioned::version( 'assets/editor-picker-manager.js' ),
+			Versioned::version( 'assets/frontend/userfiles.js' ),
 			true
 		);
 
-		wp_localize_script( 'sufm-picker-manager', 'sufmData', ( new Tab() )->script_data() );
+		wp_localize_script( 'sufm-userfiles', 'sufmData', ( new Tab() )->script_data() );
+
+		wp_enqueue_script(
+			'sufm-preview',
+			SAKURA_TOOLS_URL . 'assets/sufm-preview.js',
+			array( 'sufm-userfiles' ),
+			Versioned::version( 'assets/sufm-preview.js' ),
+			true
+		);
 
 		wp_enqueue_script(
 			'sufm-picker',
 			SAKURA_TOOLS_URL . 'assets/editor-picker.js',
-			array( 'sufm-picker-manager' ),
+			array( 'sufm-userfiles' ),
 			Versioned::version( 'assets/editor-picker.js' ),
 			true
 		);
@@ -61,6 +77,7 @@ final class Assets {
 				'restUrl'    => esc_url_raw( rest_url( 'sufm/v1/' ) ),
 				'nonce'      => wp_create_nonce( 'wp_rest' ),
 				'editorId'   => Context::EDITOR_ID,
+				'screen'     => Context::screen(),
 				'minWidth'   => 1360,
 				'widths'     => array( 400, 360, 320, 300 ),
 				'strings'    => array(

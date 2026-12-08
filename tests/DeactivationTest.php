@@ -49,6 +49,7 @@ final class DeactivationTest extends TestCase {
 				'sufm_tick',
 				'sufm_delete_tick',
 				'sakura_imgopt_zibll_revalidate',
+				'sakura_lottery_process_grants',
 			)
 			as $hook
 		) {

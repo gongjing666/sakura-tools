@@ -67,11 +67,20 @@ export function Dialog( {
 	const host = document.querySelector( '.sakura-admin' );
 	const opener = returnFocus && returnFocus.current;
 
+	/*
+	 * 弹窗打开时的那次聚焦只能跑一次。调用方通常直接写 onClose={ () => setX( null ) }，
+	 * 每次渲染都是新函数；若把它放进依赖数组，输入框每敲一个字都会重跑副作用、
+	 * 40ms 后把焦点抢回弹窗卡片——表现就是「输入一个字符就被打断」。所以
+	 * onClose 用 ref 取最新值，副作用只依赖挂载。
+	 */
+	const onCloseRef = useRef( onClose );
+	onCloseRef.current = onClose;
+
 	useEffect( () => {
 		const onKey = ( event ) => {
 			if ( 'Escape' === event.key ) {
 				event.preventDefault();
-				onClose();
+				onCloseRef.current();
 				return;
 			}
 
@@ -113,7 +122,8 @@ export function Dialog( {
 			document.removeEventListener( 'keydown', onKey );
 			window.clearTimeout( timer );
 		};
-	}, [ onClose ] );
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- 只挂载一次，见上方注释。
+	}, [] );
 
 	if ( ! host ) {
 		return null;

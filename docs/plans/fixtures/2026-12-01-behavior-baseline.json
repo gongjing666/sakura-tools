@@ -1,0 +1,577 @@
+{
+    "env": {
+        "php": "8.4.28",
+        "plugin": "2.66.1",
+        "schema": "2.4.1",
+        "salt_tag": "519a7d649218",
+        "time": "2026-12-01 09:59:10",
+        "timezone": "Asia/Shanghai",
+        "user_id": 18
+    },
+    "passed": 16,
+    "total": 16,
+    "results": [
+        {
+            "name": "activity_disabled",
+            "pass": true,
+            "detail": {
+                "ok": false,
+                "code": "activity_disabled",
+                "message": "活动暂未开放，请稍后再来。"
+            }
+        },
+        {
+            "name": "activity_not_started",
+            "pass": true,
+            "detail": {
+                "ok": false,
+                "code": "activity_not_started",
+                "message": "活动尚未开始，请到开放时间再来。"
+            }
+        },
+        {
+            "name": "activity_ended",
+            "pass": true,
+            "detail": {
+                "ok": false,
+                "code": "activity_ended",
+                "message": "本期活动已结束。"
+            }
+        },
+        {
+            "name": "activity_maintenance",
+            "pass": true,
+            "detail": {
+                "ok": false,
+                "code": "activity_maintenance",
+                "message": "抽奖中心正在维护，请稍后再来。"
+            }
+        },
+        {
+            "name": "invalid_game",
+            "pass": true,
+            "detail": {
+                "ok": false,
+                "code": "game_disabled",
+                "message": "该玩法暂未开放。"
+            }
+        },
+        {
+            "name": "invalid_request_id",
+            "pass": true,
+            "detail": {
+                "ok": false,
+                "code": "invalid_request_id",
+                "message": "请求标识无效，请刷新后重试。"
+            }
+        },
+        {
+            "name": "free_draw",
+            "pass": true,
+            "detail": {
+                "result": {
+                    "ok": true,
+                    "data": {
+                        "request_id": 14,
+                        "request_uuid": "faee8ab9-66cc-4f83-8ed8-7bcc3ead0cb1",
+                        "game": "wheel",
+                        "prize_id": 1,
+                        "prize_name": "谢谢参与",
+                        "prize_type": "none",
+                        "prize_value": 0,
+                        "award_status": "awarded",
+                        "record_time": "12-01 09:59",
+                        "payload": [],
+                        "cost_type": "none",
+                        "cost_amount": 0,
+                        "dice_value": null,
+                        "board_position": null,
+                        "board_previous_position": null,
+                        "board_start_position": null,
+                        "board_roll_position": null,
+                        "board_roll_landed_position": null,
+                        "movement_path": [],
+                        "board_landed_position": null,
+                        "board_reached_end": false,
+                        "board_laps": null,
+                        "board_id": null,
+                        "board_events": [],
+                        "board_outcome": [],
+                        "rng_proof": {
+                            "version": "hmac_sha256_commit_v1",
+                            "commitment": "587a68077750c53665c2b218b4d33d7f5dd8919d8410974f71b1b80b23c0b603",
+                            "seed": "881fa6bb8dc2aa2c29b01362d927f893bd906ba9dd1c6b794e82cd6cd3ca12e4",
+                            "context": "zse_rng_commit_v1|faee8ab9-66cc-4f83-8ed8-7bcc3ead0cb1|18|wheel|3|49bcc48997ec2b0439a1415e58bc96500d4b6ddf79ff2e8cba1388262a645f0c|0|4b6131815690ffd3019ea7cacbe1515f6fd8edfc9bce7ef5c967ada9b2940649",
+                            "purpose": "pool",
+                            "random_method": "HMAC-SHA256/rejection-sampling/uint32be",
+                            "min": 1,
+                            "max": 1000,
+                            "roll": 183,
+                            "eligible_hash": "500da8d0b94218e1d9100d42f7033f4e1f4f57bdcb191022850fbb48c22da342",
+                            "eligible_items": [
+                                [
+                                    1,
+                                    653
+                                ],
+                                [
+                                    2,
+                                    150
+                                ],
+                                [
+                                    3,
+                                    50
+                                ],
+                                [
+                                    4,
+                                    2
+                                ],
+                                [
+                                    5,
+                                    90
+                                ],
+                                [
+                                    6,
+                                    40
+                                ],
+                                [
+                                    7,
+                                    12
+                                ],
+                                [
+                                    8,
+                                    1
+                                ],
+                                [
+                                    9,
+                                    2
+                                ]
+                            ],
+                            "selected_pool_item_id": 1,
+                            "selected_range_start": 1,
+                            "selected_range_end": 653
+                        },
+                        "rng_verified": true,
+                        "replayed": false
+                    }
+                },
+                "points": 100
+            }
+        },
+        {
+            "name": "paid_draw",
+            "pass": true,
+            "detail": {
+                "result": {
+                    "ok": true,
+                    "data": {
+                        "request_id": 15,
+                        "request_uuid": "3a9f8769-5c24-4daa-9145-64e27dcb8088",
+                        "game": "wheel",
+                        "prize_id": 1,
+                        "prize_name": "谢谢参与",
+                        "prize_type": "none",
+                        "prize_value": 0,
+                        "award_status": "awarded",
+                        "record_time": "12-01 09:59",
+                        "payload": [],
+                        "cost_type": "points",
+                        "cost_amount": 10,
+                        "dice_value": null,
+                        "board_position": null,
+                        "board_previous_position": null,
+                        "board_start_position": null,
+                        "board_roll_position": null,
+                        "board_roll_landed_position": null,
+                        "movement_path": [],
+                        "board_landed_position": null,
+                        "board_reached_end": false,
+                        "board_laps": null,
+                        "board_id": null,
+                        "board_events": [],
+                        "board_outcome": [],
+                        "rng_proof": {
+                            "version": "hmac_sha256_commit_v1",
+                            "commitment": "9aecaf0cad44f26da368edaa611ebfd1d74a1acf0859defd96eaaa697c9ecbda",
+                            "seed": "366d938f4dc647f55e372c3063a35803f720d764bc71288ecd6d888c0cf87229",
+                            "context": "zse_rng_commit_v1|3a9f8769-5c24-4daa-9145-64e27dcb8088|18|wheel|3|49bcc48997ec2b0439a1415e58bc96500d4b6ddf79ff2e8cba1388262a645f0c|0|a7eba4b12226b272008eb1d412fee9d2f5e536fe842249b5ac93247db28a03e4",
+                            "purpose": "pool",
+                            "random_method": "HMAC-SHA256/rejection-sampling/uint32be",
+                            "min": 1,
+                            "max": 1000,
+                            "roll": 90,
+                            "eligible_hash": "500da8d0b94218e1d9100d42f7033f4e1f4f57bdcb191022850fbb48c22da342",
+                            "eligible_items": [
+                                [
+                                    1,
+                                    653
+                                ],
+                                [
+                                    2,
+                                    150
+                                ],
+                                [
+                                    3,
+                                    50
+                                ],
+                                [
+                                    4,
+                                    2
+                                ],
+                                [
+                                    5,
+                                    90
+                                ],
+                                [
+                                    6,
+                                    40
+                                ],
+                                [
+                                    7,
+                                    12
+                                ],
+                                [
+                                    8,
+                                    1
+                                ],
+                                [
+                                    9,
+                                    2
+                                ]
+                            ],
+                            "selected_pool_item_id": 1,
+                            "selected_range_start": 1,
+                            "selected_range_end": 653
+                        },
+                        "rng_verified": true,
+                        "replayed": false
+                    }
+                },
+                "before": 100,
+                "after": 90
+            }
+        },
+        {
+            "name": "replay_same_uuid",
+            "pass": true,
+            "detail": {
+                "result": {
+                    "ok": true,
+                    "data": {
+                        "request_id": 15,
+                        "request_uuid": "3a9f8769-5c24-4daa-9145-64e27dcb8088",
+                        "game": "wheel",
+                        "prize_id": 1,
+                        "prize_name": "谢谢参与",
+                        "prize_type": "none",
+                        "prize_value": 0,
+                        "award_status": "awarded",
+                        "record_time": "12-01 09:59",
+                        "payload": [],
+                        "cost_type": "points",
+                        "cost_amount": 10,
+                        "dice_value": null,
+                        "board_position": null,
+                        "board_previous_position": null,
+                        "board_start_position": null,
+                        "board_roll_position": null,
+                        "board_roll_landed_position": null,
+                        "movement_path": [],
+                        "board_landed_position": null,
+                        "board_reached_end": false,
+                        "board_laps": null,
+                        "board_id": null,
+                        "board_events": [],
+                        "board_outcome": [],
+                        "rng_proof": {
+                            "version": "hmac_sha256_commit_v1",
+                            "commitment": "9aecaf0cad44f26da368edaa611ebfd1d74a1acf0859defd96eaaa697c9ecbda",
+                            "seed": "366d938f4dc647f55e372c3063a35803f720d764bc71288ecd6d888c0cf87229",
+                            "context": "zse_rng_commit_v1|3a9f8769-5c24-4daa-9145-64e27dcb8088|18|wheel|3|49bcc48997ec2b0439a1415e58bc96500d4b6ddf79ff2e8cba1388262a645f0c|0|a7eba4b12226b272008eb1d412fee9d2f5e536fe842249b5ac93247db28a03e4",
+                            "purpose": "pool",
+                            "random_method": "HMAC-SHA256/rejection-sampling/uint32be",
+                            "min": 1,
+                            "max": 1000,
+                            "roll": 90,
+                            "eligible_hash": "500da8d0b94218e1d9100d42f7033f4e1f4f57bdcb191022850fbb48c22da342",
+                            "eligible_items": [
+                                [
+                                    1,
+                                    653
+                                ],
+                                [
+                                    2,
+                                    150
+                                ],
+                                [
+                                    3,
+                                    50
+                                ],
+                                [
+                                    4,
+                                    2
+                                ],
+                                [
+                                    5,
+                                    90
+                                ],
+                                [
+                                    6,
+                                    40
+                                ],
+                                [
+                                    7,
+                                    12
+                                ],
+                                [
+                                    8,
+                                    1
+                                ],
+                                [
+                                    9,
+                                    2
+                                ]
+                            ],
+                            "selected_pool_item_id": 1,
+                            "selected_range_start": 1,
+                            "selected_range_end": 653
+                        },
+                        "rng_verified": true,
+                        "replayed": true
+                    }
+                },
+                "points": 90,
+                "rows": 1
+            }
+        },
+        {
+            "name": "uuid_conflict",
+            "pass": true,
+            "detail": {
+                "ok": false,
+                "code": "request_conflict",
+                "message": "请求标识与用户或玩法不匹配。"
+            }
+        },
+        {
+            "name": "insufficient_points",
+            "pass": true,
+            "detail": {
+                "result": {
+                    "ok": false,
+                    "code": "draw_failed",
+                    "message": "资产不足或扣除失败。"
+                },
+                "points": 0
+            }
+        },
+        {
+            "name": "daily_win_limit",
+            "pass": true,
+            "detail": {
+                "ok": false,
+                "code": "daily_win_limit_reached",
+                "message": "你今日中奖次数已达到上限，请明天再来！"
+            }
+        },
+        {
+            "name": "budget_zero_reject",
+            "pass": true,
+            "detail": {
+                "zero": false,
+                "reserved": true,
+                "spent": true,
+                "campaign": 1
+            }
+        },
+        {
+            "name": "dice_draw",
+            "pass": true,
+            "detail": {
+                "result": {
+                    "ok": true,
+                    "data": {
+                        "request_id": 18,
+                        "request_uuid": "243e919e-2469-40ce-87cc-b8c268260555",
+                        "game": "dice",
+                        "prize_id": 0,
+                        "prize_name": "获得 5 积分",
+                        "prize_type": "points",
+                        "prize_value": 5,
+                        "award_status": "awarded",
+                        "record_time": "12-01 09:59",
+                        "payload": [],
+                        "cost_type": "none",
+                        "cost_amount": 0,
+                        "dice_value": 5,
+                        "board_position": 5,
+                        "board_previous_position": 0,
+                        "board_start_position": 0,
+                        "board_roll_position": 5,
+                        "board_roll_landed_position": 5,
+                        "movement_path": [
+                            {
+                                "type": "roll",
+                                "position": 1
+                            },
+                            {
+                                "type": "roll",
+                                "position": 2
+                            },
+                            {
+                                "type": "roll",
+                                "position": 3
+                            },
+                            {
+                                "type": "roll",
+                                "position": 4
+                            },
+                            {
+                                "type": "roll",
+                                "position": 5
+                            }
+                        ],
+                        "board_landed_position": 5,
+                        "board_reached_end": false,
+                        "board_laps": 0,
+                        "board_id": 1,
+                        "board_events": [
+                            {
+                                "type": "reward_points",
+                                "payload": {
+                                    "value": 5
+                                },
+                                "tile_index": 5,
+                                "tile_name": "积分 +5"
+                            }
+                        ],
+                        "board_outcome": {
+                            "name": "获得 5 积分",
+                            "type": "points",
+                            "value": 5,
+                            "tile_name": "积分 +5"
+                        },
+                        "rng_proof": {
+                            "version": "hmac_sha256_commit_v1",
+                            "commitment": "496fc0a6285287a4928951fe43cfbabc621a4c28ecb33048d10b2ee74e7328ee",
+                            "seed": "a04b52bdb788afde56869ecad8c53d0d456a931ec8a8cf3bf2dba5b568e82a6f",
+                            "context": "zse_rng_commit_v1|243e919e-2469-40ce-87cc-b8c268260555|18|dice|3|49bcc48997ec2b0439a1415e58bc96500d4b6ddf79ff2e8cba1388262a645f0c|1|48b160e2fdc346cd007ed3a2d9996abea7ddd2471139272e17bfca3170a47479",
+                            "purpose": "dice",
+                            "random_method": "HMAC-SHA256/rejection-sampling/uint32be",
+                            "min": 1,
+                            "max": 6,
+                            "roll": 5
+                        },
+                        "rng_verified": true,
+                        "replayed": false
+                    }
+                },
+                "points": 105
+            }
+        },
+        {
+            "name": "rate_limit_2s",
+            "pass": true,
+            "detail": {
+                "first": {
+                    "ok": true,
+                    "data": {
+                        "request_id": 19,
+                        "request_uuid": "205a6c87-1e52-4e16-a873-18890934d914",
+                        "game": "wheel",
+                        "prize_id": 5,
+                        "prize_name": "小红包",
+                        "prize_type": "balance",
+                        "prize_value": 0.1,
+                        "award_status": "awarded",
+                        "record_time": "12-01 09:59",
+                        "payload": [],
+                        "cost_type": "none",
+                        "cost_amount": 0,
+                        "dice_value": null,
+                        "board_position": null,
+                        "board_previous_position": null,
+                        "board_start_position": null,
+                        "board_roll_position": null,
+                        "board_roll_landed_position": null,
+                        "movement_path": [],
+                        "board_landed_position": null,
+                        "board_reached_end": false,
+                        "board_laps": null,
+                        "board_id": null,
+                        "board_events": [],
+                        "board_outcome": [],
+                        "rng_proof": {
+                            "version": "hmac_sha256_commit_v1",
+                            "commitment": "454b771f9c04c0af797927b35067b0a47ec4464dc6097e610877573871b3d2b4",
+                            "seed": "ac40d49cbd04f9e51d86ef74aaa94a478099b3b42826cda5ff917822a3030b44",
+                            "context": "zse_rng_commit_v1|205a6c87-1e52-4e16-a873-18890934d914|18|wheel|3|49bcc48997ec2b0439a1415e58bc96500d4b6ddf79ff2e8cba1388262a645f0c|0|2ca74a1a509da76cf558fb68d1cbae0e33b22e0cb4655fda748723ae2a4f9adc",
+                            "purpose": "pool",
+                            "random_method": "HMAC-SHA256/rejection-sampling/uint32be",
+                            "min": 1,
+                            "max": 1000,
+                            "roll": 885,
+                            "eligible_hash": "500da8d0b94218e1d9100d42f7033f4e1f4f57bdcb191022850fbb48c22da342",
+                            "eligible_items": [
+                                [
+                                    1,
+                                    653
+                                ],
+                                [
+                                    2,
+                                    150
+                                ],
+                                [
+                                    3,
+                                    50
+                                ],
+                                [
+                                    4,
+                                    2
+                                ],
+                                [
+                                    5,
+                                    90
+                                ],
+                                [
+                                    6,
+                                    40
+                                ],
+                                [
+                                    7,
+                                    12
+                                ],
+                                [
+                                    8,
+                                    1
+                                ],
+                                [
+                                    9,
+                                    2
+                                ]
+                            ],
+                            "selected_pool_item_id": 5,
+                            "selected_range_start": 856,
+                            "selected_range_end": 945
+                        },
+                        "rng_verified": true,
+                        "replayed": false
+                    }
+                },
+                "second": {
+                    "ok": false,
+                    "code": "lottery_user_2s",
+                    "message": "操作太快了，请稍后再试。"
+                }
+            }
+        },
+        {
+            "name": "inventory_zero",
+            "pass": true,
+            "detail": {
+                "ok": false,
+                "code": "draw_failed",
+                "message": "当前玩法的奖品库存已发完，请稍后再来。"
+            }
+        }
+    ]
+}

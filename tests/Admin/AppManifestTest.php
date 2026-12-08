@@ -68,6 +68,14 @@ final class AppManifestTest extends TestCase {
 				'files-log',
 				'files-zibll',
 				'zibll-performance',
+				'lottery-environment',
+				'lottery-rules',
+				'lottery-pools',
+				'lottery-board',
+				'lottery-fulfillment',
+				'lottery-records',
+				'lottery-audit',
+				'lottery-economics',
 			),
 			array_keys( App_Manifest::routes() )
 		);
@@ -132,13 +140,20 @@ final class AppManifestTest extends TestCase {
 		self::assertStringContainsString( '/pages', (string) $manifest['endpoint'] );
 		self::assertNotSame( '', (string) $manifest['nonce'] );
 		/*
-		 * Thirteen, not fifteen: the two zibll tabs are gated on the theme, and the
+		 * Thirteen, not sixteen: the three zibll tabs are gated on the theme, and the
 		 * shim has no theme bridge, so `enabled` is false for them — which is the
 		 * behaviour this asserts: a blocked tab is not fetchable.
 		 */
 		self::assertCount( 13, $manifest['routes'] );
 		self::assertArrayNotHasKey( 'files-zibll', $manifest['routes'] );
 		self::assertArrayNotHasKey( 'zibll-performance', $manifest['routes'] );
+		self::assertArrayNotHasKey( 'lottery-environment', $manifest['routes'] );
+		self::assertArrayNotHasKey( 'lottery-rules', $manifest['routes'] );
+		self::assertArrayNotHasKey( 'lottery-pools', $manifest['routes'] );
+		self::assertArrayNotHasKey( 'lottery-board', $manifest['routes'] );
+		self::assertArrayNotHasKey( 'lottery-records', $manifest['routes'] );
+		self::assertArrayNotHasKey( 'lottery-audit', $manifest['routes'] );
+		self::assertArrayNotHasKey( 'lottery-economics', $manifest['routes'] );
 		self::assertSame( Registry::url( 'image', 'thumb' ), $manifest['routes']['image-thumb']['url'] );
 		self::assertSame( 'image', $manifest['routes']['image-thumb']['module'] );
 		self::assertSame( 'thumb', $manifest['routes']['image-thumb']['tab'] );

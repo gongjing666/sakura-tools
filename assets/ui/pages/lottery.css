@@ -1,0 +1,3184 @@
+/*!
+ * 子比抽奖中心 · 六个页签共用
+ *
+ * 只放抽奖特有的家具：工具条、只读键值行、批量动作行、明细折叠、行内小表格。
+ * 卡片、字段、弹窗、开关、表格全部沿用 components.css 的共享类名。
+ */
+
+/* 只读键值行：比两列表格更耐窄屏（没有 thead 可塌，也不必靠 td::before 撑标签）。 */
+.sakura-admin .lottery-rows {
+	display: grid;
+	gap: 0;
+	margin: 0;
+	border-top: 1px solid var(--g-line-soft);
+}
+
+.sakura-admin .lottery-rows__row {
+	display: grid;
+	grid-template-columns: minmax(140px, 220px) minmax(0, 1fr);
+	gap: 6px 18px;
+	padding: 11px 2px;
+	border-bottom: 1px solid var(--g-line-soft);
+}
+
+.sakura-admin .lottery-rows__row:last-child {
+	border-bottom: 0;
+}
+
+.sakura-admin .lottery-rows dt {
+	margin: 0;
+	color: var(--g-muted);
+	font-size: 13px;
+	font-weight: 600;
+	line-height: 1.6;
+}
+
+.sakura-admin .lottery-rows dd {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 4px 10px;
+	margin: 0;
+	color: var(--g-ink);
+	font-size: 13.5px;
+	line-height: 1.6;
+}
+
+.sakura-admin .lottery-rows dd .badge {
+	flex: 0 0 auto;
+}
+
+.sakura-admin .lottery-note {
+	display: block;
+	width: 100%;
+	color: var(--g-muted);
+	font-size: 12.5px;
+	line-height: 1.65;
+}
+
+.sakura-admin .lottery-fix {
+	margin-inline-start: auto;
+	flex: 0 0 auto;
+	height: var(--g-btn-h);
+}
+
+/* 工具条：筛选与批量动作。控件靠左、按内容定宽，不拉满。 */
+.sakura-admin .lottery-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 10px 14px;
+	margin-bottom: 14px;
+}
+
+.sakura-admin .lottery-toolbar .field {
+	flex: 0 1 auto;
+	justify-content: flex-start;
+}
+
+.sakura-admin .lottery-toolbar .field__main {
+	margin-bottom: 4px;
+}
+
+.sakura-admin .lottery-toolbar input[type="text"],
+.sakura-admin .lottery-toolbar input[type="number"],
+.sakura-admin .lottery-toolbar select {
+	width: auto;
+	min-width: 132px;
+}
+
+.sakura-admin .lottery-toolbar input[type="text"] {
+	min-width: 210px;
+}
+
+.sakura-admin .lottery-toolbar .btn {
+	flex: 0 0 auto;
+	height: var(--g-ctl-h);
+}
+
+.sakura-admin .lottery-statline {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 6px 20px;
+	margin: 0 0 12px;
+	color: var(--g-muted);
+	font-size: 13px;
+}
+
+.sakura-admin .lottery-statline strong {
+	color: var(--g-ink);
+	font-weight: 700;
+}
+
+.sakura-admin .lottery-statline .is-warn {
+	color: var(--g-warn);
+}
+
+/* 行内表格里的数字/文本控件：窄、可读、不撑破单元格。 */
+.sakura-admin .lottery-inline-input {
+	width: 96px;
+	max-width: 100%;
+}
+
+.sakura-admin .lottery-inline-name {
+	width: 180px;
+	max-width: 100%;
+}
+
+.sakura-admin .lottery-cell-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.sakura-admin .lottery-cell-actions .btn {
+	height: 30px;
+}
+
+/* 明细块（动画分组、棋盘分布、审计上下文）。 */
+.sakura-admin .lottery-details {
+	border-top: 1px solid var(--g-line-soft);
+	padding-top: 10px;
+	margin-top: 10px;
+}
+
+.sakura-admin .lottery-details:first-of-type {
+	border-top: 0;
+	padding-top: 0;
+	margin-top: 0;
+}
+
+.sakura-admin .lottery-details > summary {
+	padding: 6px 0;
+	color: var(--g-ink);
+	font-size: 13px;
+	font-weight: 650;
+	cursor: pointer;
+}
+
+.sakura-admin .lottery-fieldgrid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 18px 26px;
+	padding: 4px 0 8px;
+}
+
+/* 首排两张卡等高：只读状态卡的行距均分，把卡片底部填满。两卡并排时
+ * 公告与规则更高，状态卡不撑开就会在卡内留一块空白。
+ *
+ * 只在并排时生效：≤1100 是单列，卡片高度由内容决定，撑开只会把行距拉大。 */
+@media (min-width: 1101px) {
+	.sakura-admin[data-sakura-page="lottery-rules"] .card[data-sakura-card="rules-status"] .lottery-rows {
+		flex: 1;
+		grid-auto-rows: minmax(0, 1fr);
+		align-items: center;
+	}
+}
+
+/* 字段网格末行只剩一个控件时让它跨满整行：否则右半列会空着，整排卡片在
+ * 最后一行的右侧出现一块没有内容的空白（活动卡 13 个字段就会这样）。 */
+.sakura-admin .lottery-fieldgrid > .field:last-child:nth-child(odd) {
+	grid-column: 1 / -1;
+}
+
+/* 标题与控件各占同一行：全局 .field 用 justify-content:flex-end 把控件钉在
+ * 格子底部（同一行里邻列的说明更长时，标题会被推下去、两列标题错位）。本页的
+ * 说明一律走 .field__notes 放在控件下方，标题行高度一致，所以这里从顶部排，
+ * 标题与控件都能跟同行的另一列落在同一条基线上。 */
+.sakura-admin .lottery-fieldgrid .field {
+	justify-content: flex-start;
+}
+
+/* 动作行（环境修复）：每项一块说明，按钮在文字下方。 */
+.sakura-admin .lottery-repair {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 14px 18px;
+}
+
+.sakura-admin .lottery-repair__item {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 14px 16px;
+	border: 1px solid var(--g-line-soft);
+	border-radius: var(--g-radius-sm);
+	background: var(--g-wash);
+}
+
+.sakura-admin .lottery-repair__item p {
+	margin: 0;
+	color: var(--g-muted);
+	font-size: 12.5px;
+	line-height: 1.65;
+}
+
+.sakura-admin .lottery-repair__item .btn {
+	align-self: flex-start;
+	height: var(--g-ctl-h);
+}
+
+.sakura-admin .lottery-issues {
+	margin: 12px 0 0;
+	padding: 12px 16px;
+	border: 1px solid var(--g-warn-line);
+	border-radius: var(--g-radius-sm);
+	background: var(--g-warn-bg);
+}
+
+.sakura-admin .lottery-issues ul {
+	margin: 0;
+	padding-inline-start: 18px;
+}
+
+.sakura-admin .lottery-issues li {
+	margin: 4px 0;
+	color: var(--g-ink);
+	font-size: 13px;
+	line-height: 1.65;
+}
+
+.sakura-admin .lottery-issues--ok {
+	border-color: var(--g-ok-line);
+	background: var(--g-ok-bg);
+}
+
+/* 页脚翻页：与卡片右缘对齐。 */
+.sakura-admin .lottery-pager {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 10px;
+	margin-top: 14px;
+}
+
+.sakura-admin .lottery-pager__now {
+	color: var(--g-muted);
+	font-size: 12.5px;
+}
+
+/* 环境自检：左「依赖检查」跨两行，右列「版本与标识」「修复动作」上下排列。
+ * 只在两列布局时生效；≤1100 由共享断点清掉行/列，卡片按 DOM 顺序单列排。 */
+@media (min-width: 1101px) {
+	.sakura-admin[data-sakura-page="lottery-environment"] .card-grid > [data-sakura-card="env-checks"] {
+		grid-row: 1 / span 2;
+	}
+}
+
+/* 版本与标识：压紧行距，右列两卡的总高才接得住左卡的检查表。 */
+.sakura-admin .lottery-rows--compact .lottery-rows__row {
+	padding: 7px 2px;
+	gap: 2px 14px;
+}
+
+.sakura-admin .lottery-rows--compact dt,
+.sakura-admin .lottery-rows--compact dd {
+	font-size: 12.5px;
+	line-height: 1.5;
+}
+
+/* 版本与标识：两列键值对（标签在上、值在下），6 行压成 3 行。
+ * 值拿整格宽度，长命名空间不会折成两行。 */
+.sakura-admin .lottery-rows--split {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 0 24px;
+}
+
+.sakura-admin .lottery-rows--split .lottery-rows__row {
+	grid-template-columns: minmax(0, 1fr);
+	gap: 1px;
+	padding: 8px 2px;
+}
+
+.sakura-admin .lottery-rows--split dd {
+	font-size: 12.5px;
+	word-break: break-word;
+}
+
+@media (max-width: 782px) {
+	.sakura-admin .lottery-rows--split {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+@media (max-width: 1100px) {
+	.sakura-admin .lottery-fieldgrid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.sakura-admin .lottery-repair {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+@media (max-width: 782px) {
+	.sakura-admin .lottery-rows__row {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 2px;
+	}
+
+	.sakura-admin .lottery-toolbar input[type="text"],
+	.sakura-admin .lottery-toolbar input[type="number"],
+	.sakura-admin .lottery-toolbar select {
+		width: 100%;
+		min-width: 0;
+	}
+
+	.sakura-admin .lottery-toolbar .field {
+		flex: 1 1 100%;
+	}
+
+	.sakura-admin .lottery-inline-input,
+	.sakura-admin .lottery-inline-name {
+		width: 100%;
+	}
+}
+
+/* ============================================================
+ * Activity window field + range dialog (活动与参与规则 的开始~结束时间)
+ *
+ * 一个只读展示 + 一个共享 Dialog：先选开始、再选结束，也可以填天数直接
+ * 算出结束。月历沿用原来的自绘令牌（不用 input[type=datetime-local] 的
+ * 浏览器 chrome），遮罩/焦点/Esc/Tab 由 shared/Dialog 负责（03 §5.1、
+ * 14 §6），所以这里不再有浮层定位与滚动重排的代码。
+ * ============================================================ */
+.sakura-admin .dtp {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	width: 100%;
+}
+
+.sakura-admin .dtp__input {
+	flex: 1 1 auto;
+	min-width: 0;
+	font-variant-numeric: tabular-nums;
+}
+
+.sakura-admin .dtp__input[aria-invalid="true"] {
+	border-color: var(--g-bad-line);
+	background: var(--g-bad-bg);
+}
+
+/* 只读展示：点击或键盘 Enter/空格打开弹窗 */
+.sakura-admin .dtp__display {
+	cursor: pointer;
+}
+
+/* 与输入框并排，高度必须等于 --g-ctl-h（03 §10.2） */
+.sakura-admin .dtp__trigger {
+	display: inline-flex;
+	flex: 0 0 auto;
+	align-items: center;
+	justify-content: center;
+	width: var(--g-ctl-h);
+	height: var(--g-ctl-h);
+	padding: 0;
+	border-radius: var(--g-radius-sm);
+}
+
+.sakura-admin .dtp__trigger svg {
+	width: 17px;
+	height: 17px;
+}
+
+.sakura-admin .dtp__head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px;
+	margin-bottom: 6px;
+}
+
+.sakura-admin .dtp__month {
+	font-size: 13px;
+	font-weight: 650;
+	letter-spacing: .01em;
+}
+
+.sakura-admin .dtp__nav {
+	width: 26px;
+	height: 26px;
+	padding: 0;
+	border: 1px solid transparent;
+	border-radius: 8px;
+	background: transparent;
+	color: var(--g-ink-soft);
+	font-size: 15px;
+	line-height: 1;
+	cursor: pointer;
+}
+
+.sakura-admin .dtp__nav:hover {
+	border-color: var(--g-line);
+	background: var(--g-wash);
+	color: var(--g-accent);
+}
+
+.sakura-admin .dtp__week,
+.sakura-admin .dtp__grid {
+	display: grid;
+	grid-template-columns: repeat(7, minmax(0, 1fr));
+	gap: 2px;
+}
+
+.sakura-admin .dtp__week {
+	margin-bottom: 2px;
+	color: var(--g-muted);
+	font-size: 11px;
+	text-align: center;
+}
+
+/* 换月时网格从切换方向滑进来（只动 transform/opacity，不触发布局）；
+ * 系统开了「减少动态效果」就只换内容、不做位移。 */
+.sakura-admin .dtp__grid[data-dir="next"] {
+	animation: dtp-slide-next 200ms var(--g-ease) both;
+}
+
+.sakura-admin .dtp__grid[data-dir="prev"] {
+	animation: dtp-slide-prev 200ms var(--g-ease) both;
+}
+
+@keyframes dtp-slide-next {
+	from {
+		opacity: .35;
+		transform: translateX(16px);
+	}
+
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+
+@keyframes dtp-slide-prev {
+	from {
+		opacity: .35;
+		transform: translateX(-16px);
+	}
+
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.sakura-admin .dtp__grid[data-dir] {
+		animation: none;
+	}
+}
+
+.sakura-admin .dtp__week span {
+	padding-bottom: 2px;
+}
+
+.sakura-admin .dtp__day {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	height: 32px;
+	padding: 0;
+	border: 1px solid transparent;
+	border-radius: 8px;
+	background: transparent;
+	color: var(--g-ink-soft);
+	font-size: 12.5px;
+	font-variant-numeric: tabular-nums;
+	cursor: pointer;
+	transition: background var(--g-dur) var(--g-ease), color var(--g-dur) var(--g-ease), border-color var(--g-dur) var(--g-ease);
+}
+
+.sakura-admin .dtp__day.is-empty {
+	cursor: default;
+}
+
+.sakura-admin .dtp__day:hover:not(:disabled):not(.is-empty):not(.is-selected):not(.is-today) {
+	border-color: var(--g-line);
+	background: var(--g-wash);
+}
+
+/* 默认「今天」与「选中」同款：樱花淡粉底 + 深粉字 + 描边（区间弹窗里另把
+ * 今天改成小圆点，见 .dtp-range__grid 的覆盖，避免和区间端点混淆）。深粉用 accent-hover
+ * （#a6284b），在 #ffe3ee 上的对比度约 5.8:1，12.5px 半粗字也过 AA。
+ * hover 一律不改配色，免得鼠标一划过就"淡掉"看不出选中。 */
+.sakura-admin .dtp__day.is-today,
+.sakura-admin .dtp__day.is-selected {
+	border-color: var(--g-accent-line);
+	background: var(--g-accent-soft);
+	color: var(--g-accent-hover);
+	font-weight: 650;
+}
+
+.sakura-admin .dtp__day.is-today:hover,
+.sakura-admin .dtp__day.is-selected:hover {
+	border-color: var(--g-accent-line);
+	background: var(--g-accent-soft);
+	color: var(--g-accent-hover);
+}
+
+.sakura-admin .dtp__day:disabled {
+	color: var(--g-faint);
+	opacity: .45;
+	cursor: not-allowed;
+}
+
+.sakura-admin .dtp__day:focus-visible,
+.sakura-admin .dtp__nav:focus-visible,
+.sakura-admin .dtp__quick:focus-visible,
+.sakura-admin .dtp__link:focus-visible {
+	outline: 2px solid var(--g-select);
+	outline-offset: 1px;
+}
+
+.sakura-admin .dtp__time {
+	display: flex;
+	flex-wrap: nowrap;
+	align-items: center;
+	gap: 6px;
+	margin-top: 10px;
+	padding-top: 10px;
+	border-top: 1px solid var(--g-line-soft);
+}
+
+.sakura-admin .dtp__time-label {
+	color: var(--g-muted);
+	font-size: 12px;
+}
+
+.sakura-admin .dtp__select {
+	flex: 0 0 auto;
+	width: auto;
+	min-width: 62px;
+	height: 32px;
+	min-height: 32px;
+	padding: 0 26px 0 9px;
+	font-size: 12.5px;
+	font-variant-numeric: tabular-nums;
+}
+
+.sakura-admin .dtp__colon {
+	color: var(--g-muted);
+}
+
+/* 「现在」「清空」共用 .btn--small 的几何（高度/圆角/内距/字号），
+ * 只靠配色区分主次：现在＝强调色描边，清空＝中性灰、hover 转危险色。 */
+.sakura-admin .dtp__quick,
+.sakura-admin .dtp__link {
+	flex: 0 0 auto;
+	white-space: nowrap;
+}
+
+.sakura-admin .dtp__quick {
+	border-color: var(--g-accent-line);
+	color: var(--g-accent);
+}
+
+.sakura-admin .dtp__quick:hover {
+	border-color: var(--g-accent);
+	background: var(--g-accent-soft);
+	color: var(--g-accent-hover);
+}
+
+.sakura-admin .dtp__link {
+	color: var(--g-muted);
+}
+
+.sakura-admin .dtp__link:hover {
+	border-color: var(--g-bad-line);
+	background: var(--g-bad-bg);
+	color: var(--g-bad);
+}
+
+/* ── 区间弹窗：开始/结束两步 + 月历 + 天数快捷 ─────────────────── */
+.sakura-admin .dtp--range {
+	width: 100%;
+}
+
+.sakura-admin .dtp-range {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	margin-top: 16px;
+}
+
+.sakura-admin .dtp-range__steps {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+	align-items: center;
+	gap: 10px;
+}
+
+.sakura-admin .dtp-range__step {
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+	min-width: 0;
+	padding: 9px 12px;
+	border: 1px solid var(--g-line-strong);
+	border-radius: var(--g-radius-sm);
+	background: var(--g-card);
+	color: var(--g-ink);
+	text-align: left;
+	cursor: pointer;
+	transition: border-color var(--g-dur) var(--g-ease), background var(--g-dur) var(--g-ease);
+}
+
+.sakura-admin .dtp-range__step:hover {
+	border-color: var(--g-accent-line);
+}
+
+.sakura-admin .dtp-range__step.is-active {
+	border-color: var(--g-accent);
+	background: var(--g-accent-soft);
+	box-shadow: inset 0 0 0 1px var(--g-accent-line);
+}
+
+.sakura-admin .dtp-range__step-label {
+	color: var(--g-muted);
+	font-size: 11.5px;
+	letter-spacing: .04em;
+}
+
+.sakura-admin .dtp-range__step.is-active .dtp-range__step-label {
+	color: var(--g-accent-hover);
+}
+
+.sakura-admin .dtp-range__step-value {
+	overflow: hidden;
+	color: var(--g-ink);
+	font-size: 13px;
+	font-variant-numeric: tabular-nums;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.sakura-admin .dtp-range__dash {
+	color: var(--g-muted);
+	font-size: 13px;
+}
+
+.sakura-admin .dtp-range__body {
+	display: grid;
+	grid-template-columns: minmax(0, 308px) minmax(0, 1fr);
+	align-items: start;
+	gap: 20px;
+}
+
+.sakura-admin .dtp-range__calendar {
+	min-width: 0;
+}
+
+/* 列间距归零，区间中段才连成一条色带（周与周之间仍留 2px） */
+.sakura-admin .dtp-range__grid {
+	column-gap: 0;
+}
+
+/* 区间中段是一条连续浅底；两端仍是选中的实心格子 */
+.sakura-admin .dtp-range__grid .dtp__day.is-in-range {
+	border-color: transparent;
+	border-radius: 0;
+	background: var(--g-track);
+	color: var(--g-ink-soft);
+}
+
+/* 今天只做一条底线与强调色字，不与区间两端抢「选中」的样子 */
+.sakura-admin .dtp-range__grid .dtp__day.is-today:not(.is-selected) {
+	border-color: transparent;
+	background: transparent;
+	color: var(--g-accent);
+	font-weight: 650;
+}
+
+/* 今天用一个小圆点标记，不抢区间两端的实心格 */
+.sakura-admin .dtp-range__grid .dtp__day.is-today:not(.is-selected)::after {
+	content: '';
+	position: absolute;
+	left: 50%;
+	bottom: 3px;
+	width: 4px;
+	height: 4px;
+	margin-left: -2px;
+	border-radius: 50%;
+	background: var(--g-accent);
+}
+
+.sakura-admin .dtp-range__grid .dtp__day.is-range-start {
+	border-radius: 8px 0 0 8px;
+}
+
+.sakura-admin .dtp-range__grid .dtp__day.is-range-end {
+	border-radius: 0 8px 8px 0;
+}
+
+.sakura-admin .dtp-range__grid .dtp__day.is-range-start.is-range-end {
+	border-radius: 8px;
+}
+
+.sakura-admin .dtp-range__side {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	min-width: 0;
+	padding-left: 20px;
+	border-left: 1px solid var(--g-line-soft);
+}
+
+.sakura-admin .dtp-range__days-label {
+	display: block;
+	margin-bottom: 6px;
+	color: var(--g-muted);
+	font-size: 12px;
+}
+
+.sakura-admin .dtp-range__days-row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.sakura-admin .dtp-range__days-row input {
+	width: 84px;
+	min-width: 0;
+	height: 34px;
+}
+
+.sakura-admin .dtp-range__days-unit {
+	color: var(--g-muted);
+	font-size: 12.5px;
+}
+
+.sakura-admin .dtp-range__days-hint {
+	margin: 6px 0 0;
+	color: var(--g-faint);
+	font-size: 12px;
+	line-height: 1.5;
+}
+
+.sakura-admin .dtp-range__presets {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.sakura-admin .dtp-range__preset {
+	white-space: nowrap;
+}
+
+.sakura-admin .dtp-range__quick {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+.sakura-admin .dtp-range__total {
+	color: var(--g-accent-hover);
+	font-size: 12.5px;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+/* 小屏：WP 工具栏（≤782px 时 46px 固定）会盖住按视口居中的高弹窗顶部。
+ * 只对区间弹窗改为工具栏下贴顶，并按可用高度收紧，避免标题被盖、底部按钮出界。 */
+@media (max-width: 782px) {
+	.sakura-admin .sakura-modal:has(.dtp-range) {
+		place-items: start center;
+		padding-top: 54px;
+		padding-bottom: 8px;
+	}
+
+	.sakura-admin .sakura-modal__card:has(.dtp-range) {
+		max-height: calc(100dvh - 62px);
+		padding: 16px 16px 12px;
+	}
+}
+
+@media (max-width: 600px) {
+	.sakura-admin .dtp-range {
+		gap: 9px;
+		margin-top: 9px;
+	}
+
+	.sakura-admin .dtp-range__grid .dtp__day {
+		height: 28px;
+	}
+
+	.sakura-admin .dtp-range .dtp__time {
+		margin-top: 4px;
+		padding-top: 4px;
+	}
+
+	.sakura-admin .dtp-range__step {
+		padding: 7px 12px;
+	}
+
+	.sakura-admin .dtp-range__days-row input {
+		height: 28px;
+	}
+
+	.sakura-admin .dtp-range__body {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.sakura-admin .dtp-range__side {
+		gap: 8px;
+		padding-top: 10px;
+		padding-left: 0;
+		border-top: 1px solid var(--g-line-soft);
+		border-left: 0;
+	}
+
+	/* 窄屏上弹窗比一屏高时：头与底操作固定，只有中间内容区滚动。
+	 * 按钮永远可见，也不会盖住「清空」这类最后一行控件。 */
+	.sakura-admin .sakura-modal__card:has(.dtp-range) {
+		display: flex;
+		flex-direction: column;
+		overflow: hidden;
+	}
+
+	.sakura-admin .sakura-modal__card:has(.dtp-range) .sakura-modal__head,
+	.sakura-admin .sakura-modal__card:has(.dtp-range) .sakura-modal__actions {
+		flex: 0 0 auto;
+	}
+
+	.sakura-admin .sakura-modal__card:has(.dtp-range) .dtp-range {
+		flex: 1 1 auto;
+		min-height: 0;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		padding-right: 2px;
+	}
+
+	.sakura-admin .sakura-modal__card:has(.dtp-range) .sakura-modal__actions {
+		margin-top: 10px;
+		padding-top: 12px;
+		padding-bottom: 6px;
+		background: var(--g-card);
+		box-shadow: 0 -12px 20px -16px rgba(74, 26, 45, .30);
+	}
+}
+
+
+/* ── 独立奖池：一个共用奖池 = 上方草稿表单 + 下方明细表 ───────────── */
+.sakura-admin .lottery-poolform,
+.sakura-admin .lottery-pooldetail {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	margin-top: 18px;
+}
+
+.sakura-admin .lottery-poolform__head,
+.sakura-admin .lottery-pooldetail__head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 8px 16px;
+	padding-bottom: 10px;
+	border-bottom: 1px solid var(--g-line-soft);
+}
+
+.sakura-admin .lottery-poolform__head h3,
+.sakura-admin .lottery-pooldetail__head h3 {
+	margin: 0;
+	color: var(--g-ink);
+	font-size: 15px;
+	font-weight: 650;
+}
+
+.sakura-admin .lottery-poolform__head p,
+.sakura-admin .lottery-pooldetail__head p {
+	margin: 0;
+	color: var(--g-muted);
+	font-size: 12.5px;
+}
+
+/* 奖池表单：一行两列的字段行。短字段最多占半卡（03 §10.2 的宽度描述符），
+ * 说明一律在控件下方（hint_after），同一行两个控件的边框才会落在同一条线上。 */
+.sakura-admin .lottery-poolform .lottery-fieldgrid--rows {
+	display: flex;
+	flex-direction: column;
+	gap: 18px;
+}
+
+.sakura-admin .lottery-poolform .lottery-fieldrow {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	align-items: start;
+	column-gap: 26px;
+}
+
+.sakura-admin .lottery-poolform .lottery-fieldrow > .field--full {
+	grid-column: 1 / -1;
+}
+
+.sakura-admin .lottery-poolform .lottery-fieldgrid .field {
+	justify-content: flex-start;
+}
+
+.sakura-admin .lottery-poolform .field__notes .field__hint {
+	margin-top: 0;
+}
+
+.sakura-admin .lottery-stock-notes {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+.sakura-admin .lottery-stock-notes .btn {
+	flex: 0 0 auto;
+}
+
+.sakura-admin .lottery-poolform .field__hint.is-warn {
+	color: var(--g-warn);
+}
+
+.sakura-admin .lottery-note--error {
+	color: var(--g-bad);
+}
+
+.sakura-admin .lottery-poolform__actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+	padding: 12px 14px;
+	border: 1px solid var(--g-line-soft);
+	border-radius: var(--g-radius-md);
+	background: var(--g-wash);
+}
+
+.sakura-admin .lottery-poolform__actions .lottery-note {
+	margin: 0;
+}
+
+.sakura-admin .lottery-poolform__actions .btn {
+	flex: 0 0 auto;
+}
+
+.sakura-admin .lottery-status {
+	display: inline-flex;
+	align-items: center;
+	height: 22px;
+	padding: 0 9px;
+	border: 1px solid var(--g-line-strong);
+	border-radius: var(--g-radius-pill);
+	background: var(--g-card);
+	color: var(--g-muted);
+	font-size: 11.5px;
+	white-space: nowrap;
+}
+
+.sakura-admin .lottery-status.is-on {
+	border-color: var(--g-accent-line);
+	background: var(--g-accent-soft);
+	color: var(--g-accent-hover);
+}
+
+.sakura-admin .lottery-pool-table tr.is-editing {
+	background: var(--g-accent-soft);
+}
+
+@media (max-width: 1100px) {
+	.sakura-admin .lottery-poolform .lottery-fieldrow {
+		grid-template-columns: minmax(0, 1fr);
+		row-gap: 16px;
+	}
+}
+
+
+/* 单元格里的补充说明（概率、主题库存）单独一行，别和主值粘在一起 */
+.sakura-admin .lottery-pool-table .lottery-note {
+	display: block;
+	margin-top: 2px;
+}
+
+/* 奖品图片：输入框与「选择媒体库」「移除」同一条控件行（03 §10.2） */
+.sakura-admin .lottery-poolform .field__row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+}
+
+.sakura-admin .lottery-poolform .field__row input[type="url"] {
+	flex: 1 1 220px;
+}
+
+.sakura-admin .lottery-poolform .field__row .btn {
+	flex: 0 0 auto;
+	height: var(--g-ctl-h);
+	border-radius: var(--g-radius-sm);
+}
+
+/* ============================================================
+ * 骰子棋盘可视化编辑器（1.31.4-beta-137）
+ *
+ * 画布主题/圆角/强调色/动效是前台骰子棋盘的预览，颜色值跟随
+ * assets/frontend/lottery.css 的三套主题，所以这里出现了前台
+ * 专用的预览色；后台其余部分仍只用 tokens.css 的令牌。
+ * 所有规则都限定在 lottery-board 页面，避免影响另外五个抽奖页签。
+ * ============================================================ */
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 10px 16px;
+	margin-bottom: 14px;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-toolbar .lottery-statline {
+	margin: 0;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-toolbar__actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-workspace {
+	display: grid;
+	grid-template-columns: 210px minmax(0, 1fr) 300px;
+	grid-template-areas: "sidebar canvas inspector";
+	gap: 18px;
+	align-items: start;
+	min-width: 0;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-sidebar {
+	grid-area: sidebar;
+	min-width: 0;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-stage {
+	grid-area: canvas;
+	min-width: 0;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-inspector {
+	grid-area: inspector;
+	min-width: 0;
+	padding: 14px;
+	border-radius: var(--g-radius-md);
+	background: var(--g-wash);
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-panel {
+	padding-bottom: 14px;
+	margin-bottom: 14px;
+	border-bottom: 1px solid var(--g-line-soft);
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-panel:last-child {
+	padding-bottom: 0;
+	margin-bottom: 0;
+	border-bottom: 0;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-panel h3 {
+	margin: 0 0 4px;
+	color: var(--g-ink);
+	font-size: 14px;
+	font-weight: 650;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-hint,
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-note {
+	margin: 6px 0 0;
+	color: var(--g-muted);
+	font-size: 12px;
+	line-height: 1.65;
+	overflow-wrap: anywhere;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-note {
+	margin: 0 0 4px;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-fieldrow {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	margin-top: 10px;
+	color: var(--g-ink);
+	font-size: 12.5px;
+	font-weight: 600;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-fieldrow input {
+	width: 104px;
+	min-height: 34px;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-btnrow {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 6px;
+	margin-top: 10px;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-btnrow .btn {
+	height: 34px;
+	padding: 0 8px;
+	font-size: 12px;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-starter {
+	width: 100%;
+	margin-top: 10px;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 10px;
+	margin-top: 8px;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-legend span {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	color: var(--g-muted);
+	font-size: 12px;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-legend i {
+	flex: none;
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-legend i.is-start {
+	background: var(--g-accent);
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-legend i.is-reward {
+	background: #c58b12;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-legend i.is-action {
+	background: #7357a8;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-legend i.is-empty {
+	background: #a7aaad;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-validation {
+	padding: var(--g-space-3);
+	border-radius: var(--g-radius-sm);
+	background: var(--g-wash);
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-validation:last-child {
+	padding-bottom: var(--g-space-3);
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-validation.is-bad {
+	background: var(--g-bad-bg);
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-validation h3 {
+	margin-bottom: var(--g-space-1);
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-validation__count {
+	margin: var(--g-space-1) 0 var(--g-space-2);
+	color: var(--g-bad);
+	font-size: 12px;
+	font-weight: 600;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-checkrules {
+	margin: var(--g-space-2) 0 0;
+	padding-left: var(--g-space-4);
+	color: var(--g-muted);
+	font-size: 11.5px;
+	line-height: 1.6;
+	list-style: disc outside;
+	overflow-wrap: anywhere;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-checkrules li + li {
+	margin-top: var(--g-space-1);
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-checkrules li::marker {
+	color: var(--g-muted);
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-validation.is-bad .lottery-board-checkrules {
+	color: var(--g-ink-soft);
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-issues {
+	display: grid;
+	gap: 2px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-issues button {
+	display: flex;
+	justify-content: space-between;
+	gap: 8px;
+	width: 100%;
+	padding: 5px 0;
+	border: 0;
+	background: transparent;
+	color: var(--g-ink);
+	font-size: 12px;
+	line-height: 1.5;
+	text-align: left;
+	cursor: pointer;
+	overflow-wrap: anywhere;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-issues button:hover {
+	color: var(--g-accent-hover);
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-issues li.is-bad button {
+	color: var(--g-bad);
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-issues li.is-warn button {
+	color: var(--g-warn);
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-issues button span:last-child {
+	flex: none;
+	color: var(--g-muted);
+	font-size: 11px;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-canvas-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	justify-content: space-between;
+	gap: 8px 14px;
+	margin-bottom: 10px;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-canvas-head h3 {
+	margin: 0 0 2px;
+	color: var(--g-ink);
+	font-size: 15px;
+	font-weight: 650;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-canvas-head p {
+	margin: 0;
+	color: var(--g-muted);
+	font-size: 12px;
+	line-height: 1.6;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-canvas-meta {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+	color: var(--g-muted);
+	font-size: 12px;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-canvas {
+	--lb-paper: #f6f7f7;
+	--lb-grid: rgba(100, 116, 139, .08);
+	--lb-cell: #fff;
+	--lb-cell-line: #c9d0d7;
+	--lb-ink: #1d2327;
+	--lb-muted: #646970;
+	--lb-badge: #f2f3f4;
+	--lb-badge-line: #dcdcde;
+	--lb-radius: 6px;
+	--lb-motion-ease: ease;
+	position: relative;
+	overflow: auto;
+	max-height: 660px;
+	padding: 16px;
+	border: 1px solid var(--lb-cell-line);
+	border-radius: var(--g-radius-md);
+	background-color: var(--lb-paper);
+	background-image: linear-gradient(var(--lb-grid) 1px, transparent 1px), linear-gradient(90deg, var(--lb-grid) 1px, transparent 1px);
+	background-size: 24px 24px;
+	color: var(--lb-ink);
+	scrollbar-gutter: stable;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-canvas[data-board-theme="warm"] {
+	--lb-paper: #f4efe6;
+	--lb-grid: rgba(120, 88, 55, .08);
+	--lb-cell: #fffaf2;
+	--lb-cell-line: #d7cbbb;
+	--lb-ink: #3a2a1c;
+	--lb-muted: #7c6a58;
+	--lb-badge: #f6ead8;
+	--lb-badge-line: #e2d3bf;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-canvas[data-board-theme="ink"] {
+	--lb-paper: #252a30;
+	--lb-grid: rgba(255, 255, 255, .05);
+	--lb-cell: #343a41;
+	--lb-cell-line: #59616a;
+	--lb-ink: #fff;
+	--lb-muted: #c3c4c7;
+	--lb-badge: #2b3036;
+	--lb-badge-line: #59616a;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-canvas[data-board-radius="square"] {
+	--lb-radius: 0;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-canvas[data-board-radius="round"] {
+	--lb-radius: 14px;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-canvas[data-board-motion="none"] {
+	--lb-motion-ease: linear;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-canvas[data-board-motion="playful"] {
+	--lb-motion-ease: cubic-bezier(.2, .9, .25, 1.35);
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-rows {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	min-width: 0;
+	margin-block: auto;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-row {
+	display: grid;
+	grid-template-columns: repeat(var(--lottery-board-columns, 4), minmax(0, 1fr));
+	gap: 8px;
+	min-width: 0;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-tile {
+	position: relative;
+	display: flex;
+	align-items: flex-start;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 104px;
+	padding: 25px 8px 8px;
+	border: 1px solid var(--lb-cell-line);
+	border-top: 3px solid var(--lb-tone, var(--lb-cell-line));
+	border-radius: var(--lb-radius);
+	background: var(--lb-cell);
+	color: var(--lb-ink);
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+	transition: border-color var(--lottery-board-motion-duration, 300ms) var(--lb-motion-ease), box-shadow var(--lottery-board-motion-duration, 300ms) var(--lb-motion-ease);
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-tile.is-start {
+	--lb-tone: var(--lottery-board-accent);
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-tile.is-reward {
+	--lb-tone: #c58b12;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-tile.is-action {
+	--lb-tone: #7357a8;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-tile.is-empty {
+	--lb-tone: #a7aaad;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-tile:hover {
+	border-color: var(--lottery-board-accent);
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-tile.is-selected {
+	border-color: var(--lottery-board-accent);
+	box-shadow: 0 0 0 2px var(--lottery-board-accent), 0 8px 18px rgba(74, 26, 45, .18);
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-tile:focus-visible {
+	outline: 2px solid var(--lottery-board-accent);
+	outline-offset: 2px;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-tile__index {
+	position: absolute;
+	top: 5px;
+	left: 7px;
+	color: var(--lb-muted);
+	font-size: 10px;
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-tile__flag {
+	position: absolute;
+	top: 5px;
+	right: 6px;
+	max-width: calc(100% - 28px);
+	overflow: hidden;
+	padding: 1px 5px;
+	border-radius: var(--g-radius-pill);
+	background: var(--lb-badge);
+	color: var(--lb-ink);
+	font-size: 9px;
+	line-height: 1.5;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-tile__badge {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	flex: none;
+	padding: 1px 6px 1px 4px;
+	border: 1px solid var(--lb-badge-line);
+	border-radius: var(--g-radius-pill);
+	background: var(--lb-badge);
+	color: var(--lb-ink);
+	font-size: 10px;
+	font-weight: 650;
+	line-height: 1.5;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-tile__badge i {
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: var(--lb-tone, var(--lb-badge-line));
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-tile__name {
+	display: block;
+	width: 100%;
+	margin-top: 5px;
+	overflow: hidden;
+	color: var(--lb-ink);
+	font-size: 12px;
+	font-weight: 700;
+	line-height: 1.35;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-tile__meta {
+	display: block;
+	width: 100%;
+	margin-top: 2px;
+	overflow: hidden;
+	color: var(--lb-muted);
+	font-size: 10.5px;
+	line-height: 1.4;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-tile__rate {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	width: 100%;
+	margin-top: auto;
+	padding-top: 6px;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-tile__rate-track {
+	flex: 1;
+	height: 4px;
+	overflow: hidden;
+	border-radius: var(--g-radius-pill);
+	background: var(--lb-badge);
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-tile__rate-fill {
+	display: block;
+	height: 100%;
+	border-radius: inherit;
+	background: var(--lottery-board-accent);
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-tile__rate-text {
+	flex: none;
+	color: var(--lb-muted);
+	font-size: 9px;
+	font-variant-numeric: tabular-nums;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-empty {
+	display: grid;
+	gap: 6px;
+	place-items: center;
+	min-height: 280px;
+	padding: 24px;
+	border: 1px dashed var(--g-line-strong);
+	border-radius: var(--g-radius-md);
+	background: var(--g-wash);
+	text-align: center;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-empty strong {
+	color: var(--g-ink);
+	font-size: 15px;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-empty p {
+	max-width: 44ch;
+	margin: 0;
+	color: var(--g-muted);
+	font-size: 12.5px;
+	line-height: 1.7;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-inspector__head {
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+	padding-bottom: 10px;
+	border-bottom: 1px solid var(--g-line-soft);
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-inspector__index {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 28px;
+	height: 28px;
+	border-radius: 50%;
+	background: var(--g-card);
+	color: var(--g-accent-hover);
+	font-size: 12px;
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-inspector__title {
+	flex: 1;
+	min-width: 0;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-inspector__title p {
+	margin: 0;
+	color: var(--g-muted);
+	font-size: 11px;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-inspector__title h3 {
+	margin: 1px 0 0;
+	overflow: hidden;
+	color: var(--g-ink);
+	font-size: 14px;
+	font-weight: 650;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-badge {
+	flex: none;
+	font-size: 10px;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-tabs {
+	display: flex;
+	gap: 3px;
+	margin: 10px 0 12px;
+	padding: 3px;
+	border-radius: var(--g-radius-sm);
+	background: var(--g-card);
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-tabs button {
+	flex: 1;
+	min-width: 0;
+	height: 30px;
+	padding: 0 4px;
+	border: 0;
+	border-radius: 7px;
+	background: transparent;
+	color: var(--g-muted);
+	font-size: 12px;
+	cursor: pointer;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-tabs button.is-active {
+	background: var(--g-accent-soft);
+	color: var(--g-accent-hover);
+	font-weight: 650;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-fields {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-fields .field {
+	justify-content: flex-start;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-fields .field__control input,
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-fields .field__control select {
+	width: 100%;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-group {
+	display: flex;
+	flex-direction: column;
+	gap: 5px;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-label {
+	color: var(--g-ink);
+	font-size: 12.5px;
+	font-weight: 600;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-segment {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 3px;
+	padding: 3px;
+	border-radius: var(--g-radius-sm);
+	background: var(--g-card);
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-segment button {
+	flex: 1 1 0;
+	min-width: 0;
+	height: 30px;
+	padding: 0 6px;
+	border: 0;
+	border-radius: 7px;
+	background: transparent;
+	color: var(--g-muted);
+	font-size: 11.5px;
+	line-height: 1.2;
+	cursor: pointer;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-segment button.is-active {
+	background: var(--g-accent-soft);
+	color: var(--g-accent-hover);
+	font-weight: 650;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-segment--compact {
+	display: inline-flex;
+	flex-wrap: nowrap;
+	padding: 2px;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-segment--compact button {
+	flex: 0 0 auto;
+	height: 26px;
+	padding: 0 8px;
+	font-size: 11.5px;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-themes {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 5px;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-theme {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	min-width: 0;
+	padding: 5px;
+	border: 1px solid var(--g-line);
+	border-radius: var(--g-radius-sm);
+	background: var(--g-card);
+	color: var(--g-ink);
+	font-size: 11px;
+	cursor: pointer;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-theme.is-active {
+	border-color: var(--g-accent);
+	box-shadow: inset 0 0 0 1px var(--g-accent-line);
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-theme__swatch {
+	display: block;
+	height: 24px;
+	border: 1px solid var(--g-line);
+	border-radius: 5px;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-theme__swatch.is-neutral {
+	background: #f6f7f7;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-theme__swatch.is-warm {
+	background: #f4efe6;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-theme__swatch.is-ink {
+	background: #252a30;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-colors {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-color {
+	width: 24px;
+	height: 24px;
+	padding: 0;
+	border: 2px solid var(--g-card);
+	border-radius: 50%;
+	box-shadow: 0 0 0 1px var(--g-line-strong);
+	cursor: pointer;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-color.is-active {
+	box-shadow: 0 0 0 2px var(--g-accent);
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-color-input {
+	width: 38px;
+	height: 30px;
+	padding: 2px;
+	border: 1px solid var(--g-line-strong);
+	border-radius: var(--g-radius-sm);
+	background: var(--g-card);
+	cursor: pointer;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-duration {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-duration input[type="range"] {
+	flex: 1;
+	min-width: 0;
+	accent-color: var(--g-accent);
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-duration span {
+	flex: none;
+	color: var(--g-muted);
+	font-size: 11px;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-none {
+	margin: 0;
+	color: var(--g-muted);
+	font-size: 12px;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-preview {
+	margin: 0;
+	padding: 8px 10px;
+	border-radius: var(--g-radius-sm);
+	background: var(--g-card);
+	color: var(--g-muted);
+	font-size: 12px;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-preview strong {
+	color: var(--g-ink);
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-role {
+	margin: 0;
+	padding: 8px 10px;
+	border-radius: var(--g-radius-sm);
+	background: var(--g-accent-soft);
+	color: var(--g-accent-hover);
+	font-size: 11.5px;
+	line-height: 1.6;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-role.is-finish {
+	background: var(--g-wash);
+	color: var(--g-ink-soft);
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-inspector-actions {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 5px;
+	margin-top: 2px;
+	padding-top: 10px;
+	border-top: 1px solid var(--g-line-soft);
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-inspector-actions .btn {
+	height: 30px;
+	padding: 0 6px;
+	font-size: 11px;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-error {
+	margin: 12px 0 0;
+	padding: 10px 12px;
+	border-radius: var(--g-radius-sm);
+	background: var(--g-bad-bg);
+	color: var(--g-bad);
+	font-size: 12.5px;
+	line-height: 1.6;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-sim {
+	margin-top: 16px;
+	padding-top: 14px;
+	border-top: 1px solid var(--g-line-soft);
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-sim__head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 8px 12px;
+	margin-bottom: 10px;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-sim__head h3 {
+	margin: 0 0 2px;
+	color: var(--g-ink);
+	font-size: 14px;
+	font-weight: 650;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-sim__head p {
+	margin: 0;
+	color: var(--g-muted);
+	font-size: 12px;
+	line-height: 1.6;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-sim__stats {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 8px;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-sim__stat {
+	padding: 8px 10px;
+	border-radius: var(--g-radius-sm);
+	background: var(--g-wash);
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-sim__stat span {
+	display: block;
+	color: var(--g-muted);
+	font-size: 11px;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-sim__stat strong {
+	display: block;
+	margin-top: 2px;
+	color: var(--g-ink);
+	font-size: 15px;
+	font-variant-numeric: tabular-nums;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-sim__bars {
+	display: grid;
+	gap: 5px;
+	margin-top: 12px;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-sim__bar {
+	display: grid;
+	grid-template-columns: minmax(110px, 180px) minmax(0, 1fr) 110px;
+	align-items: center;
+	gap: 8px;
+	font-size: 11.5px;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-sim__name {
+	overflow: hidden;
+	color: var(--g-ink-soft);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-sim__track {
+	display: block;
+	height: 6px;
+	overflow: hidden;
+	border-radius: var(--g-radius-pill);
+	background: var(--g-track);
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-sim__fill {
+	display: block;
+	height: 100%;
+	border-radius: inherit;
+	background: var(--g-fill);
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-sim__value {
+	color: var(--g-muted);
+	font-variant-numeric: tabular-nums;
+	text-align: right;
+	white-space: nowrap;
+}
+
+.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-sim-empty {
+	margin: 14px 0 0;
+	padding: 12px 14px;
+	border-top: 1px solid var(--g-line-soft);
+	color: var(--g-muted);
+	font-size: 12px;
+}
+
+/* PC：固定工作区高度，切换右侧页签时卡片不再忽高忽矮；画布吃满剩余高度，
+ * 棋盘行用 margin-block:auto 在画布内垂直居中。 */
+@media (min-width: 1101px) {
+	.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-workspace {
+		height: 660px;
+	}
+
+	.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-stage {
+		display: flex;
+		flex-direction: column;
+		height: 100%;
+		min-height: 0;
+	}
+
+	.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-canvas-head {
+		flex: 0 0 auto;
+	}
+
+	.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-canvas {
+		display: flex;
+		flex-direction: column;
+		flex: 1 1 auto;
+		min-height: 0;
+		max-height: none;
+	}
+
+	.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-sidebar,
+	.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-inspector {
+		height: 100%;
+		overflow: auto;
+	}
+}
+
+@media (max-width: 1200px) {
+	.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-workspace {
+		grid-template-columns: 190px minmax(0, 1fr) 280px;
+		gap: 14px;
+	}
+}
+
+@media (max-width: 1100px) {
+	.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-workspace {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-areas:
+			"sidebar"
+			"canvas"
+			"inspector";
+		gap: 14px;
+	}
+
+	.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-canvas {
+		max-height: 560px;
+	}
+}
+
+@media (max-width: 782px) {
+	.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-workspace {
+		gap: 12px;
+	}
+
+	.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-canvas {
+		max-height: 520px;
+		padding: 10px;
+	}
+
+	.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-tile {
+		min-height: 96px;
+		padding: 23px 7px 7px;
+	}
+
+	.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-inspector {
+		padding: 12px;
+	}
+
+	.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-sim__stats {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-sim__bar {
+		grid-template-columns: minmax(0, 1fr) auto;
+		row-gap: 3px;
+	}
+
+	.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-sim__track {
+		grid-column: 1 / -1;
+		grid-row: 2;
+	}
+
+	.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-sim__value {
+		grid-column: 2;
+		grid-row: 1;
+	}
+}
+
+@media (max-width: 520px) {
+	.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-toolbar__actions {
+		width: 100%;
+	}
+
+	.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-toolbar__actions .btn {
+		flex: 1 1 0;
+	}
+
+	.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-canvas {
+		padding: 8px;
+	}
+
+	.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-themes {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+
+	.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-sim__stat strong {
+		font-size: 14px;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-tile,
+	.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-theme,
+	.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-segment button {
+		transition: none;
+	}
+}
+
+/* 390：保存条的说明独占一行，按钮均分，避免「已保存」被挤成竖排 */
+@media (max-width: 520px) {
+	.sakura-admin[data-sakura-page="lottery-board"] .card__savebar {
+		flex-wrap: wrap;
+		row-gap: 8px;
+	}
+
+	.sakura-admin[data-sakura-page="lottery-board"] .card__savebar .card__savebar-note {
+		flex: 1 1 100%;
+		width: 100%;
+	}
+
+	.sakura-admin[data-sakura-page="lottery-board"] .card__savebar .btn {
+		flex: 1 1 0;
+		min-width: 0;
+	}
+}
+
+/* ============================================================
+ * 中奖记录 / 审计日志
+ *
+ * 区块几何对齐子比增强旧插件业务页：页头 24px 下间距、时间范围按钮、
+ * 6 列筛选（16/18px 内边距、32px 控件）、5 列统计（12/15px）、
+ * 940/900px 可横滚表格（表头 10/12、单元格 12）和底部分页。
+ * 颜色、圆角和字体仍走 V2 令牌；旧页的 px 只用于这些固定几何。
+ * ============================================================ */
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger-card,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger-card {
+	min-width: 0;
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger-card .card__title,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger-card .card__title {
+	font-size: 20px;
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger-card .card__desc,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger-card .card__desc {
+	max-width: 720px;
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger-card .card__body,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger-card .card__body {
+	padding: 0;
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__count,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__count {
+	display: inline-block;
+	padding: 4px 9px;
+	border: 1px solid var(--g-line);
+	border-radius: 3px;
+	background: var(--g-wash);
+	color: var(--g-muted);
+	font-size: 12px;
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger {
+	min-width: 0;
+	padding: 18px var(--g-card-pad-x) var(--g-card-pad-bottom);
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__range,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__range {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin: 0 0 14px;
+	color: var(--g-muted);
+	font-size: 12px;
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__range > span,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__range > span {
+	margin-right: 4px;
+	color: var(--g-ink-soft);
+	font-weight: 600;
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__range .btn,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__range .btn {
+	height: 30px;
+	padding: 0 12px;
+	border-radius: 999px;
+	font-size: 12px;
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__range .btn.is-active,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__range .btn.is-active {
+	border-color: transparent;
+	background: var(--g-cta-fill);
+	color: var(--g-cta-ink);
+}
+
+/* 自定义区间摘要：跟在「自定义」按钮后面，窄屏允许换行。 */
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__range > .lottery-ledger__range-window,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__range > .lottery-ledger__range-window {
+	margin-right: 0;
+	color: var(--g-muted);
+	font-weight: 500;
+	font-variant-numeric: tabular-nums;
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__filters,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__filters {
+	margin: 0 0 18px;
+	padding: 16px 18px;
+	border: 1px solid var(--g-line);
+	border-radius: var(--g-radius-sm);
+	background: var(--g-wash);
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__grid,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__grid {
+	display: grid;
+	grid-template-columns: repeat(6, minmax(120px, 1fr));
+	gap: 12px;
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__field,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__field {
+	display: flex;
+	min-width: 0;
+	flex-direction: column;
+	gap: 5px;
+	color: var(--g-ink-soft);
+	font-size: 12px;
+	font-weight: 600;
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__field > span,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__field > span {
+	line-height: 1.3;
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__field input,
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__field select,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__field input,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__field select {
+	box-sizing: border-box;
+	width: 100%;
+	min-width: 0;
+	max-width: none;
+	height: 32px;
+	min-height: 32px;
+	margin: 0;
+	padding-top: 0;
+	padding-bottom: 0;
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__actions,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin-top: 15px;
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__actions .btn,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__actions .btn {
+	height: 30px;
+	padding: 0 15px;
+	border-radius: 999px;
+	font-size: 12px;
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__match,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__match {
+	margin-left: auto;
+	color: var(--g-muted);
+	font-size: 12px;
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__match strong,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__match strong {
+	color: var(--g-ink);
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__stats,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__stats {
+	display: grid;
+	grid-template-columns: repeat(5, minmax(110px, 1fr));
+	margin: 0 0 24px;
+	overflow: hidden;
+	border: 1px solid var(--g-line);
+	border-radius: var(--g-radius-sm);
+	background: var(--g-card);
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__stat,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__stat {
+	min-width: 0;
+	padding: 12px 15px;
+	border-right: 1px solid var(--g-line);
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__stat:last-child,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__stat:last-child {
+	border-right: 0;
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__stat span,
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__stat small,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__stat span,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__stat small {
+	display: block;
+	overflow: hidden;
+	color: var(--g-muted);
+	font-size: 11px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__stat strong,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__stat strong {
+	display: block;
+	margin: 2px 0;
+	color: var(--g-ink);
+	font: 700 20px/1.3 ui-monospace, SFMono-Regular, Consolas, Monaco, monospace;
+	font-variant-numeric: tabular-nums;
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__stat.is-success,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__stat.is-success {
+	border-top: 3px solid var(--g-ok, #2e7d4f);
+	padding-top: 9px;
+	background: var(--g-ok-bg);
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__stat.is-danger,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__stat.is-danger {
+	border-top: 3px solid var(--g-bad);
+	padding-top: 9px;
+	background: var(--g-bad-bg);
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__stat.is-warning,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__stat.is-warning {
+	border-top: 3px solid var(--g-warn);
+	padding-top: 9px;
+	background: var(--g-warn-bg);
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__stat.is-danger strong,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__stat.is-danger strong {
+	color: var(--g-bad);
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__stat.is-warning strong,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__stat.is-warning strong {
+	color: var(--g-warn);
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__section,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__section {
+	min-width: 0;
+	margin: 0;
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__section-title,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__section-title {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	margin: 0;
+	padding: 0 0 10px;
+	border-bottom: 1px solid var(--g-line);
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__section-title h3,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__section-title h3 {
+	margin: 0;
+	color: var(--g-ink);
+	font-size: 15px;
+	line-height: 1.4;
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__section-title p,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__section-title p {
+	margin: 0;
+	color: var(--g-muted);
+	font-size: 12px;
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__section-title > div > p,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__section-title > div > p {
+	margin-top: 3px;
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__table-scroll,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__table-scroll {
+	width: 100%;
+	min-width: 0;
+	overflow-x: auto;
+	border: 1px solid var(--g-line);
+	border-top: 0;
+	background: var(--g-card);
+	-webkit-overflow-scrolling: touch;
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__table,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__table {
+	width: 100%;
+	min-width: 940px;
+	margin: 0;
+	border: 0;
+	border-collapse: collapse;
+	table-layout: auto;
+}
+
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__table {
+	min-width: 900px;
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__table th,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__table th {
+	padding: 10px 12px;
+	border-bottom: 1px solid var(--g-line-strong);
+	background: var(--g-wash);
+	color: var(--g-ink-soft);
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1.4;
+	text-align: left;
+	white-space: nowrap;
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__table td,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__table td {
+	padding: 12px;
+	border-bottom: 1px solid var(--g-line-soft);
+	color: var(--g-ink-soft);
+	font-size: 12.5px;
+	line-height: 1.55;
+	vertical-align: top;
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__table tbody tr:last-child td,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__table tbody tr:last-child td {
+	border-bottom: 0;
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__table tbody tr:hover td,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__table tbody tr:hover td {
+	background: var(--g-wash);
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__primary,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__primary {
+	display: block;
+	margin-bottom: 2px;
+	color: var(--g-ink);
+	font-weight: 600;
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__sub,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__sub {
+	display: block;
+	color: var(--g-muted);
+	font-size: 11px;
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__code,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__code {
+	display: block;
+	max-width: 360px;
+	margin-top: 2px;
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	background: transparent;
+	box-shadow: none;
+	color: var(--g-muted);
+	font-size: 11px;
+	line-height: 1.45;
+	overflow-wrap: anywhere;
+	white-space: normal;
+}
+
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__event {
+	display: block;
+	color: var(--g-ink);
+	font: 600 11.5px/1.6 ui-monospace, SFMono-Regular, Consolas, Monaco, monospace;
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__row-actions,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__row-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__row-actions .btn,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__row-actions .btn {
+	height: 30px;
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__pill,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__pill {
+	display: inline-block;
+	padding: 2px 7px;
+	border-radius: 3px;
+	background: var(--g-wash);
+	color: var(--g-muted);
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1.6;
+	white-space: nowrap;
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__pill.is-success,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__pill.is-success {
+	background: var(--g-ok-bg);
+	color: var(--g-ok, #2e7d4f);
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__pill.is-danger,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__pill.is-danger {
+	background: var(--g-bad-bg);
+	color: var(--g-bad);
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__pill.is-warning,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__pill.is-warning {
+	background: var(--g-warn-bg);
+	color: var(--g-warn);
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__empty,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__empty {
+	padding: 34px 16px;
+	color: var(--g-muted);
+	text-align: center;
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__pager,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__pager {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px 16px;
+	margin-top: 16px;
+	color: var(--g-muted);
+	font-size: 12px;
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__pager-buttons,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__pager-buttons,
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__page-group,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__page-group {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__pager .btn,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__pager .btn {
+	min-width: 32px;
+	height: 30px;
+	padding: 0 10px;
+	font-size: 12px;
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__ellipsis,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__ellipsis {
+	padding: 0 2px;
+	color: var(--g-muted);
+	font-style: normal;
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__jump,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__jump {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	color: var(--g-muted);
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__jump input,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__jump input {
+	width: 64px;
+	height: 30px;
+	min-height: 30px;
+	margin: 0;
+	padding: 0 8px;
+}
+
+.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__jump .btn,
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__jump .btn {
+	height: 30px;
+}
+
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__detail {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 10px 18px;
+	max-height: 50vh;
+	margin: 0;
+	overflow: auto;
+}
+
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__detail > div {
+	min-width: 0;
+}
+
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__detail dt {
+	margin: 0 0 2px;
+	color: var(--g-muted);
+	font-size: 11.5px;
+	font-weight: 600;
+}
+
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__detail dd {
+	margin: 0;
+	color: var(--g-ink-soft);
+	font-size: 12.5px;
+	overflow-wrap: anywhere;
+}
+
+.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__detail pre {
+	margin: 0;
+	padding: 8px;
+	border-radius: 8px;
+	background: var(--g-wash);
+	font-size: 11px;
+	white-space: pre-wrap;
+}
+
+@media (max-width: 1100px) {
+	.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__grid,
+	.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__grid {
+		grid-template-columns: repeat(3, minmax(150px, 1fr));
+	}
+
+	.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__stats,
+	.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__stats {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__stat,
+	.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__stat {
+		border-bottom: 1px solid var(--g-line);
+	}
+
+	.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__stat:nth-child(even),
+	.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__stat:nth-child(even) {
+		border-right: 0;
+	}
+
+	.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__stat:last-child,
+	.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__stat:last-child {
+		grid-column: 1 / -1;
+		border-right: 0;
+		border-bottom: 0;
+	}
+}
+
+@media (max-width: 782px) {
+	.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger,
+	.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger {
+		padding: 16px var(--g-card-pad-x) var(--g-card-pad-bottom);
+	}
+
+	.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__grid,
+	.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__actions .btn,
+	.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__actions .btn {
+		flex: 1 1 auto;
+	}
+
+	.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__match,
+	.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__match {
+		width: 100%;
+		margin-left: 0;
+	}
+
+	.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__section-title,
+	.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__section-title {
+		align-items: flex-start;
+	}
+
+	.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__section-title > p,
+	.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__section-title > p {
+		display: none;
+	}
+
+	.sakura-admin[data-sakura-page="lottery-records"] .lottery-ledger__pager-buttons,
+	.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__pager-buttons {
+		width: 100%;
+	}
+
+	.sakura-admin[data-sakura-page="lottery-audit"] .lottery-ledger__detail {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+/* ---------------------------------------------------------------------------
+ * 发货与物流（lottery-fulfillment）
+ *
+ * 独立的一页，不依赖中奖记录那套按页 id 锁定的账本样式：队列行要放「领取信息 →
+ * 发货」的联系动作，和纯记录表不是同一种阅读方式。
+ * ------------------------------------------------------------------------- */
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lottery-fulfillment-card .card__body {
+	padding-top: 8px;
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-count {
+	color: var(--g-muted);
+	font-size: 12px;
+	white-space: nowrap;
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf {
+	display: grid;
+	gap: 16px;
+}
+
+/* 统计条 ---------------------------------------------------------------- */
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-stats {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
+	gap: 10px;
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-stat {
+	display: grid;
+	gap: 2px;
+	padding: 12px 14px;
+	border: 1px solid var(--g-line-soft);
+	border-radius: var(--g-radius-sm);
+	background: var(--g-wash);
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-stat__label {
+	color: var(--g-muted);
+	font-size: 11.5px;
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-stat__value {
+	color: var(--g-ink);
+	font-size: 22px;
+	font-weight: 700;
+	line-height: 1.2;
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-stat__note {
+	color: var(--g-faint);
+	font-size: 11px;
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-stat.is-warn {
+	border-color: var(--g-warn-line);
+	background: var(--g-warn-bg);
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-stat.is-ok {
+	border-color: var(--g-ok-line);
+	background: var(--g-ok-bg);
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-stat.is-info {
+	border-color: var(--g-info-line);
+	background: var(--g-info-bg);
+}
+
+/* 筛选与工具条 ----------------------------------------------------------- */
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-toolbar {
+	display: grid;
+	gap: 12px;
+	padding: 12px 14px;
+	border: 1px solid var(--g-line-soft);
+	border-radius: var(--g-radius-sm);
+	background: var(--g-card-surface);
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-filters {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+	gap: 10px 12px;
+	align-items: end;
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-field {
+	display: grid;
+	gap: 4px;
+	min-width: 0;
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-field > span {
+	color: var(--g-muted);
+	font-size: 11.5px;
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-field input,
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-field select {
+	width: 100%;
+	height: var(--g-ctl-h);
+	min-height: var(--g-ctl-h);
+	padding: 0 10px;
+	border: 1px solid var(--g-line);
+	border-radius: var(--g-radius-sm);
+	background: #fff;
+	color: var(--g-ink);
+	font-size: 13px;
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-field--wide {
+	grid-column: span 2;
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-toolbar__actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-ranges {
+	display: inline-flex;
+	gap: 4px;
+	margin-right: auto;
+	padding: 3px;
+	border: 1px solid var(--g-line-soft);
+	border-radius: 999px;
+	background: var(--g-wash);
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-range {
+	padding: 4px 10px;
+	border: 0;
+	border-radius: 999px;
+	background: transparent;
+	color: var(--g-muted);
+	font-size: 12px;
+	line-height: 1.6;
+	cursor: pointer;
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-range.is-active {
+	background: var(--g-accent);
+	color: var(--g-accent-ink);
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-range:focus-visible {
+	outline: 2px solid var(--g-accent-glow);
+	outline-offset: 2px;
+}
+
+/* 队列表 ---------------------------------------------------------------- */
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-table-wrap {
+	overflow-x: auto;
+	border: 1px solid var(--g-line-soft);
+	border-radius: var(--g-radius-sm);
+	background: var(--g-card);
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-table {
+	width: 100%;
+	min-width: 860px;
+	border-collapse: collapse;
+	font-size: 13px;
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-table th {
+	padding: 9px 12px;
+	border-bottom: 1px solid var(--g-line-soft);
+	background: var(--g-wash);
+	color: var(--g-muted);
+	font-size: 11.5px;
+	font-weight: 600;
+	text-align: left;
+	white-space: nowrap;
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-table td {
+	padding: 11px 12px;
+	border-bottom: 1px solid var(--g-line-soft);
+	color: var(--g-ink-soft);
+	vertical-align: top;
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-table tbody tr:last-child td {
+	border-bottom: 0;
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-table tbody tr:hover td {
+	background: var(--g-wash);
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-strong {
+	display: block;
+	color: var(--g-ink);
+	font-weight: 600;
+	line-height: 1.5;
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-sub {
+	display: block;
+	margin-top: 2px;
+	color: var(--g-faint);
+	font-size: 11.5px;
+	line-height: 1.5;
+	word-break: break-all;
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-type {
+	display: inline-block;
+	margin-top: 4px;
+	padding: 1px 7px;
+	border: 1px solid var(--g-line);
+	border-radius: 999px;
+	color: var(--g-muted);
+	font-size: 11px;
+	line-height: 1.7;
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-type.is-virtual {
+	border-color: var(--g-info-line);
+	background: var(--g-info-bg);
+	color: var(--g-info);
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-claim {
+	display: inline-block;
+	color: var(--g-faint);
+	font-size: 12px;
+	line-height: 1.6;
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-claim.is-done {
+	color: var(--g-ink-soft);
+	font-weight: 600;
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-status {
+	display: inline-block;
+	padding: 2px 9px;
+	border: 1px solid var(--g-line);
+	border-radius: 999px;
+	font-size: 11.5px;
+	line-height: 1.7;
+	white-space: nowrap;
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-status.is-warning {
+	border-color: var(--g-warn-line);
+	background: var(--g-warn-bg);
+	color: #8a5a12;
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-status.is-success {
+	border-color: var(--g-ok-line);
+	background: var(--g-ok-bg);
+	color: #256b45;
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-status.is-danger {
+	border-color: #eccbc4;
+	background: #fdeeea;
+	color: #9d3a25;
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-empty {
+	padding: 42px 12px;
+	color: var(--g-muted);
+	text-align: center;
+}
+
+/* 分页 ------------------------------------------------------------------ */
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-pager {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px 14px;
+	color: var(--g-muted);
+	font-size: 12px;
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-pager__actions {
+	display: flex;
+	gap: 6px;
+	margin-left: auto;
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-pager__count {
+	color: var(--g-faint);
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-error {
+	color: #9d3a25;
+	font-size: 12.5px;
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-muted {
+	margin: 0;
+	color: var(--g-muted);
+	font-size: 12.5px;
+	line-height: 1.7;
+}
+
+/* 弹窗内容 -------------------------------------------------------------- */
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-claim-list {
+	display: grid;
+	gap: var(--g-check-gap);
+	margin: 0;
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-claim-row {
+	display: grid;
+	grid-template-columns: 78px minmax(0, 1fr) auto;
+	gap: var(--g-space-2);
+	align-items: center;
+	padding: var(--g-space-2) var(--g-space-3);
+	border: 1px solid var(--g-line-soft);
+	border-radius: var(--g-radius-sm);
+	background: var(--g-wash);
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-claim-row dt {
+	color: var(--g-muted);
+	font-size: 11.5px;
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-claim-row dd {
+	margin: 0;
+	color: var(--g-ink);
+	font-size: 13px;
+	line-height: 1.6;
+	word-break: break-all;
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-recipient {
+	display: grid;
+	gap: var(--g-space-2);
+	padding: var(--g-space-3);
+	border: 1px solid var(--g-line);
+	border-radius: var(--g-radius-sm);
+	background: var(--g-paper);
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-recipient__title {
+	color: var(--g-muted);
+	font-size: 11.5px;
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-recipient__list {
+	display: grid;
+	gap: var(--g-space-1);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-recipient__list li {
+	display: grid;
+	grid-template-columns: 78px minmax(0, 1fr);
+	gap: 10px;
+	align-items: baseline;
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-recipient__label {
+	color: var(--g-muted);
+	font-size: 11.5px;
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-recipient__value {
+	color: var(--g-ink);
+	font-size: 13px;
+	line-height: 1.6;
+	word-break: break-all;
+	user-select: all;
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-recipient .btn {
+	justify-self: start;
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-tracking {
+	display: grid;
+	gap: 2px;
+	padding: 10px 12px;
+	border: 1px dashed var(--g-line);
+	border-radius: var(--g-radius-sm);
+	color: var(--g-ink-soft);
+	font-size: 12.5px;
+	line-height: 1.7;
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-tracking__title {
+	color: var(--g-muted);
+	font-size: 11.5px;
+}
+
+@media (max-width: 900px) {
+	.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-field--wide {
+		grid-column: auto;
+	}
+
+	.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-ranges {
+		margin-right: 0;
+	}
+
+	.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-pager__actions {
+		margin-left: 0;
+	}
+}
+
+/* 发放方式：分段按钮（代充 / 兑换码 / 其他说明） */
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-modes {
+	display: inline-flex;
+	gap: 4px;
+	padding: 3px;
+	border: 1px solid var(--g-line-soft);
+	border-radius: 999px;
+	background: var(--g-wash);
+	justify-self: start;
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-mode {
+	padding: 4px 12px;
+	border: 0;
+	border-radius: 999px;
+	background: transparent;
+	color: var(--g-muted);
+	font-size: 12.5px;
+	line-height: 1.6;
+	cursor: pointer;
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-mode.is-active {
+	background: var(--g-accent);
+	color: var(--g-accent-ink);
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-mode:focus-visible {
+	outline: 2px solid var(--g-accent-glow);
+	outline-offset: 2px;
+}
+
+/* 代充凭证：缩略图 + 选择/更换/移除 */
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-proof {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--g-space-2);
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-proof__preview {
+	display: block;
+	width: 72px;
+	height: 72px;
+	overflow: hidden;
+	border: 1px solid var(--g-line);
+	border-radius: var(--g-radius-sm);
+	background: var(--g-wash);
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-proof__preview img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-proof__link {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--g-space-1);
+	color: var(--g-accent);
+	font-size: 12.5px;
+	text-decoration: none;
+}
+
+.sakura-admin[data-sakura-page="lottery-fulfillment"] .lf-proof__thumb {
+	width: 44px;
+	height: 44px;
+	object-fit: cover;
+	border: 1px solid var(--g-line);
+	border-radius: 6px;
+}

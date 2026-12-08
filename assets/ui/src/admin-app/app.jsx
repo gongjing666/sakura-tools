@@ -12,6 +12,14 @@ import FilesApp from '../files/app.jsx';
 import FilesLogApp from '../files-log/app.jsx';
 import FilesReviewApp from '../files-review/app.jsx';
 import ImageApp from '../image/app.jsx';
+import LotteryBoardApp from '../lottery-board/app.jsx';
+import LotteryFulfillmentApp from '../lottery-fulfillment/app.jsx';
+import LotteryAuditApp from '../lottery-audit/app.jsx';
+import LotteryEconomicsApp from '../lottery-economics/app.jsx';
+import LotteryEnvironmentApp from '../lottery-environment/app.jsx';
+import LotteryPoolsApp from '../lottery-pools/app.jsx';
+import LotteryRecordsApp from '../lottery-records/app.jsx';
+import LotteryRulesApp from '../lottery-rules/app.jsx';
 import PerformanceApp from '../performance/app.jsx';
 import RewriteApp from '../rewrite/app.jsx';
 import StorageApp from '../storage/app.jsx';
@@ -39,6 +47,14 @@ const APPS = {
 	'files-log': FilesLogApp,
 	'files-zibll': ZibllApp,
 	'zibll-performance': PerformanceApp,
+	'lottery-environment': LotteryEnvironmentApp,
+	'lottery-rules': LotteryRulesApp,
+	'lottery-pools': LotteryPoolsApp,
+	'lottery-board': LotteryBoardApp,
+	'lottery-fulfillment': LotteryFulfillmentApp,
+	'lottery-records': LotteryRecordsApp,
+	'lottery-audit': LotteryAuditApp,
+	'lottery-economics': LotteryEconomicsApp,
 };
 
 /**

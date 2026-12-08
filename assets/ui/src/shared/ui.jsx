@@ -155,6 +155,29 @@ export function Tabs( { chrome } ) {
  * The children of that strip, hydrated into the server-printed <nav>.
  */
 export function TabsContent( { chrome } ) {
+	useEffect( () => {
+		const align = () => {
+			const nav = document.querySelector( '.sakura-admin > .sakura-tabs' );
+			const active = nav && nav.querySelector( '.sakura-tab.is-active' );
+
+			if ( ! nav || ! active ) {
+				return;
+			}
+
+			const navBox = nav.getBoundingClientRect();
+			const tabBox = active.getBoundingClientRect();
+
+			if ( tabBox.left < navBox.left + 8 || tabBox.right > navBox.right - 8 ) {
+				nav.scrollLeft += tabBox.left - navBox.left - ( navBox.width - tabBox.width ) / 2;
+			}
+		};
+
+		align();
+		window.addEventListener( 'resize', align );
+
+		return () => window.removeEventListener( 'resize', align );
+	}, [ chrome ] );
+
 	if ( ! chrome || ! chrome.tabs || ! chrome.tabs.length ) {
 		return null;
 	}
@@ -335,7 +358,7 @@ export function BusyLabel( { idle, active, busy } ) {
  * One card. Placement travels as CSS custom properties so Layout::card() stays
  * the single source of the grid, exactly like Card::render().
  */
-export function Card( { card, titleProps, actions, children, className = '' } ) {
+export function Card( { card, titleProps, titleRef, actions, children, className = '' } ) {
 	const style = {};
 	const placement = Array.isArray( card.placement ) ? card.placement : null;
 	const half = placement && Number( placement[ 2 ] ) > 0 && Number( placement[ 2 ] ) < 12;
@@ -360,7 +383,14 @@ export function Card( { card, titleProps, actions, children, className = '' } ) 
 			<header className={ card.kicker ? 'card__head card__head--kicker' : 'card__head' }>
 				<div className="card__heading">
 					{ card.kicker ? <p className="card__kicker">{ card.kicker }</p> : null }
-					<h2 className="card__title" { ...titleProps }>{ card.title }</h2>
+					<h2
+						className="card__title"
+						{ ...titleProps }
+						tabIndex={ titleRef ? -1 : titleProps && titleProps.tabIndex }
+						ref={ titleRef }
+					>
+						{ card.title }
+					</h2>
 					{ card.description ? <p className="card__desc">{ card.description }</p> : null }
 					{ Array.isArray( card.note )
 						? card.note.map( ( line, index ) => (
@@ -384,18 +414,30 @@ export function Card( { card, titleProps, actions, children, className = '' } ) 
  */
 export function Field( { field, value, onChange, disabled } ) {
 	const hintId = field.hint ? `${ field.id }-hint` : undefined;
+	// 03 §10.2: width comes from the descriptor (`short` / `url` / `fit`), never
+	// from a page-level CSS override.
+	const after  = Boolean( field.hint_after );
+	const classes = [
+		'field',
+		`field--${ field.type }`,
+		field.width ? `field--w-${ field.width }` : '',
+		field.full ? 'field--full' : '',
+	]
+		.filter( Boolean )
+		.join( ' ' );
+	const hint = field.hint ? (
+		<p className="field__hint" id={ hintId }>
+			{ field.hint }
+		</p>
+	) : null;
 
 	return (
-		<div className={ `field field--${ field.type }` }>
+		<div className={ classes }>
 			<div className="field__main">
 				<label className="field__label" htmlFor={ field.id }>
 					{ field.label }
 				</label>
-				{ field.hint ? (
-					<p className="field__hint" id={ hintId }>
-						{ field.hint }
-					</p>
-				) : null }
+				{ after ? null : hint }
 			</div>
 			<div className={ 'field__control' + ( field.unit ? ' field__inline-part' : '' ) }>
 				{ 'select' === field.type ? (
@@ -413,6 +455,17 @@ export function Field( { field, value, onChange, disabled } ) {
 							</option>
 						) ) }
 					</select>
+				) : 'textarea' === field.type ? (
+					<textarea
+						id={ field.id }
+						name={ field.name }
+						rows={ field.rows || 3 }
+						value={ value }
+						placeholder={ field.placeholder }
+						disabled={ disabled }
+						aria-describedby={ hintId }
+						onChange={ ( event ) => onChange( field.key, event.target.value ) }
+					/>
 				) : (
 					<input
 						type={ field.type }
@@ -434,6 +487,7 @@ export function Field( { field, value, onChange, disabled } ) {
 				) }
 				{ field.unit ? <span className="field__unit">{ field.unit }</span> : null }
 			</div>
+			{ after ? <div className="field__notes">{ hint }</div> : null }
 		</div>
 	);
 }

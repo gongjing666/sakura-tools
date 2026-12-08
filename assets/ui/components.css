@@ -199,6 +199,15 @@
 	margin-top: 16px;
 }
 
+/*
+ * 弹窗里的表单只有一个字段列：行距仍是 .field-list 的 18px，列宽收到一列。
+ * 把字段直接放进 .sakura-modal__card 会让行距退化成 0（上一个控件底边贴住
+ * 下一个标签），所以字段一律包在 .field-list 里。
+ */
+.sakura-admin .field-list--single {
+	grid-template-columns: minmax(0, 1fr);
+}
+
 /* A field in a multi-column row: the label may wrap to a second line while its
  * neighbours stay on one, which used to start the inputs at different heights
  * (a 19px step across three cards at 2200px).
@@ -379,6 +388,29 @@
 
 .sakura-admin .field--w-fit input[type="number"] {
 	min-width: 92px;
+	max-width: 140px;
+}
+
+/* 宽度描述符的第二、三档（03 §10.2）：短文本 360、URL/路径 560。控件宽度
+ * 由 payload 的 `width` 决定，页面不再自己写 max-width。 */
+.sakura-admin .field--w-short input[type="text"],
+.sakura-admin .field--w-short input[type="number"],
+.sakura-admin .field--w-short select {
+	max-width: 360px;
+}
+
+.sakura-admin .field--w-url input[type="url"],
+.sakura-admin .field--w-url .field__row {
+	max-width: 560px;
+}
+
+/* 开关作为一个字段出现时（标题在上、开关在下），轨道要落在与输入框同一条控制线
+ * 上：字段网格里同行另一列是 38px 的输入框，而轨道只有 38×22，直接顶格排会看
+ * 起来高出半个行高。撑一个控件高度的盒子并垂直居中即可（03 §6、§10.2）。 */
+.sakura-admin .field--toggle .field__control {
+	display: flex;
+	align-items: center;
+	min-height: var(--g-ctl-h);
 }
 
 .sakura-admin .field--limits .field__inline {
@@ -3586,4 +3618,46 @@ html.sakura-media-open {
  * universal version above silently lost. */
 .sakura-admin .sakura-modal__card > .dialog__list + p {
 	margin-top: var(--g-space-3);
+}
+
+/* ===== 共用选图器（assets/ui/src/shared/MediaPicker.jsx） =====
+ * 弹窗里放的是前台/编辑页同一张文件管理卡片（Cabinet surface=picker）。
+ * 这里只负责弹窗定位、卡片高度与底部的「取消 / 选中」条。 */
+.sufm-picker-modal{position:fixed;z-index:var(--g-z-dialog,100000);display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(48,24,38,.46)}
+.sufm-picker-dialog{display:flex;flex-direction:column;width:min(1180px,100%);height:min(820px,100%);min-height:0;overflow:hidden;border:1px solid var(--g-line-soft,#f3e2ea);border-radius:18px;background:var(--g-card,#fffdfd);box-shadow:0 30px 70px -30px rgba(74,26,45,.45)}
+.sufm-picker-head{display:flex;align-items:center;gap:12px;flex:0 0 auto;padding:14px 18px;border-bottom:1px solid var(--g-line-soft,#f3e2ea)}
+.sufm-picker-head h2{margin:0;font-size:15px;font-weight:650;color:var(--g-ink,#4c3341)}
+.sufm-picker-close{margin-left:auto;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border:0;border-radius:8px;background:transparent;color:var(--g-muted,#a98b98);font-size:16px;line-height:1;cursor:pointer}
+.sufm-picker-close:hover{background:var(--g-accent-soft,#ffe9f1);color:var(--g-accent,#c7335b)}
+.sufm.sufm-picker-dialog .sufm-storage{display:none}
+.sufm.sufm-picker-dialog .sufm-manager{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;height:auto;margin-bottom:0;border-radius:0;box-shadow:none;overflow:hidden}
+.sufm.sufm-picker-dialog .sufm-files{flex:1 1 auto;min-height:0;height:auto;overflow:auto}
+/* 窄屏把容量计从隐藏的存储卡挪到工具栏；桌面本来就有。 */
+@media (max-width:1199px){
+	/* 工具栏在窄屏会被按钮挤窄：容量计独占一行、去掉胶囊外框，避免竖排成 108px。 */
+	.sufm.sufm-picker-dialog .sufm-toolbar-main{flex-wrap:wrap;row-gap:8px}
+	.sufm.sufm-picker-dialog .sufm-meter{display:flex;flex:1 1 100%;width:100%;height:auto;padding:0;border:0;border-radius:0;background:transparent;gap:8px}
+	.sufm.sufm-picker-dialog .sufm-meter-track{flex:1 1 auto;width:auto;min-width:60px}
+	.sufm.sufm-picker-dialog .sufm-toolbar-count{display:inline}
+	.sufm.sufm-picker-dialog .sufm-btn-capacity .sufm-capacity-label{display:inline}
+}
+.sufm-pickbar{display:flex;align-items:center;gap:12px;flex:0 0 auto;padding:10px 18px;border-top:1px solid var(--g-line-soft,#f3e2ea);background:var(--g-wash,#fffafc)}
+.sufm-pickbar__hint{font-size:12px;color:var(--g-muted,#a98b98);white-space:nowrap}
+.sufm-pickbar__picked{flex:1 1 auto;min-width:0;font-size:13px;color:var(--g-ink,#4c3341);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sufm-pickbar__actions{display:flex;gap:8px;flex:0 0 auto}
+@media (max-width:782px){
+	.sufm-picker-modal{padding:0}
+	.sufm-picker-dialog{width:100%;height:100%;border:0;border-radius:0;box-shadow:none}
+	/* 窄屏把文件夹条压成一行滚动，底部条不换行，把高度留给文件列表。 */
+	.sufm.sufm-picker-dialog .sufm-folders{max-height:84px;overflow:auto}
+	.sufm.sufm-picker-dialog .sufm-pickbar{flex-wrap:nowrap;gap:8px;padding:8px 12px}
+	.sufm.sufm-picker-dialog .sufm-pickbar__hint{display:none}
+	.sufm.sufm-picker-dialog .sufm-pickbar__actions{width:auto;flex:0 0 auto}
+}
+@media (max-width:600px){
+	.sufm-picker-head{padding:10px 12px}
+	.sufm-pickbar{flex-wrap:wrap;gap:8px;padding:10px 12px}
+	.sufm-pickbar__hint{flex:1 1 100%}
+	.sufm-pickbar__actions{width:100%}
+	.sufm-pickbar__actions .btn{flex:1 1 0}
 }

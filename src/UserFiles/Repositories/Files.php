@@ -10,6 +10,7 @@ declare( strict_types=1 );
 namespace Nboke\UserFiles\Repositories;
 
 use Nboke\UserFiles\Schema;
+use Nboke\UserFiles\Services\Folder_Counters;
 use Nboke\UserFiles\Support\Time;
 use WP_Error;
 
@@ -429,6 +430,7 @@ final class Files {
 
 		if ( $row ) {
 			self::sync_tokens( (int) $row->id, (string) $row->display_name );
+			Folder_Counters::file_added( (int) ( $data['owner_id'] ?? 0 ), (int) ( $data['folder_id'] ?? 0 ), (int) ( $data['charged_bytes'] ?? 0 ) );
 		}
 
 		return $row;
@@ -494,33 +496,68 @@ final class Files {
 		return $folders->with_owner_write( $owner_id, fn() => $this->move_locked( $owner_id, $file_id, $folder_id, $folders ) );
 	}
 
+	/**
+	 * Move many files in one owner transaction.
+	 *
+	 * The target folder is locked once; each item is still validated under the
+	 * same transaction, so a bad item is skipped while the rest commit together.
+	 *
+	 * @param int        $owner_id  Owner.
+	 * @param array<int> $file_ids  Row ids.
+	 * @param int        $folder_id Target folder (0 = root).
+	 * @param Folders    $folders   Folder repository.
+	 * @return array<string, mixed>|WP_Error
+	 */
+	public function move_batch( int $owner_id, array $file_ids, int $folder_id, Folders $folders ) {
+		if ( ! $file_ids ) { return array( 'done' => array(), 'skipped' => array() ); }
+
+		return $folders->with_owner_write( $owner_id, function () use ( $owner_id, $file_ids, $folder_id, $folders ) {
+			$done = array(); $skipped = array(); $target_locked = false;
+			foreach ( $file_ids as $file_id ) {
+				$file_id = (int) $file_id;
+				if ( $file_id <= 0 ) { continue; }
+				$result = $this->move_locked( $owner_id, $file_id, $folder_id, $folders, false, $target_locked );
+				$target_locked = true;
+				if ( is_wp_error( $result ) ) { $skipped[] = array( 'id' => $file_id, 'error' => $result->get_error_code() ); continue; }
+				$done[] = $file_id;
+			}
+			return array( 'done' => $done, 'skipped' => $skipped );
+		} );
+	}
+
+
 	/** Source and target are re-read only after the shared owner/files/folders locks. */
-	private function move_locked( int $owner_id, int $file_id, int $folder_id, Folders $folders ) {
+	private function move_locked( int $owner_id, int $file_id, int $folder_id, Folders $folders, bool $reread = true, bool $target_locked = false ) {
 		global $wpdb;
 
 		// Lock the target folder before reading anything, then the source folder
 		// once the row tells us where it lives: the re-read below must not race a
 		// concurrent approve/delete, and we do not need the whole tenant locked.
-		$folders->lock_rows( $owner_id, array( $folder_id ) );
+		if ( ! $target_locked ) {
+			$folders->lock_rows( $owner_id, array( $folder_id ) );
+		}
 
 		$row = $this->get( $owner_id, $file_id );
 		if ( ! $row ) {
 			return new WP_Error( 'sufm_file_missing', __( '文件不存在。', 'sakura-imgopt' ), array( 'status' => 404 ) );
 		}
 
-		$folders->lock_rows( $owner_id, array( (int) $row->folder_id ) );
+		if ( (int) $row->folder_id > 0 && (int) $row->folder_id !== $folder_id ) {
+			$folders->lock_rows( $owner_id, array( (int) $row->folder_id ) );
+		}
 
 		if ( 'active' !== (string) $row->lifecycle || (int) $row->pending_request_id > 0 ) {
 			return new WP_Error( 'sufm_file_locked', __( '该文件正在删除申请中，暂不能移动。', 'sakura-imgopt' ), array( 'status' => 409 ) );
 		}
 
-		if ( $folder_id > 0 && ! $folders->get( $owner_id, $folder_id ) ) {
+		$target_chain = $folder_id > 0 ? $folders->breadcrumb( $owner_id, $folder_id ) : array();
+		if ( $folder_id > 0 && ! $target_chain ) {
 			return new WP_Error( 'sufm_folder_missing', __( '目标文件夹不存在。', 'sakura-imgopt' ), array( 'status' => 404 ) );
 		}
 
 		foreach ( array( (int) $row->folder_id, $folder_id ) as $check ) {
 			if ( $check < 0 ) { return new WP_Error( 'sufm_folder_missing', __( '目标文件夹不存在。', 'sakura-imgopt' ), array( 'status' => 404 ) ); }
-			$chain = $folders->breadcrumb( $owner_id, $check );
+			$chain = $check === $folder_id ? $target_chain : ( $check > 0 ? $folders->breadcrumb( $owner_id, $check ) : array() );
 			if ( $check > 0 && ( ! $chain || (int) $chain[0]->parent_id !== 0 ) ) { return new WP_Error( 'sufm_folder_locked', __( '目录层级已变化，请刷新后重试。', 'sakura-imgopt' ), array( 'status' => 409 ) ); }
 			foreach ( $chain as $ancestor ) {
 				if ( (int) $ancestor->pending_request_id > 0 || 'active' !== $ancestor->lifecycle ) { return new WP_Error( 'sufm_folder_locked', __( '来源或目标目录正在删除申请中，暂不能移动。', 'sakura-imgopt' ), array( 'status' => 409 ) ); }
@@ -541,6 +578,10 @@ final class Files {
 		);
 
 		if ( 1 !== $updated ) { return new WP_Error( 'sufm_file_stale', __( '文件状态已变化，请刷新后重试。', 'sakura-imgopt' ), array( 'status' => 409 ) ); }
+
+		Folder_Counters::file_moved( $owner_id, (int) $row->folder_id, $folder_id, (int) ( $row->charged_bytes ?? 0 ) );
+
+		if ( ! $reread ) { return true; }
 		$result = $this->get( $owner_id, $file_id );
 		if ( ! $result || $wpdb->last_error ) { return new WP_Error( 'sufm_file_stale', __( '文件状态已变化，请刷新后重试。', 'sakura-imgopt' ), array( 'status' => 409 ) ); }
 		return $result;
@@ -563,7 +604,9 @@ final class Files {
 		$cursor   = (int) ( $args['cursor'] ?? 0 );
 		$per_page = max( 1, min( 100, (int) ( $args['per_page'] ?? 30 ) ) );
 
-		$where  = array( 'f.owner_id = %d', "f.lifecycle = 'active'" );
+		// Pending deletion requests stay out of every normal listing; the request
+		// tab reads them from the requests table instead.
+		$where  = array( 'f.owner_id = %d', "f.lifecycle = 'active'", 'f.pending_request_id = 0' );
 		$params = array( $owner_id );
 
 		// Search and category tabs span the whole cabinet: a file lives in the
@@ -632,7 +675,7 @@ final class Files {
 		if ( null === $folder_id ) {
 			return (int) $wpdb->get_var(
 				$wpdb->prepare(
-					"SELECT COUNT(*) FROM {$table} WHERE owner_id=%d AND lifecycle='active'", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+					"SELECT COUNT(*) FROM {$table} WHERE owner_id=%d AND lifecycle='active' AND pending_request_id=0", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 					$owner_id
 				)
 			);
@@ -640,7 +683,7 @@ final class Files {
 
 		return (int) $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT COUNT(*) FROM {$table} WHERE owner_id=%d AND lifecycle='active' AND folder_id=%d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				"SELECT COUNT(*) FROM {$table} WHERE owner_id=%d AND lifecycle='active' AND pending_request_id=0 AND folder_id=%d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				$owner_id,
 				$folder_id
 			)
@@ -692,6 +735,7 @@ final class Files {
 		global $wpdb;
 
 		$table = Schema::table( 'files' );
+		$row   = $wpdb->get_row( $wpdb->prepare( "SELECT owner_id, folder_id, lifecycle, charged_bytes FROM {$table} WHERE id=%d", $file_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$set   = array(
 			'lifecycle'  => $lifecycle,
 			'updated_at' => Time::now(),
@@ -704,6 +748,10 @@ final class Files {
 		}
 
 		$ok = false !== $wpdb->update( $table, $set, array( 'id' => $file_id ), $fmt, array( '%d' ) );
+
+		if ( $ok && $row ) {
+			Folder_Counters::file_transition( $row, (string) $row->lifecycle, $lifecycle );
+		}
 
 		if ( $ok && 'purged' === $lifecycle ) {
 			$wpdb->delete( Schema::table( 'file_tokens' ), array( 'file_id' => $file_id ), array( '%d' ) );
@@ -730,6 +778,7 @@ final class Files {
 		}
 
 		$table    = Schema::table( 'files' );
+		$row      = $wpdb->get_row( $wpdb->prepare( "SELECT owner_id, folder_id, charged_bytes FROM {$table} WHERE id=%d", $file_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$affected = $wpdb->query(
 			$wpdb->prepare(
 				"UPDATE {$table} SET lifecycle='deleting', updated_at=%s WHERE id=%d AND lifecycle='active'", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
@@ -738,7 +787,15 @@ final class Files {
 			)
 		);
 
-		return false !== $affected && 1 === (int) $affected;
+		if ( false === $affected || 1 !== (int) $affected ) {
+			return false;
+		}
+
+		if ( $row ) {
+			Folder_Counters::file_removed( (int) ( $row->owner_id ?? 0 ), (int) ( $row->folder_id ?? 0 ), (int) ( $row->charged_bytes ?? 0 ) );
+		}
+
+		return true;
 	}
 
 	/**

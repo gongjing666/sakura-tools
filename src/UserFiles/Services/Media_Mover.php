@@ -128,6 +128,7 @@ final class Media_Mover {
 				if ( $item['adopted'] ) {
 					$this->insert( $files, array( 'attachment_id' => $id, 'owner_id' => $owner, 'folder_id' => $folder, 'display_name' => $item['name'], 'source' => 'media', 'lifecycle' => 'active', 'storage_state' => 'local', 'charged_bytes' => $item['charged_bytes'], 'manifest_version' => 1, 'version' => 1, 'created_at' => Time::now(), 'updated_at' => Time::now() ) );
 					$file_id = (int) $wpdb->insert_id;
+					Folder_Counters::file_added( $owner, $folder, (int) $item['charged_bytes'] );
 					foreach ( $item['_artifacts'] as $artifact ) {
 						$this->insert( Schema::table( 'artifacts' ), array_merge( $artifact, array( 'file_id' => $file_id, 'generation' => 1, 'artifact_key' => 'media:' . $id . ':' . hash( 'sha256', $artifact['local_path'] ), 'cleanup_state' => 'present', 'created_at' => Time::now(), 'updated_at' => Time::now() ) ) );
 					}
@@ -135,6 +136,7 @@ final class Media_Mover {
 				} else {
 					$affected = $this->sql( $wpdb->prepare( "UPDATE {$files} SET owner_id=%d,folder_id=%d,manifest_version=GREATEST(manifest_version,%d),version=version+1,updated_at=%s WHERE attachment_id=%d AND owner_id=%d AND version=%d AND pending_request_id=0 AND lifecycle='active'", $owner, $folder, $item['_promote'] ? 1 : 0, Time::now(), $id, $item['source_owner_id'], $item['version'] ) );
 					if ( 1 !== $affected ) { $this->fail( 'sufm_move_stale', __( '文件状态已变化，请重新预览。', 'sakura-imgopt' ) ); }
+					Folder_Counters::file_transferred( (int) $item['source_owner_id'], (int) $item['source_folder_id'], $owner, $folder, (int) $item['charged_bytes'] );
 					if ( $item['_promote'] ) {
 						// Persist the inventory this transfer just proved from disk so the
 						// next transfer reads rows instead of re-hashing every size again.

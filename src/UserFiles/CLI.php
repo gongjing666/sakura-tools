@@ -144,6 +144,77 @@ final class CLI {
 	}
 
 	/**
+	 * Recompute the maintained per-folder counters.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--owner=<id>]
+	 * : Only this owner.
+	 *
+	 * [--all]
+	 * : Walk every owner with live folders, not just the first batch.
+	 *
+	 * [--batch=<n>]
+	 * : Owners per page. Default 100.
+	 *
+	 * [--dry-run]
+	 * : Report drift without writing.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp sufm recount --owner=2
+	 *     wp sufm recount --all --batch=200
+	 *
+	 * @param array<string, mixed> $args       Positional arguments.
+	 * @param array<string, mixed> $assoc_args Associative arguments.
+	 * @return void
+	 */
+	public function recount( array $args, array $assoc_args ): void {
+		global $wpdb;
+
+		Schema::maybe_install();
+
+		$folders = Schema::table( 'folders' );
+		$write   = empty( $assoc_args['dry-run'] );
+		$batch   = isset( $assoc_args['batch'] ) ? max( 1, min( 1000, (int) $assoc_args['batch'] ) ) : 100;
+		$all     = ! empty( $assoc_args['all'] );
+		$owners  = array();
+
+		if ( isset( $assoc_args['owner'] ) ) {
+			$owners = array( (int) $assoc_args['owner'] );
+		} else {
+			$after = 0;
+
+			do {
+				$page = array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT owner_id FROM {$folders} WHERE lifecycle='active' AND owner_id > %d ORDER BY owner_id ASC LIMIT %d", $after, $batch ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$got  = count( $page );
+
+				foreach ( $page as $owner_id ) {
+					$owners[] = $owner_id;
+					$after    = $owner_id;
+				}
+			} while ( $all && $got === $batch );
+		}
+
+		$total = array( 'owners' => 0, 'folders' => 0, 'mismatched' => 0, 'fixed' => 0 );
+
+		foreach ( $owners as $owner_id ) {
+			$result = \Nboke\UserFiles\Services\Folder_Counters::recount_owner( $owner_id, $write );
+
+			$total['owners']++;
+			$total['folders']    += (int) $result['folders'];
+			$total['mismatched'] += (int) $result['mismatched'];
+			$total['fixed']      += (int) $result['fixed'];
+
+			if ( $result['mismatched'] > 0 ) {
+				\WP_CLI::log( sprintf( 'owner %d: folders=%d mismatched=%d fixed=%d', $owner_id, $result['folders'], $result['mismatched'], $result['fixed'] ) );
+			}
+		}
+
+		\WP_CLI::success( sprintf( 'owners=%d folders=%d mismatched=%d fixed=%d%s', $total['owners'], $total['folders'], $total['mismatched'], $total['fixed'], $write ? '' : ' (dry run)' ) );
+	}
+
+	/**
 	 * Audit or backfill legacy space grants.
 	 *
 	 * Rows written before 1.24 stored every order as source/channel "points" and
@@ -226,218 +297,6 @@ final class CLI {
 		}
 
 		\WP_CLI::success( $summary );
-	}
-
-	/**
-	 * Import FileBird Pro folders and attachment assignments.
-	 *
-	 * FileBird shares admin folders across users; this plugin keeps folders
-	 * per owner, so each attachment's chain is materialised under its author.
-	 *
-	 * @subcommand import-filebird
-	 *
-	 * ## OPTIONS
-	 *
-	 * [--dry-run]
-	 * : Report what would be imported without writing.
-	 *
-	 * ## EXAMPLES
-	 *
-	 *     wp sufm import-filebird --dry-run
-	 *     wp sufm import-filebird
-	 *
-	 * @param array $args       Positional args.
-	 * @param array $assoc_args Flags.
-	 * @return void
-	 */
-	public function import_filebird( array $args, array $assoc_args ): void {
-		global $wpdb;
-
-		$dry = isset( $assoc_args['dry-run'] );
-		$fbv = $wpdb->prefix . 'fbv';
-		$map = $wpdb->prefix . 'fbv_attachment_folder';
-
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-		$exists = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $fbv ) );
-		if ( ! $exists ) {
-			\WP_CLI::error( __( '没有找到 FileBird 数据表（fbv）。', 'sakura-imgopt' ) );
-		}
-
-		$services = self::services();
-		$folders  = $services['folders'];
-		$files    = $services['files'];
-		$table    = Schema::table( 'folders' );
-
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$rows = $wpdb->get_results( "SELECT id,parent,name,created_by FROM {$fbv} ORDER BY parent ASC, ord ASC, id ASC" );
-		$rows = is_array( $rows ) ? $rows : array();
-		$by_id = array();
-		foreach ( $rows as $row ) {
-			$by_id[ (int) $row->id ] = $row;
-		}
-
-		$created = 0;
-		$reused  = 0;
-
-		$seen = array();
-		$ensure = static function ( int $owner, int $parent_folder, string $name ) use ( &$created, &$reused, &$seen, $folders, $wpdb, $table, $dry ) {
-			$key = $owner . '|' . $parent_folder . '|' . $name;
-			if ( $dry && isset( $seen[ $key ] ) ) {
-				++$reused;
-				return $seen[ $key ];
-			}
-			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			$found = $wpdb->get_var(
-				$wpdb->prepare(
-					"SELECT id FROM {$table} WHERE owner_id=%d AND parent_id=%d AND name=%s AND lifecycle='active' LIMIT 1",
-					$owner,
-					$parent_folder,
-					$name
-				)
-			);
-			if ( $found ) {
-				++$reused;
-				return (int) $found;
-			}
-			if ( $dry ) {
-				++$created;
-				$seen[ $key ] = -1 - count( $seen );
-				return $seen[ $key ];
-			}
-			$folder = $folders->create( $owner, $parent_folder, $name );
-			if ( is_wp_error( $folder ) ) {
-				\WP_CLI::warning(
-					sprintf(
-						/* translators: 1: folder name, 2: error message */
-						__( '文件夹 %1$s 创建失败：%2$s', 'sakura-imgopt' ),
-						$name,
-						$folder->get_error_message()
-					)
-				);
-				return 0;
-			}
-			++$created;
-			return (int) $folder->id;
-		};
-
-		$chain = static function ( int $owner, int $folder_id ) use ( $by_id, $ensure ) {
-			$names = array();
-			$guard = 0;
-			$cursor = $folder_id;
-			while ( $cursor > 0 && isset( $by_id[ $cursor ] ) && $guard++ < 32 ) {
-				array_unshift( $names, (string) $by_id[ $cursor ]->name );
-				$cursor = (int) $by_id[ $cursor ]->parent;
-			}
-			$parent = 0;
-			foreach ( $names as $raw_name ) {
-				$name   = str_replace( array( '\\', '/', ':', '*', '?', '"', '<', '>', '|' ), '·', (string) $raw_name );
-				$parent = $ensure( $owner, $parent, $name );
-				if ( 0 === $parent ) {
-					return 0;
-				}
-			}
-			return $parent;
-		};
-
-		// 1) Folders that belong to a real user (created_by > 0) are imported as-is.
-		$map_created = array();
-		foreach ( $rows as $row ) {
-			$owner = (int) $row->created_by;
-			if ( $owner <= 0 || ! get_userdata( $owner ) ) {
-				continue;
-			}
-			$parent = (int) $row->parent > 0 ? (int) ( $map_created[ (int) $row->parent ] ?? 0 ) : 0;
-			$id     = $ensure( $owner, $parent, (string) $row->name );
-			$map_created[ (int) $row->id ] = $id;
-		}
-
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$links = $wpdb->get_results( "SELECT folder_id, attachment_id FROM {$map}" );
-		$links = is_array( $links ) ? $links : array();
-
-		$assigned = 0;
-		$adopted  = 0;
-		$skipped  = 0;
-
-		foreach ( $links as $link ) {
-			$att  = (int) $link->attachment_id;
-			$post = get_post( $att );
-			if ( ! $post || 'attachment' !== $post->post_type ) {
-				++$skipped;
-				continue;
-			}
-
-			$owner = (int) $post->post_author;
-			if ( $owner <= 0 ) {
-				++$skipped;
-				continue;
-			}
-
-			$folder_id = $chain( $owner, (int) $link->folder_id );
-			if ( $folder_id === 0 ) {
-				++$skipped;
-				continue;
-			}
-
-			if ( ! $dry && ! $files->get_by_attachment( $att ) ) {
-				if ( ! $services['sync']->adopt( $att ) ) {
-					++$skipped;
-					continue;
-				}
-				++$adopted;
-			}
-
-			if ( $dry || $folder_id < 0 ) {
-				++$assigned;
-				continue;
-			}
-
-			$row = $files->get_by_attachment( $att );
-			if ( ! $row || (int) $row->owner_id !== $owner ) {
-				++$skipped;
-				continue;
-			}
-
-			$wpdb->update(
-				Schema::table( 'files' ),
-				array(
-					'folder_id'  => $folder_id,
-					'version'    => (int) $row->version + 1,
-					'updated_at' => Support\Time::now(),
-				),
-				array( 'id' => (int) $row->id ),
-				array( '%d', '%d', '%s' ),
-				array( '%d' )
-			);
-			++$assigned;
-		}
-
-		\WP_CLI::log(
-			sprintf(
-				/* translators: 1: created, 2: reused, 3: assigned, 4: adopted, 5: skipped */
-				__( '文件夹：新建 %1$d，复用 %2$d；附件：归类 %3$d，新纳入 %4$d，跳过 %5$d。', 'sakura-imgopt' ),
-				$created,
-				$reused,
-				$assigned,
-				$adopted,
-				$skipped
-			)
-		);
-
-		if ( $dry ) {
-			return;
-		}
-
-		$services['sync']->start();
-		$guard = 0;
-		while ( $guard++ < 200 ) {
-			$state = $services['sync']->tick( 1500 );
-			if ( 'running' !== ( $state['state'] ?? '' ) ) {
-				break;
-			}
-		}
-
-		\WP_CLI::success( __( 'FileBird 数据导入完成。', 'sakura-imgopt' ) );
 	}
 
 	/**

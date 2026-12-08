@@ -84,7 +84,7 @@ final class OwnerWriteDatabase {
 		return preg_replace_callback( '/%[ds]/', static function ( $match ) use ( &$args ) { $arg = array_shift( $args ); return '%d' === $match[0] ? (string) (int) $arg : "'" . addslashes( (string) $arg ) . "'"; }, $sql );
 	}
 	public function get_var( $sql ) {
-		if ( str_contains( $sql, 'information_schema' ) ) { return 'InnoDB'; }
+		if ( str_contains( $sql, 'information_schema' ) ) { return str_contains( $sql, 'COUNT(*)' ) ? '3' : 'InnoDB'; }
 		if ( 'SELECT @@in_transaction' === $sql ) { return (int) $this->in_transaction; }
 		return null;
 	}

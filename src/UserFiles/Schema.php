@@ -26,7 +26,7 @@ final class Schema {
 	/**
 	 * Current schema version.
 	 */
-	public const VERSION = '1.9.0';
+	public const VERSION = '1.11.0';
 
 	/**
 	 * Option holding the installed schema version.
@@ -133,6 +133,10 @@ final class Schema {
 		self::backfill_last_upload();
 		self::backfill_counters();
 
+		// Per-folder counters (1.10.0) are filled owner by owner; the minute tick
+		// keeps draining the rest so an upgrade never scans every cabinet at once.
+		self::backfill_folder_counts( 3 );
+
 		update_option( self::VERSION_OPTION, self::VERSION, false );
 	}
 
@@ -238,6 +242,86 @@ final class Schema {
 		);
 	}
 
+	/**
+	 * Fill the per-folder counters and byte totals (1.10.0/1.11.0) for cabinets
+	 * that predate them.
+	 *
+	 * Bounded by owner, not by row: each owner costs one grouped count plus a
+	 * bottom-up sum, and the minute tick keeps draining the rest. The option is
+	 * both the watermark and the resume marker, so an interrupted upgrade never
+	 * rescans cabinets it already finished.
+	 *
+	 * @param int $owners_per_run Owners to recount in this call.
+	 * @return int Owners still waiting after this call.
+	 */
+	public static function backfill_folder_counts( int $owners_per_run = 3 ): int {
+		global $wpdb;
+
+		$folders = self::table( 'folders' );
+		$stored  = get_option( 'sufm_folder_counts_after', null );
+
+		if ( null === $stored ) {
+			$first = (int) $wpdb->get_var( "SELECT MIN(owner_id) FROM {$folders} WHERE lifecycle='active'" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+			if ( $first <= 0 ) {
+				return 0;
+			}
+
+			$stored = $first - 1;
+			update_option( 'sufm_folder_counts_after', (string) $stored, false );
+		}
+
+		$after  = (int) $stored;
+		$owners = $wpdb->get_col(
+			$wpdb->prepare(
+				"SELECT DISTINCT owner_id FROM {$folders} WHERE lifecycle='active' AND owner_id > %d ORDER BY owner_id ASC LIMIT %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$after,
+				max( 1, $owners_per_run )
+			)
+		);
+
+		foreach ( (array) $owners as $owner_id ) {
+			\Nboke\UserFiles\Services\Folder_Counters::recount_owner( (int) $owner_id, true );
+			$after = (int) $owner_id;
+			update_option( 'sufm_folder_counts_after', (string) $after, false );
+		}
+
+		$remaining = (int) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT COUNT(DISTINCT owner_id) FROM {$folders} WHERE lifecycle='active' AND owner_id > %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$after
+			)
+		);
+
+		if ( $remaining <= 0 ) {
+			delete_option( 'sufm_folder_counts_after' );
+		}
+
+		return $remaining;
+	}
+
+	/**
+	 * Whether the maintained folder counters are installed.
+	 *
+	 * The code can be newer than the schema for the request that races an
+	 * in-place update; readers use this to fall back to the old aggregation
+	 * instead of selecting columns that do not exist yet.
+	 *
+	 * @return bool
+	 */
+	public static function folder_counts_ready(): bool {
+		return self::VERSION === (string) get_option( self::VERSION_OPTION, '' );
+	}
+
+	/**
+	 * Whether the folder-count backfill still has owners to process.
+	 *
+	 * @return bool
+	 */
+	public static function folder_counts_pending(): bool {
+		return null !== get_option( 'sufm_folder_counts_after', null );
+	}
+
 
 	/**
 	 * Every CREATE TABLE statement, one per table.
@@ -291,6 +375,10 @@ final class Schema {
 				version bigint(20) unsigned NOT NULL DEFAULT 0,
 				pending_request_id bigint(20) unsigned NOT NULL DEFAULT 0,
 				sort_order int(11) NOT NULL DEFAULT 0,
+				files_direct int(10) unsigned NOT NULL DEFAULT 0,
+				files_total int(10) unsigned NOT NULL DEFAULT 0,
+				bytes_direct bigint(20) unsigned NOT NULL DEFAULT 0,
+				bytes_total bigint(20) unsigned NOT NULL DEFAULT 0,
 				created_at datetime NOT NULL DEFAULT '0000-00-00 00:00:00',
 				updated_at datetime NOT NULL DEFAULT '0000-00-00 00:00:00',
 				PRIMARY KEY  (id),

@@ -82,6 +82,31 @@ final class Page_Assets {
 		);
 
 		/*
+		 * The media picker is the same React cabinet the editor uses. Its
+		 * stylesheet and preview lightbox are document-level assets, but the
+		 * shell swaps routes without re-running wp_enqueue_*(). They therefore
+		 * have to be present on every shell route, not only on the two pages
+		 * that happen to open the picker first — otherwise arriving by tab
+		 * switch renders an unstyled cabinet until a full reload.
+		 */
+		if ( App_Manifest::is_route( $page ) ) {
+			wp_enqueue_style(
+				$base . '-sufm-cabinet',
+				SAKURA_TOOLS_URL . 'assets/userfiles.css',
+				array( $base . '-components' ),
+				self::group_version( array( 'assets/userfiles.css' ) )
+			);
+
+			wp_enqueue_script(
+				$base . '-sufm-preview',
+				SAKURA_TOOLS_URL . 'assets/sufm-preview.js',
+				array( $base . '-core' ),
+				self::asset_version( 'assets/sufm-preview.js' ),
+				true
+			);
+		}
+
+		/*
 		 * Card placement needs no stylesheet: UI::card() writes grid-column and
 		 * order straight onto each card from the table in src/Admin/Layout.php,
 		 * so the first paint already has the final arrangement. There is no drag

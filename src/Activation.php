@@ -108,6 +108,9 @@ final class Activation {
 
 		// 用户文件空间：建表并记录版本；后台任务由 Module 在 init 上排程。
 		\Nboke\UserFiles\Schema::maybe_install();
+		// 1.31.4-beta-96: the concurrency field left the policy card; remove the
+		// stored key instead of keeping a value nothing reads any more.
+		\Nboke\UserFiles\Settings::drop_removed_keys();
 		if ( ! wp_next_scheduled( 'sufm_tick' ) ) {
 			wp_schedule_single_event( time() + 30, 'sufm_tick' );
 		}
@@ -133,6 +136,8 @@ final class Activation {
 
 		// 子比授权缓存：开关开着才需要每日复验，ensure() 自己判断。
 		\Sakura\ImageOptimizer\Zibll\Revalidate::ensure();
+		// 抽奖模块：建 16 表、默认 option、活动与发奖 cron。
+		\Sakura\ImageOptimizer\Zibll\Lottery\Lifecycle::activate();
 
 		// 版本号最后写：前面的建表/排程任一步失败时，Upgrade_Guard 下次请求仍会重跑。
 		$installed_version = get_option( 'sakura_imgopt_version', '' );

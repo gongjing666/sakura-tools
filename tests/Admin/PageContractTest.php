@@ -19,7 +19,7 @@ use Sakura\ImageOptimizer\Admin\Payload_Contract;
 /**
  * Every allowlisted route must return the six-key payload.
  *
- * The current manifest contains all 15 routes. Each route is checked for the
+ * The current manifest contains all 18 routes. Each route is checked for the
  * full payload contract, ordered cards, layout registration, and REST refresh.
  */
 final class PageContractTest extends TestCase {
@@ -44,6 +44,14 @@ final class PageContractTest extends TestCase {
 		'files-queue',
 		'files-log',
 		'zibll-performance',
+		'lottery-environment',
+		'lottery-rules',
+		'lottery-pools',
+		'lottery-board',
+		'lottery-fulfillment',
+		'lottery-records',
+		'lottery-audit',
+		'lottery-economics',
 		'files-zibll',
 	);
 
@@ -85,14 +93,14 @@ final class PageContractTest extends TestCase {
 	}
 
 	/**
-	 * Every route on the allowlist is inspected; all fifteen pages pass.
+	 * Every route on the allowlist is inspected; all eighteen pages pass.
 	 *
 	 * @return void
 	 */
 	public function test_every_route_meets_the_page_contract(): void {
 		$routes = App_Manifest::routes();
 
-		self::assertCount( 15, $routes );
+		self::assertCount( 23, $routes );
 
 		foreach ( array_keys( $routes ) as $page ) {
 			try {

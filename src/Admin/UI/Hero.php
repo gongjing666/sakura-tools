@@ -53,6 +53,14 @@ final class Hero {
 			'files-zibll'         => __( '<em>与主题对齐</em>：能力、支付、入口与等级加成，运行时读取，不写死。', 'sakura-imgopt' ),
 			'storage-sync'        => __( '<em>樱前线已经过境</em>：本地、云端、索引三条线停在同一点。', 'sakura-imgopt' ),
 			'zibll-performance'   => __( '<em>一次通过，整站受益</em>：把主题每个请求都要跑的授权校验，换成已验证过的缓存。', 'sakura-imgopt' ),
+			'lottery-environment' => __( '<em>先确认地基</em>：表、Redis、cron 与入口，一屏看清缺什么。', 'sakura-imgopt' ),
+			'lottery-rules'       => __( '<em>规则定一次</em>：活动、玩法动画与风控预算都在这一页。', 'sakura-imgopt' ),
+			'lottery-pools'       => __( '<em>一个奖池，两个玩法</em>：归属决定它出现在哪儿，库存与权重逐条对齐。', 'sakura-imgopt' ),
+			'lottery-board'       => __( '<em>每一步都算数</em>：格子的效果决定骰子走到哪里。', 'sakura-imgopt' ),
+			'lottery-economics'   => __( '<em>先算清楚再开奖</em>：成本、期望与返还率都摊开。', 'sakura-imgopt' ),
+			'lottery-fulfillment' => __( '<em>东西要送到手上</em>：实物填运单，虚拟发账号。', 'sakura-imgopt' ),
+			'lottery-records'     => __( '<em>每一次都算数</em>：中奖与审计记录可追溯。', 'sakura-imgopt' ),
+			'lottery-audit'       => __( '<em>动过什么都留痕</em>：抽奖、发奖与后台操作逐条可查。', 'sakura-imgopt' ),
 		);
 	}
 

@@ -17,11 +17,21 @@ final class TranslationCoverageTest extends TestCase {
 	/**
 	 * Strings that are matched, not printed.
 	 *
-	 * `子比` detects the theme; the four guard messages are the theme's own
-	 * upload-limit copy, used as mb_stripos() needles in Uploader::handle().
+	 * `子比` detects the theme; the guard messages are the theme's own
+	 * upload-limit/format copy, used as mb_stripos() needles in Uploader::handle().
 	 * Translating a needle would make the match depend on the site language.
 	 */
-	private const ALLOWED = array( '子比', '过于频繁', '今日上限', '上传上限', '达到上限' );
+	private const ALLOWED = array(
+		'子比',
+		'过于频繁',
+		'今日上限',
+		'上传上限',
+		'达到上限',
+		'不能上传此文件类型',
+		'不允许上传此文件类型',
+		'文件大小已超过',
+		'超过最大文件大小',
+	);
 
 	/**
 	 * Every Chinese PHP string literal must be passed to a translation function.

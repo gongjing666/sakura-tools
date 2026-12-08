@@ -227,6 +227,18 @@ final class Plugin {
 
 			Admin\Registry::register_renderer( 'zibll', 'performance', array( $zibll_admin, 'render' ) );
 
+			$lottery_admin = new Zibll\Lottery\Admin\Admin_Module();
+			$modules[]     = $lottery_admin;
+
+			Admin\Registry::register_renderer( 'lottery', 'environment', array( $lottery_admin, 'render_environment' ) );
+			Admin\Registry::register_renderer( 'lottery', 'rules', array( $lottery_admin, 'render_rules' ) );
+			Admin\Registry::register_renderer( 'lottery', 'pools', array( $lottery_admin, 'render_pools' ) );
+			Admin\Registry::register_renderer( 'lottery', 'board', array( $lottery_admin, 'render_board' ) );
+			Admin\Registry::register_renderer( 'lottery', 'fulfillment', array( $lottery_admin, 'render_fulfillment' ) );
+			Admin\Registry::register_renderer( 'lottery', 'records', array( $lottery_admin, 'render_records' ) );
+			Admin\Registry::register_renderer( 'lottery', 'audit', array( $lottery_admin, 'render_audit' ) );
+			Admin\Registry::register_renderer( 'lottery', 'economics', array( $lottery_admin, 'render_economics' ) );
+
 			// The menu is registered last so every renderer exists by the time
 			// WordPress asks for a screen.
 			$modules[] = new Admin\Menu();
@@ -238,10 +250,12 @@ final class Plugin {
 
 		// 子比增强：请求旁路、缓存失效与每日复验必须在所有请求里存在。
 		$modules[] = new Zibll\Runtime_Module();
+		$modules[] = new Zibll\Lottery\Module();
 
 		// 后台岛的 REST 路由：/wp-json/ 请求不是 admin 页面，路由不能挂在
 		// is_admin() 里的模块上，否则保存永远 404。
 		$modules[] = new Admin\Rest\System_Routes();
+		$modules[] = new Admin\Rest\Media_Routes();
 		$modules[] = new Admin\Rest\Image_Routes();
 		$modules[] = new Admin\Rest\Storage_Routes();
 		$modules[] = new Zibll\Rest\Performance_Routes();

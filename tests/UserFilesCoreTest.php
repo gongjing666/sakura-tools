@@ -25,15 +25,20 @@ require_once dirname( __DIR__ ) . '/src/UserFiles/Services/Theme_Limits.php';
 
 final class UserFilesCoreTest extends TestCase {
 
-	public function test_defaults_cover_the_nine_allowed_types(): void {
+	public function test_defaults_cover_the_modern_allowed_types(): void {
 		$defaults = Settings::defaults();
 
-		$this->assertCount( 9, $defaults['allowed_types'] );
+		$this->assertCount( 35, $defaults['allowed_types'] );
 		$this->assertSame( 536870912, $defaults['quota_default_bytes'] );
 		$this->assertSame( 52428800, $defaults['max_file_bytes'] );
 		$this->assertSame( '2026-10-31', $defaults['reference_notice_version'] );
 		$this->assertContains( 'image/webp', $defaults['allowed_types'] );
+		$this->assertContains( 'image/avif', $defaults['allowed_types'] );
+		$this->assertContains( 'video/webm', $defaults['allowed_types'] );
+		$this->assertContains( 'audio/flac', $defaults['allowed_types'] );
+		$this->assertContains( 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', $defaults['allowed_types'] );
 		$this->assertNotContains( 'image/svg+xml', $defaults['allowed_types'] );
+		$this->assertTrue( $defaults['zibll_follow_sizes'] );
 	}
 
 	public function test_feature_is_off_by_default_and_only_an_explicit_flag_turns_it_on(): void {
@@ -51,7 +56,6 @@ final class UserFilesCoreTest extends TestCase {
 			array(
 				'max_user_files'         => 0,
 				'max_folder_depth'       => 999,
-				'max_concurrent_uploads' => 99,
 				'allowed_types'          => array( 'image/png', 'IMAGE/WEBP', 'not-a-mime', 'image/png' ),
 				'reference_notice_version' => 'yesterday',
 			)
@@ -59,9 +63,9 @@ final class UserFilesCoreTest extends TestCase {
 
 		$this->assertSame( 1, $clean['max_user_files'] );
 		$this->assertSame( 32, $clean['max_folder_depth'] );
-		$this->assertSame( 8, $clean['max_concurrent_uploads'] );
 		$this->assertSame( array( 'image/png', 'image/webp' ), $clean['allowed_types'] );
 		$this->assertSame( '2026-10-31', $clean['reference_notice_version'] );
+		$this->assertFalse( $clean['zibll_follow_sizes'] );
 	}
 
 	public function test_custom_folder_accent_round_trips_and_derives_fill(): void {

@@ -1,11 +1,11 @@
 # 12 React 代码规范
 
-后台的 React 层（迁移完成时 16 个、当前 15 个后台页面的**外壳与内容区都由 React 拥有**：外壳 `hydrateRoot` 接管 PHP 打印的首帧标记，内容区 `createRoot`）怎么写。**先读 [03-后台UI](03-后台UI.md) §9.3 的分工表**——哪块归 PHP、哪块归 React 由那张表定；本篇只讲 React 这一侧怎么写。**本篇管写法，不管视觉**——样式规则在 [03-后台UI](03-后台UI.md)，资源加载在 [10-静态资源手册](10-静态资源手册.md)。
+后台的 React 层（迁移完成时 16 个、当前 23 个后台页面的**外壳与内容区都由 React 拥有**：外壳 `hydrateRoot` 接管 PHP 打印的首帧标记，内容区 `createRoot`）怎么写。**先读 [03-后台UI](03-后台UI.md) §9.3 的分工表**——哪块归 PHP、哪块归 React 由那张表定；本篇只讲 React 这一侧怎么写。**本篇管写法，不管视觉**——样式规则在 [03-后台UI](03-后台UI.md)，资源加载在 [10-静态资源手册](10-静态资源手册.md)。
 
 - 基线版本：`react@19.3.1` / `react-dom@19.3.1`（`package.json` 写 `^19.0.0`，实际解析到 19.3.1，2026-11-24 核对）、`esbuild@0.25.12`
 - **为什么追最新 19**：插件把 React 打进自己的 bundle（`var SakuraUI`，不读 `window.React`），与 wp-admin 自带的 18.3.1 **互不共享**，所以不存在「同页两个副本版本打架」的问题；开发者 2026-11-24 决定以最新版为基准（推翻了当天早些时候「跟随 WordPress」的方案，原因见 `DECISIONS.md`）。代价是包体更大（19 版单页 bundle 254 KB vs 18 版 176 KB；1.29.0-beta-5 合并成 `admin-app.js` 后当时 472,007 B，2026-11-27 复核约 478 KB（构建后会变，以 `stat` 为准），开发期 gzip 约 130 KB），换来 19 的写法（Actions、`ref` 当 prop、`<Ctx value>`）可用。
 - 参考：[React v19 发布说明](https://react.dev/blog/2024/12/05/react-19)、[React 19.2 新特性](https://react.dev/blog/2025/10/01/react-19-2)、[React Compiler](https://react.dev/learn/react-compiler)（仍不用，见 §1）
-- 适用文件：`assets/ui/src/**`（`shared/ui.jsx` 与各页面模块）
+	- 适用文件：`assets/ui/src/**`（后台壳与各页面模块）与 `assets/frontend/src/**`（前台 React 岛）；前台文件柜的共享实现 `assets/ui/src/shared/cabinet/**` 同样按本篇执行。
 
 ## 0. 先记住三条前提
 
@@ -46,7 +46,7 @@
 1. `npm view react version` 看最新版；记下 `react` 与 `react-dom` 是否是同一版本（两者必须一致）。
 2. 改 `package.json`（保持 `^19.0.0` 这种范围，或临时写死精确版本做对比），`npm install`。
 3. `npm run build`，确认 `assets/ui/dist/admin-app.js` 已更新（banner 里有 `sakura-tools admin bundle <版本>`），记下它的大小与 gzip 体积。
-4. 跑 §10 的自检 + 1440/390 的全部 15 个后台页面（至少覆盖系统设置、图像四页、存储五页、文件四页与子比增强）。
+4. 跑 §10 的自检 + 1440/390 的全部 23 个后台页面（至少覆盖系统设置、图像四页、存储五页、文件四页与子比增强）。
 5. 改本文件文首的基线行、§11 的包体数字，再提交。**升级单独一次提交**，不要和功能改动混在一起。
 
 > 附注：WordPress 7.1.4 自带的是 React 18.3.1（见 `wp-includes/js/dist/vendor/react.js` 的 `ReactVersion`）。我们不用它，因为 bundle 自包含；但如果哪天要改成读 WP 的那份，先读这个文件确认版本，再按「同页两个副本」的风险表逐项验证——2026-11-24 走过一遍，包体小 74/80 KB，随后被开发者否掉。
@@ -80,6 +80,7 @@ assets/ui/src/
 - **每个页面的 `app.jsx` 用默认导出**，供 `admin-app/app.jsx` 的 `APPS` 表导入；页面内部组件用命名导出，便于测试与引用。
 - **props 来自 payload，不要自己命名一套。** `boot.cards.layout.fields` 就是渲染依据；加字段先改 PHP 的 payload，不在前端硬编码。
 - 命名：组件 `PascalCase`，函数/变量 `camelCase`；与 PHP 侧共享的名字（`data-sakura-card`、`is-active`、`card__savebar`）**逐字对齐**，它们是契约。
+- **文件管理卡片只有一套**：`shared/cabinet/index.jsx` 是五个入口（用户中心、文章编辑页、帖子编辑页、空间套餐图标、奖池奖品图）的唯一实现。`surface="picker"` 时组件自己渲染弹窗外壳与底部「取消/选中」，后台页面直接渲染 `<Cabinet surface="picker">`；仓库里**不存在 `MediaPicker.jsx` 或第二个文件浏览器**。后台选中回填附件云地址（`insert`）；双击预览走 `assets/sufm-preview.js`，`mode=picker` 显示「选中」，编辑页 `mode=editor` 仍显示「插入正文/特色图」。右键菜单也按 surface 生成：picker 首项「选中」，editor 仍是「插入正文/特色图」。**删除能力由适配器决定**：有 `api.deleteFiles` 的 picker 走直删，确认弹窗无理由；前台 `createSufmApi` 没有该方法，继续走理由 + 引用确认的申请删除。容量显示与容量详情走 `media/summary|capacity`，扩容打开 `zib_get_user_center_url('files')`。文件类型图标同样只有一套：`data.mediaIcons`（`Media_Picker::icons()` → `Tab::ui_icons()`）传给 Cabinet 的 `icons`；后台接口还必须回传带扩展名的 `filename`，`FileMark` 才能按扩展名选中 `assets/file-icons/*.svg`，否则无扩展名的附件标题会落到 `.sufm-type` 文字兜底。柜体样式与预览脚本必须在**所有壳路由**预载（见 10 篇 §3），不能只在两个入口页 enqueue——壳内切页不会重新跑 PHP。弹窗样式在 `assets/ui/components.css` 的 `.sufm-picker-*`，柜体内部样式复用 `assets/userfiles.css`（见 10 篇 §3）。
 
 ## 3. 状态与数据流
 
@@ -138,12 +139,14 @@ useEffect( () => {
 - **key 用业务 id**（`card.id`、`row.key`、`option.value`）。只有「静态字符串列表」允许用下标（我们 `field.hint` 的列表属于此类，已注明）。
 - 长列表用分页（`Stats_Payload::PER_PAGE`），不做虚拟滚动——行数上限 100，虚拟化反而增加复杂度。
 - **动画只动 `opacity` / `transform`**。绝不在首帧、保存、切页签时动 `height`/`margin`/`font-size`：那是布局位移，读者看到的就是「抖」。骨架屏的存在就是为了让挂载前后位置不变。
+- **Web Animations 的 keyframes 必须从元素当前 `transform` 起步**：`composite` 默认 `replace`，第一帧写裸的 `translate3d(dx,dy,0)` 会在动画开始瞬间覆盖内联变换，把元素甩回原点。先取 `el.style.transform || 'translate3d(0,0,0)'`，每一帧都拼上它再叠加相对位移（骰子棋子 2026-12-06 就栽在这里）。
 - 浏览器层面：React 的更新是「局部替换 DOM」，无法避免被替换区域的像素重绘。**能做到的上限是「不位移 + 只画变化区」**，不要承诺「零重绘」。
 
 ## 7. DOM 契约与可访问性
 
 - **钩子属性**（后端也会读）：`data-sakura-page`、`data-sakura-card`、`data-sakura-layout`、`data-sakura-modal-open`、`data-sakura-return-target`、`data-sakura-ping`。新增钩子先确认没有更合适的现有属性。
 - **类名复用 PHP 组件产出的那套**：`card` / `card__head` / `card__title` / `field` / `field__control` / `badge` / `btn btn--primary` / `card__savebar` / `check` + `check__text` + `check-grid`（勾选与开关）。前端另造一套等于把设计系统复制两份。
+- **字段优先用共享 `Field`**（`shared/ui.jsx`）：`text` / `url` / `number` / `select` / `textarea` 都支持；宽度只写 `width: 'short' | 'url' | 'fit'`（03 §10.2），说明在两列网格里写 `hint_after: true`，文本域/长说明用 `full: true`。不要在页面里复制一份 FieldShell；开关仍按 `label.check` + `input.is-switch` 手写（共享 `Field` 不渲染 toggle）。
 - **开关/勾选只有 `label.check` + `<input class="is-switch">` + `<span class="check__text">` 这一种写法**：间距、对齐、折行全由 `components.css` 的 `.check` 负责（`gap: var(--g-check-gap)`，10px）。自造类名（曾出现 `field__check`）在 CSS 里根本不存在，只是恰好作为 `.field__control` 直接子元素时被那条 `>` 选择器兜住；一旦放进 `.check-grid` 两列网格就完全失去样式，文字贴到开关上、长文案折到开关下方（1.28.8-beta-38 修）。
 - **弹窗只能挂在 `.sakura-admin` 内**（CSS 选择器带该前缀），不能用 `document.body` portal；打开时写 `data-sakura-modal-open="1"`，关闭走 140ms 退场。
 - 可聚焦元素：弹窗内 Tab 循环（首尾相接），关闭后焦点回触发元素，找不到就回落到卡片标题；一律 `focus( { preventScroll: true } )`。
@@ -207,7 +210,7 @@ git diff --check
 | `dangerouslySetInnerHTML` | 6 | 全部是服务端字符串（品牌 SVG、tagline、弹窗图标、吉祥物） |
 | 下标作 key | 6 | 全部是静态字符串列表（hint / warning / note / card.desc / 告警行） |
 | React 19 Actions（`useActionState` / `useOptimistic`） | 6 / 0（3 个文件、3 处调用） | `files/policy.jsx`、`files/appearance.jsx`、`zibll/save.js` 已用 `useActionState` 接管保存的 pending/failure；其余页签仍手写 `saving`，按 §5 逐个页签迁移 |
-| 打包产物 | `admin-app.js` 约 478 KB（2026-11-27 复核 489,276 B，构建后会变，以 `stat` 为准；2026-11-26 快照为 472,007 B）/ 开发期 gzip 约 130 KB | React 19.3.1 minified，15 个路由页面共用一个产物；拆分前的 per-page 数据（19.3.1 单页 227–267 KB）已随 1.29.0-beta-5 作废 |
+| 打包产物 | `admin-app.js` 约 642 KB（2026-12-05 复核 662,241 B，含共享文件柜；构建后会变，以 `stat` 为准）/ 开发期 gzip 约 181 KB | React 19.3.1 minified，23 个路由页面共用一个产物；拆分前的 per-page 数据（19.3.1 单页 227–267 KB）已随 1.29.0-beta-5 作废。后台选图器复用柜体后比 2026-11-27 的 489,276 B 增加约 168 KB，换掉的是第二套 812 行文件浏览器 |
 
 结论：**没有需要立刻返工的旧版写法**；基线与 `package.json` 一致（`^19.0.0` → 19.3.1）。下一步真正有价值的是按 §5 把保存动作迁到 `useActionState`，而不是先加 `memo`。
 
@@ -275,7 +278,7 @@ git diff --check
 
 ### 11.7 子比专属岛（1.28.8-beta-61）
 
-- **10 卡 / 7 表单**：`src/UserFiles/Admin/Space_Payload.php` 把诊断、支付方式、前台入口、编辑器面板、门禁、等级/VIP 加成、套餐、授权流水、对账全部转成 `page/head/chrome/cards/strings/rest`；`assets/ui/src/zibll/` 负责渲染。只读卡不提交表单，7 个可编辑卡仍各自 POST 到 `options.php`，字段名、`option_page`、`_partial`、`allowed_methods_present`、`packages[_present]`、`points_packages[_present]` 与旧页一致。
+- **10 卡 / 7 表单**：`src/UserFiles/Admin/Space_Payload.php` 把诊断、支付方式、前台入口、编辑器面板、门禁、等级/VIP 加成、套餐、授权流水、对账全部转成 `page/head/chrome/cards/strings/rest`；`assets/ui/src/zibll/` 负责渲染。只读卡不提交表单，7 个可编辑卡仍各自 POST 到 `options.php`，字段名、`option_page`、`_partial`、`packages[_present]`、`points_packages[_present]` 与旧页一致；支付卡只保留余额/积分开关（外部现金通道已移除）。
 - **动态交互留在前端**：套餐新增/删除行、图标媒体选择、等级/VIP 合计、等级规则禁用联动、开关确认、授权延长/撤销、对账 dry-run/apply；授权与对账继续走 `sufm/v1/admin/space/grants`、`.../extend`、`.../revoke` 与 `.../reconcile`，不新增接口。
 - **纯岛页**：旧 `includes/views/userfiles-space-admin.php`、`assets/ui/js/pages/files-zibll.js` 与 `Space_Page::page_data()` 已删除；`Space_Page::render()` 权限守卫后直接 `require` 岛视图，没有第二条路径。主题不可用时仍走原只读提示。
 - **验收**：1440/390 无页面横溢、console 0 error；7 个表单逐个无改动保存后两个 option 的 JSON 与备份完全一致；开关关闭保存只改目标键；套餐新增保存后恢复备份；授权延长/撤销与对账检查实测后清理测试数据。
@@ -291,7 +294,7 @@ git diff --check
 
 ## 12. 持久壳实验：hydration 契约（2026-11-26，1.29.0-beta-1）
 
-15 个后台页面统一加载 `assets/ui/src/admin-app/` 打出的 `admin-app.js`：PHP 照旧打印顶栏与页签条，React 用 `hydrateRoot()` 就地接管这两个节点，内容区另开 `createRoot()`。**没有开关，也没有第二套渲染路径**（1.29.0-beta-5 起拆掉了实验开关与 per-page bundle）。方案与勘误见 `docs/plans/2026-11-26-admin-persistent-shell.md`。
+23 个后台页面统一加载 `assets/ui/src/admin-app/` 打出的 `admin-app.js`：PHP 照旧打印顶栏与页签条，React 用 `hydrateRoot()` 就地接管这两个节点，内容区另开 `createRoot()`。**没有开关，也没有第二套渲染路径**（1.29.0-beta-5 起拆掉了实验开关与 per-page bundle）。方案与勘误见 `docs/plans/2026-11-26-admin-persistent-shell.md`。
 
 ### 12.1 三条硬规则（违反就整树重绘）
 
@@ -320,7 +323,7 @@ React 19 的 hydration 比对的是**节点和文本**，不是字符串内容�
 
 ### 12.6 路由铺满之后的新约定（1.29.0-beta-2）
 
-- `admin-app` 在路由铺满时装下16个页面App；当前15个路由页App在 `admin-app/app.jsx` 的 `APPS` 表按**页面 id** 映射，用户容量页已并入 `files-queue`；新增页面 = 表里加一行 + 服务端加路由。
+- `admin-app` 在路由铺满时装下 23 个页面App；当前 23 个路由页App在 `admin-app/app.jsx` 的 `APPS` 表按**页面 id** 映射，用户容量页已并入 `files-queue`；新增页面 = 表里加一行 + 服务端加路由。
 - 壳的 manifest 由 `Page::render()` 统一打印（`#sakura-app-manifest`），不再依赖某个页面的 payload；页面自己的 bootstrap 用**形状**识别（带 `page` 与 `head` 的 JSON 块），因为 id 每页不同。
 - 路由页的脚本只有一个 `admin-app.js`：`Page_Assets::enqueue()` 用 `App_Manifest::is_route()` 把 `pages/{page}.js` 限制在非路由页，路由页没有第二条挂载路径，不需要 `__sakuraShellBooted` 守卫。
 - 首帧不要再回写 hydration root（见 12.3）；导航时才 `shell.update()`。
@@ -405,3 +408,16 @@ React 19 的 hydration 比对的是**节点和文本**，不是字符串内容�
 > 原句（`memo.md`）：*Most performance problems in React apps are caused by chains of updates originating from Effects that cause your components to render over and over.*
 
 这条对我们尤其重要：我们是「保存后整块换 state」的页面，一旦有人在 effect 里 `setState` 同步派生值，就会立刻变成「渲染→effect→setState→渲染」的循环。§9 那条禁止清单就是为此写的。
+
+## 13. 前台 React 岛（用户中心文件柜）
+
+- 入口与产物：`assets/frontend/src/userfiles/index.jsx` → `assets/frontend/userfiles.js`（esbuild iife，提交进仓库）；样式仍是 `assets/userfiles.css`。
+- 共享实现：`assets/ui/src/shared/cabinet/`。`Cabinet` 只做编排，`Shell`/`List`/`Actions`/`Requests` 负责结构，`useCabinet` 负责状态与请求，`Api.js` 用适配器区分 `sufm/v1`（前台）与 `sakura-tools/v1/media/*`（后台选图）。不要为第二处表面复制组件。
+- 宿主可能晚出现：子比主题用 AJAX 换用户中心页签，入口用 `MutationObserver` 等 `#sufm-app`，只挂载一次。
+- 响应式要订阅：断点用 `useMediaQuery()`（`shared/cabinet/useMediaQuery.js`）而不是首次渲染读一次 `matchMedia().matches`；布局切换必须跟随 `resize`。
+- 多选模型：文件与文件夹共用 `visibleEntries`（按可见顺序，文件夹在前）；普通点击单选、Ctrl/⌘ 切换、Shift 从锚点连选、Ctrl+Shift 并集、Ctrl+A 全选。目录路径独占一行，顺序是页签/搜索 → 操作栏 → 路径+全选 → 列表；数量在操作栏，全选固定靠右。
+- 文案走 `window.sufmData.strings`；JSX 只允许 `strings.key || '兜底'`，新增可见文案先加 `Tab::strings()`。
+- 成功反馈统一走 `useCabinet` 的 `notice` → `Cabinet` 的 `.sufm-toast`；写操作失败弹在发起它的弹窗里，不要整页刷新。
+- 站点级策略（上限、允许类型、删除提示版本）由 `Client_Policy::build()` 一份生成：首帧写进 `window.sufmData.policy`，`summary` 返回同构对象只做刷新；首帧已有值时 summary 失败不得清空，删除申请也不得因此被阻塞。
+- `accept` 只能来自服务端的 `policy.accept`，前端不拼扩展名、不写死兜底；`extensions` 为空表示该站未开放任何类型，禁用上传按钮并给 `strings.noTypesAllowed`。允许类型与扩展名的唯一来源是 `Settings::MIME_EXTENSIONS` + `type_labels()`：一个 MIME 可带多个扩展名（jpg/jpeg/jpe、mp4/m4v、mp3/m4a/m4b），`Client_Policy::extensions_for()` 与 `Uploader::mime_map()` 都从它派生，不要再写第二份单扩展名映射。后台策略卡按 `group` 分组（图片/视频/音频/文档/压缩包），新增类型只改 `Settings` 和图标映射。子比主题启用时卡片还会读 `card.zibll`（默认/管理员大小、批量、follow 开关），保存由服务端写 `zibll_options` 并把允许类型转成主题的 `扩展名=MIME`；这几项不是插件 option，不要塞进 `Settings` 表单键。
+- 字节格式化只有 `shared/cabinet/format.js` 的 `bytes()` 一份，列表、删除申请、容量卡共用，不要再各写一套。

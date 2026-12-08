@@ -103,8 +103,7 @@ final class Zibll_Bridge {
 			'level'        => true === (bool) ( $caps['level'] ?? false ),
 			'vip'          => true === (bool) ( $caps['vip'] ?? false ),
 			'points'       => true === (bool) ( $caps['points'] ?? false ),
-			'pay_methods'  => true === (bool) ( $caps['pay_methods'] ?? false ),
-			'pay_initiate' => true === (bool) ( $caps['pay_initiate'] ?? false ),
+			'balance'      => true === (bool) ( $caps['balance'] ?? false ),
 			'orders'       => true === (bool) ( $caps['orders'] ?? false ),
 			'user_center'  => true === (bool) ( $caps['user_center'] ?? false ),
 		);
@@ -187,17 +186,12 @@ final class Zibll_Bridge {
 	/**
 	 * Aggregated payload for the admin diagnostics card.
 	 *
-	 * Payment methods are read in the current user context on purpose: the theme
-	 * hides the balance channel when no user is logged in, so callers must not
-	 * rely on this during cron / CLI without setting up a user first.
-	 *
-	 * @return array{theme:array<string,mixed>,capabilities:array<string,bool>,payment_methods:array<string,array<string,string>>}
+	 * @return array{theme:array<string,mixed>,capabilities:array<string,bool>}
 	 */
 	public function diagnostics(): array {
 		return array(
-			'theme'           => $this->theme(),
-			'capabilities'    => $this->capabilities(),
-			'payment_methods' => $this->payment_methods(),
+			'theme'        => $this->theme(),
+			'capabilities' => $this->capabilities(),
 		);
 	}
 
@@ -208,49 +202,6 @@ final class Zibll_Bridge {
 	 */
 	public function flush(): void {
 		$this->cache = null;
-	}
-
-	/**
-	 * Normalised payment method list: [ id => [ 'name' => label ] ].
-	 *
-	 * @return array<string,array<string,string>>
-	 */
-	private function payment_methods(): array {
-		if ( ! function_exists( 'zibpay_get_payment_methods' ) ) {
-			return array();
-		}
-
-		try {
-			$raw = zibpay_get_payment_methods();
-		} catch ( \Throwable $e ) {
-			return array();
-		}
-
-		if ( ! is_array( $raw ) ) {
-			return array();
-		}
-
-		$methods = array();
-
-		foreach ( $raw as $key => $method ) {
-			$name = '';
-			$id   = is_string( $key ) ? $key : (string) $key;
-
-			if ( is_array( $method ) ) {
-				if ( isset( $method['name'] ) ) {
-					$name = (string) $method['name'];
-				}
-				if ( ! is_string( $key ) && isset( $method['id'] ) ) {
-					$id = (string) $method['id'];
-				}
-			} elseif ( is_object( $method ) && isset( $method->name ) ) {
-				$name = (string) $method->name;
-			}
-
-			$methods[ $id ] = array( 'name' => $name );
-		}
-
-		return $methods;
 	}
 
 	/**
@@ -278,8 +229,7 @@ final class Zibll_Bridge {
 				'level'        => function_exists( 'zib_get_user_level' ),
 				'vip'          => function_exists( 'zib_get_user_vip_level' ),
 				'points'       => function_exists( 'zibpay_get_user_points' ) && function_exists( 'zibpay_update_user_points' ),
-				'pay_methods'  => function_exists( 'zibpay_get_payment_methods' ),
-				'pay_initiate' => function_exists( 'zibpay_initiate_pay' ),
+				'balance'      => function_exists( 'zibpay_get_user_balance' ) && function_exists( 'zibpay_update_user_balance' ),
 				'orders'       => class_exists( 'ZibPay' ),
 				'user_center'  => function_exists( 'zib_get_user_center_url' ),
 			);
@@ -373,8 +323,7 @@ final class Zibll_Bridge {
 			'level'        => false,
 			'vip'          => false,
 			'points'       => false,
-			'pay_methods'  => false,
-			'pay_initiate' => false,
+			'balance'      => false,
 			'orders'       => false,
 			'user_center'  => false,
 		);

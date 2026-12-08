@@ -73,6 +73,7 @@ docs/                   文档（不进发布包）
 | storage | `sakura-tools-storage` | `manage_options` | connection, sync, deletes, rewrite, cost |
 | files | `sakura-tools-files` | `review` | settings, review, log, zibll |
 | zibll | `sakura-tools-zibll` | `manage_options` | performance |
+| lottery | `sakura-tools-lottery` | `manage_options` | environment / rules / pools / board / records / economics |
 
 页签参数是 `t`，**不是 `tab`**；`Registry::url( $module, $tab )` :213 在默认页签时省略 `t`。`Registry::current()` 对非本插件页面返回 `array( '', '' )`——任何「当前是不是我的页」的判断都必须走它。
 
@@ -86,9 +87,9 @@ docs/                   文档（不进发布包）
 - 停用 `Deactivation::run()` :22 —— 清 8 个具名 cron + `wp_unschedule_hook` 兜底 + 撤 7 个能力
 - 卸载 `uninstall.php` + `Uninstaller::run()` :31 —— `uninstall.php` **必须先 `require_once` 主文件**，否则 autoloader 没注册会 fatal
 
-**数据落在哪**：25 张自定义表、`Sync\Schema` / `UserFiles\Schema` / `S3\Upload_Metrics` / `S3\Delete_Jobs` / `S3\Url_Rewrite_Repository` 等 Schema 类。option 前缀 `sakura_imgopt_`，UserFiles 用 `sufm_`。表名一律走各 Schema 的 `table()`，不手拼。
+**数据落在哪**：41 张自定义表、`Sync\Schema` / `UserFiles\Schema` / `S3\Upload_Metrics` / `S3\Delete_Jobs` / `S3\Url_Rewrite_Repository` 等 Schema 类。option 前缀 `sakura_imgopt_`，UserFiles 用 `sufm_`。表名一律走各 Schema 的 `table()`，不手拼。
 
-**前台入口只有三处**：`fast-search.php`、`UserFiles\Module::register_frontend()`（挂 `after_setup_theme`，此时主题 helper 才存在）、`Space_Panel::register()`。
+**前台入口五处**：`fast-search.php`、`UserFiles\Module::register_frontend()`（挂 `after_setup_theme`，此时主题 helper 才存在）、`Space_Panel::register()`、`Zibll\Lottery\Module::maybe_render_center()`（`/lucky` 的 React 岛：PHP 壳 + `assets/frontend/lottery.js/.css`，数据走 `sakura-tools/v1/lottery/*`）、`Zibll\Lottery\Frontend\Center`（用户中心「我的服务 → 抽奖中心」页签：PHP 首屏 + `assets/frontend/lottery-center.css/.js`，分页走 `lottery/center/rows`）。
 
 ## 3. 十条铁律（摘要，原文与理由见 `00-索引.md`）
 
@@ -171,7 +172,7 @@ chown -R www:www .        # 部署后属主会被 git 改成 root，必须修回
 - `dist/` 被 `.gitignore` 忽略，不进版本库。
 - 打包脚本用 `git archive` 只取**已跟踪文件**，然后删掉 `docs/`、`tests/`、`bin/`、`stubs/`、`.github/` 与各配置文件。`docs/` 下的文档不会进发布包，可以放心写细节；**但根目录新增的 `.md` 会进包**，要加进 `bin/build-plugin-zip.sh` 的 `rm -f` 列表。
 - `.agents/worktrees/` 下可能有多份工作副本（未被 git 跟踪），改之前确认自己在哪个分支，别改错副本。
-- 实验站：`https://demo.example.com`，宝塔面板本机站点，目录 `/path/to/demo-wordpress`（PHP 8.4.28、MariaDB 12.3.2、WP 7.1.5，与生产同版本；DB `demo`、前缀 `wp_`，主题子比已授权，管理员 `admin`，密码不写进仓库）。装的是同一插件的**实体副本**，不是符号链接，**同步时要整目录拷**，并且必须带上 `assets/ui/dist/admin-app.js`（唯一的 React 打包产物，15 个后台页面共用）：漏了它，所有后台页面的脚本都 404，页面会永远停在「正在读取页面信息…」的骨架屏。用这条命令，排除项里写 `/dist`（锚定根目录），**不要写 `dist`**——那样会把 `assets/ui/dist` 一起排掉：
+- 实验站：`https://demo.example.com`，宝塔面板本机站点，目录 `/path/to/demo-wordpress`（PHP 8.4.28、MariaDB 12.3.2、WP 7.1.5，与生产同版本；DB `demo`、前缀 `wp_`，主题子比已授权，管理员 `admin`，密码不写进仓库）。装的是同一插件的**实体副本**，不是符号链接，**同步时要整目录拷**，并且必须带上 `assets/ui/dist/admin-app.js`（唯一的 React 打包产物，23 个后台页面共用）：漏了它，所有后台页面的脚本都 404，页面会永远停在「正在读取页面信息…」的骨架屏。用这条命令，排除项里写 `/dist`（锚定根目录），**不要写 `dist`**——那样会把 `assets/ui/dist` 一起排掉：
 
 ```bash
 rsync -a --delete --exclude .git --exclude .agents --exclude .dsh-ops --exclude node_modules \
@@ -180,7 +181,7 @@ rsync -a --delete --exclude .git --exclude .agents --exclude .dsh-ops --exclude 
   && chown -R www:www /path/to/demo-wordpress/wp-content/plugins/sakura-tools
 ```
 
-站上已装 sakura-tools（`wp-content/plugins/sakura-tools`，整目录拷贝，当前 `1.31.1`，25 张表已建、`wp sakura-sync` 可用）。旧的内置服务器实验站 `/path/to/sio-e2e`（`php -S 127.0.0.1:18080` + docker 的 MariaDB/MinIO）已于 2026-11-24 整体删除，备份在 `/path/to/backups/sio-e2e-20261124-1316/`（站点文件 tar 524M + 6 个库的 sql.gz），不再作为验收环境。
+站上已装 sakura-tools（`wp-content/plugins/sakura-tools`，整目录拷贝，当前版本以插件头为准，41 张表已建、`wp sakura-sync` 可用）。旧的内置服务器实验站 `/path/to/sio-e2e`（`php -S 127.0.0.1:18080` + docker 的 MariaDB/MinIO）已于 2026-11-24 整体删除，备份在 `/path/to/backups/sio-e2e-20261124-1316/`（站点文件 tar 524M + 6 个库的 sql.gz），不再作为验收环境。
 - **代码改动要测，纯文档改动不测。** 改 PHP / JS / CSS 必须跑完 §4 的静态三关（外加 `php -l` / `node --check` / `git diff --check`）；需要真实 WordPress 才看得出的验证（第 10 条的 1440/390、保存与弹窗回流、console）跑在**开发者指定的环境**，他没指定就不要自行部署到实验站或生产站，只把要看的点写进交付说明。**只改 `.md` 的整轮不测**，也不动版本号，直接 push `main`。详见 `05-测试与质量.md` §6。
 - 生产站 `/path/to/wordpress`，DB 前缀 `{prefix}`；主题是子比（zibll），部分后台能力与它耦合（`Zibll_Bridge`）。
 

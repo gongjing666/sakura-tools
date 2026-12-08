@@ -1,6 +1,9 @@
+import { useMemo, useState } from 'react';
 import { Card } from '../shared/ui.jsx';
+import Cabinet from '../shared/cabinet/index.jsx';
+import { createMediaApi } from '../shared/cabinet/Api.js';
 import Form from './form.jsx';
-import { FieldRow, cardTitleProps, fmt, toast } from './controls.jsx';
+import { FieldRow, cardTitleProps, fmt } from './controls.jsx';
 import { useCardSave, useDraft } from './save.js';
 
 function copyRows( rows ) {
@@ -26,7 +29,7 @@ function newKey() {
 	return 'new' + Date.now() + Math.floor( Math.random() * 1000 );
 }
 
-export default function Plans( { card, rest, strings, onSections, onNotice } ) {
+export default function Plans( { card, rest, strings, look, policy, mediaStrings, expand, mediaIcons, onSections, onNotice } ) {
 	const data = card.data || {};
 	const points = data.points || {};
 	const compare = data.compare || {};
@@ -34,6 +37,11 @@ export default function Plans( { card, rest, strings, onSections, onNotice } ) {
 	const [ cash, setCash ] = useDraft( data.packages, copyRows );
 	const [ ppkgs, setPpkgs ] = useDraft( data.points_packages, copyRows );
 	const [ icon, setIcon ] = useDraft( String( data.icon || '' ), String );
+	const [ iconOpen, setIconOpen ] = useState( false );
+	const mediaApi = useMemo(
+		() => createMediaApi( { rest: ( rest && rest.media ) || {}, nonce: ( rest && rest.nonce ) || '' } ),
+		[ rest ]
+	);
 	const [ pricing, setPricing ] = useDraft( {
 		points_per_gb: String( points.per_gb ?? '' ),
 		max_gb_per_order: String( points.max_gb ?? '' ),
@@ -69,29 +77,7 @@ export default function Plans( { card, rest, strings, onSections, onNotice } ) {
 		} ] );
 	};
 
-	const pickIcon = () => {
-		if ( ! window.wp || typeof window.wp.media !== 'function' ) {
-			toast( strings.mediaUnavailable, 'bad' );
-
-			return;
-		}
-
-		const frame = window.wp.media( {
-			title: strings.chooseIcon,
-			library: { type: 'image' },
-			button: { text: strings.chooseIcon },
-			multiple: false,
-		} );
-
-		frame.on( 'select', () => {
-			const attachment = frame.state().get( 'selection' ).first().toJSON();
-
-			if ( attachment && attachment.url ) {
-				setIcon( attachment.url );
-			}
-		} );
-		frame.open();
-	};
+	const pickIcon = () => setIconOpen( true );
 
 	const updateCash = ( key, field, value ) => setCash( ( rows ) => rows.map( ( row ) => ( row.key === key ? { ...row, [ field ]: value } : row ) ) );
 	const updatePoints = ( key, field, value ) => setPpkgs( ( rows ) => rows.map( ( row ) => ( row.key === key ? { ...row, [ field ]: value } : row ) ) );
@@ -180,10 +166,34 @@ export default function Plans( { card, rest, strings, onSections, onNotice } ) {
 						<p className="field__hint">{ strings.iconHint }</p>
 					</div>
 
+					{ iconOpen ? (
+						<Cabinet
+							api={ mediaApi }
+							surface="picker"
+							pickMimePrefixes={ [ 'image/' ] }
+							strings={ mediaStrings || strings }
+							look={ look }
+							icons={ mediaIcons || null }
+							settings={ {
+								policy: policy || null,
+								canExpand: Boolean( expand && expand.canExpand ),
+								expandUrl: ( expand && expand.url ) || '',
+							} }
+							onClose={ () => setIconOpen( false ) }
+							onPick={ ( items ) => {
+								setIconOpen( false );
+
+								if ( items[ 0 ] && items[ 0 ].insert ) {
+									setIcon( items[ 0 ].insert );
+								}
+							} }
+						/>
+					) : null }
+
 					<section className="zibll-subsection" aria-labelledby="zibll-cash-title">
 						<header className="zibll-subhead">
-							<h3 id="zibll-cash-title">{ strings.cashPackages }</h3>
-							<p>{ strings.cashHint }</p>
+							<h3 id="zibll-cash-title">{ strings.balancePackages }</h3>
+							<p>{ strings.balanceHint }</p>
 						</header>
 						<div className="table-scroll">
 							<table className="table table--compact table--responsive zibll-plan-table">
@@ -265,7 +275,7 @@ export default function Plans( { card, rest, strings, onSections, onNotice } ) {
 							</table>
 						</div>
 						<p className="zibll-row-actions">
-							<button type="button" className="btn btn--ghost btn--small" onClick={ () => add( 'cash' ) }>{ strings.addCash }</button>
+							<button type="button" className="btn btn--ghost btn--small" onClick={ () => add( 'cash' ) }>{ strings.addBalance }</button>
 						</p>
 					</section>
 

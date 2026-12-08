@@ -9029,10 +9029,6 @@ msgstr ""
 msgid "没有发现需要审计的历史订单授权。"
 msgstr ""
 
-#: src/UserFiles/CLI.php:263
-msgid "没有找到 FileBird 数据表（fbv）。"
-msgstr ""
-
 #. translators: 1: folder name, 2: error message
 #: src/UserFiles/CLI.php:312
 #, php-format
@@ -9043,10 +9039,6 @@ msgstr ""
 #: src/UserFiles/CLI.php:418
 #, php-format
 msgid "文件夹：新建 %1$d，复用 %2$d；附件：归类 %3$d，新纳入 %4$d，跳过 %5$d。"
-msgstr ""
-
-#: src/UserFiles/CLI.php:440
-msgid "FileBird 数据导入完成。"
 msgstr ""
 
 #: src/UserFiles/Editor/Assets.php:68

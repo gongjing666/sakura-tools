@@ -16,6 +16,7 @@ use Nboke\UserFiles\Repositories\Folders;
 use Nboke\UserFiles\Schema;
 use Nboke\UserFiles\Settings;
 use Nboke\UserFiles\Support\Time;
+use Nboke\UserFiles\Services\Zibll_Upload_Compat;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
@@ -176,7 +177,11 @@ final class Uploader {
 			return new WP_Error( 'sufm_upload_missing', __( '没有收到上传文件。', 'sakura-imgopt' ), array( 'status' => 400 ) );
 		}
 
-		if ( $size <= 0 || $size > (int) $settings['max_file_bytes'] ) {
+		if ( $size <= 0 ) {
+			return new WP_Error( 'sufm_file_empty', __( '不能上传空文件。', 'sakura-imgopt' ), array( 'status' => 400 ) );
+		}
+
+		if ( $size > (int) $settings['max_file_bytes'] ) {
 			return new WP_Error(
 				'sufm_file_size',
 				sprintf(
@@ -195,11 +200,36 @@ final class Uploader {
 		$check = wp_check_filetype_and_ext( $tmp, $name );
 
 		if ( empty( $check['type'] ) || ! Settings::is_allowed_type( (string) $check['type'] ) ) {
+			$labels = array();
+
+			foreach ( (array) $settings['allowed_types'] as $allowed ) {
+				$labels[] = Settings::label_for( (string) $allowed );
+			}
+
 			return new WP_Error(
 				'sufm_type',
-				__( '不支持该文件类型。允许：JPEG/PNG/WebP/GIF/PDF/TXT/ZIP/MP4/MP3。', 'sakura-imgopt' ),
+				$labels
+					/* translators: %s: allowed file type labels. */
+					? sprintf( __( '不支持该文件类型。允许：%s。', 'sakura-imgopt' ), implode( ' / ', $labels ) )
+					: __( '当前未开放任何文件类型。', 'sakura-imgopt' ),
 				array( 'status' => 415 )
 			);
+		}
+
+		if ( ! empty( $settings['zibll_follow_sizes'] ) ) {
+			$zibll_max = Zibll_Upload_Compat::max_upload_bytes( $owner_id, (string) $check['type'] );
+
+			if ( $zibll_max > 0 && $size > $zibll_max ) {
+				return new WP_Error(
+					'sufm_zibll_size',
+					sprintf(
+						/* translators: %s: human readable size */
+						__( '子比主题限制该类型最大 %s；可在插件「上传与配额策略」里调整。', 'sakura-imgopt' ),
+						size_format( $zibll_max )
+					),
+					array( 'status' => 413 )
+				);
+			}
 		}
 
 		$reservation = $this->quota->reserve( $owner_id, 'upload:' . $key, $size );
@@ -326,6 +356,40 @@ final class Uploader {
 				);
 			}
 
+			$type_needles = array(
+				'不能上传此文件类型',
+				'不允许上传此文件类型',
+				'not allowed to upload this file type',
+				'not allowed to upload this file',
+			);
+
+			foreach ( $type_needles as $needle ) {
+				if ( false !== mb_stripos( $message, $needle ) ) {
+					return new WP_Error(
+						'sufm_theme_type',
+						__( '子比主题的上传权限不允许此文件类型，已阻止本次上传。', 'sakura-imgopt' ),
+						array( 'status' => 415 )
+					);
+				}
+			}
+
+			$size_needles = array(
+				'文件大小已超过',
+				'超过最大文件大小',
+				'maximum file size',
+				'exceeds the maximum upload size',
+			);
+
+			foreach ( $size_needles as $needle ) {
+				if ( false !== mb_stripos( $message, $needle ) ) {
+					return new WP_Error(
+						'sufm_theme_size',
+						__( '子比主题拒绝了这个文件大小，已阻止本次上传。', 'sakura-imgopt' ),
+						array( 'status' => 413 )
+					);
+				}
+			}
+
 			return new WP_Error( 'sufm_upload_failed', $message, array( 'status' => 500 ) );
 		}
 
@@ -437,7 +501,129 @@ final class Uploader {
 			'mime'           => (string) ( $upload['type'] ?? '' ),
 			'url'            => (string) wp_get_attachment_url( $attachment_id ),
 			'folder_id'      => $folder_id,
+			'storage'        => $this->storage_result( $attachment_id ),
 		);
+	}
+
+	/**
+	 * Where the attachment actually landed, and the cloud sync outcome.
+	 *
+	 * S3 uploads happen inside wp_update_attachment_metadata() and a failed
+	 * object leaves the attachment local instead of failing the request, so the
+	 * queue cannot infer this from the HTTP status. Read the recorded state here
+	 * and let the client say "saved locally, cloud failed" explicitly.
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 * @return array{mode:string,status:string,message:string}
+	 */
+	private function storage_result( int $attachment_id ): array {
+		$local = array(
+			'mode'    => 'local',
+			'status'  => 'local',
+			'message' => __( '已保存到本地媒体库。', 'sakura-imgopt' ),
+		);
+
+		if ( ! class_exists( '\Sakura\ImageOptimizer\S3\Options' ) ) {
+			return $local;
+		}
+
+		$options = new \Sakura\ImageOptimizer\S3\Options();
+
+		if ( ! $options->is_enabled() ) {
+			return $local;
+		}
+
+		if ( ! $options->is_configured() ) {
+			return array(
+				'mode'    => 'cloud',
+				'status'  => 'misconfigured',
+				'message' => __( '云端存储已启用但配置不完整，文件仅保存在本地。', 'sakura-imgopt' ),
+			);
+		}
+
+		if ( ! class_exists( '\Sakura\ImageOptimizer\S3\Sync_Status' ) ) {
+			return array(
+				'mode'    => 'cloud',
+				'status'  => 'unknown',
+				'message' => __( '已保存到本地，暂时无法确认云端状态。', 'sakura-imgopt' ),
+			);
+		}
+
+		$synced = new \Sakura\ImageOptimizer\S3\Sync_Status();
+		$status = $synced->status( $attachment_id );
+		$error  = $synced->error( $attachment_id );
+
+		if ( 'synced' === $status ) {
+			return array(
+				'mode'    => 'cloud',
+				'status'  => 'synced',
+				'message' => __( '已写入云端并完成校验。', 'sakura-imgopt' ),
+			);
+		}
+
+		if ( 'failed' === $status || 'dead' === $status ) {
+			return array(
+				'mode'    => 'cloud',
+				'status'  => 'failed',
+				'message' => self::cloud_failure_reason( $error ),
+			);
+		}
+
+		if ( 'pending' === $status ) {
+			return array(
+				'mode'    => 'cloud',
+				'status'  => 'pending',
+				'message' => __( '已保存到本地，等待云端同步。', 'sakura-imgopt' ),
+			);
+		}
+
+		return array(
+			'mode'    => 'cloud',
+			'status'  => 'unknown',
+			'message' => __( '已保存到本地，云端状态未知，请在同步中心检查。', 'sakura-imgopt' ),
+		);
+	}
+
+	/**
+	 * Turn a raw S3/SDK error into a bounded, actionable user message.
+	 *
+	 * The raw error is kept in Sync_Status for the admin sync centre. It may
+	 * contain the bucket, endpoint, object key or internal paths; returning it
+	 * from an upload response would leak storage topology to the uploader.
+	 *
+	 * @param string $error Raw recorded error.
+	 * @return string
+	 */
+	private static function cloud_failure_reason( string $error ): string {
+		$needle = strtolower( $error );
+		$rules  = array(
+			array(
+				array( 'accessdenied', 'access denied', 'forbidden', 'signaturedoesnotmatch', 'invalidaccesskeyid', '403' ),
+				__( '云端拒绝访问，请管理员检查密钥、权限或存储桶配置。', 'sakura-imgopt' ),
+			),
+			array(
+				array( 'nosuchbucket', 'no such bucket', 'not found', '404' ),
+				__( '云端存储桶不存在或存储路径不正确。', 'sakura-imgopt' ),
+			),
+			array(
+				array( 'timed out', 'timeout', 'connection', 'network', 'dns', 'resolve', 'ssl', 'certificate', 'curl' ),
+				__( '云端连接失败，请管理员检查服务器网络、证书或存储配置。', 'sakura-imgopt' ),
+			),
+			array(
+				array( 'quota', 'insufficient', 'space' ),
+				__( '云端空间不足或被限流，请管理员检查存储配额。', 'sakura-imgopt' ),
+			),
+		);
+
+		foreach ( $rules as $rule ) {
+			foreach ( $rule[0] as $token ) {
+				if ( false !== strpos( $needle, $token ) ) {
+					return (string) $rule[1];
+				}
+			}
+		}
+
+		return __( '云端写入失败，请管理员检查存储配置或同步中心。', 'sakura-imgopt' );
 	}
 
 	/**
@@ -508,6 +694,7 @@ final class Uploader {
 
 		if ( $row ) {
 			$wpdb->delete( Schema::table( 'files' ), array( 'id' => (int) $row->id ), array( '%d' ) );
+			Folder_Counters::file_removed( (int) $row->owner_id, (int) $row->folder_id, (int) $row->charged_bytes );
 		}
 	}
 
@@ -653,24 +840,12 @@ final class Uploader {
 	 * @return array<string, string>
 	 */
 	private function mime_map( array $settings ): array {
-		$map = array(
-			'jpg|jpeg' => 'image/jpeg',
-			'png'      => 'image/png',
-			'webp'     => 'image/webp',
-			'gif'      => 'image/gif',
-			'pdf'      => 'application/pdf',
-			'txt'      => 'text/plain',
-			'zip'      => 'application/zip',
-			'mp4'      => 'video/mp4',
-			'mp3'      => 'audio/mpeg',
-		);
-
 		$allowed = (array) $settings['allowed_types'];
 		$out     = array();
 
-		foreach ( $map as $extensions => $mime ) {
+		foreach ( Settings::extensions_map() as $mime => $extensions ) {
 			if ( in_array( $mime, $allowed, true ) ) {
-				$out[ $extensions ] = $mime;
+				$out[ implode( '|', $extensions ) ] = $mime;
 			}
 		}
 

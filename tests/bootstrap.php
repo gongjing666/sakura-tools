@@ -68,14 +68,18 @@ if ( ! class_exists( 'WP_Error', false ) ) {
 		private $code;
 		/** @var string */
 		private $message;
+		/** @var mixed */
+		private $data;
 
 		/**
 		 * @param string $code    Error code.
 		 * @param string $message Error message.
+		 * @param mixed  $data    Optional error data.
 		 */
-		public function __construct( $code = '', $message = '' ) {
+		public function __construct( $code = '', $message = '', $data = null ) {
 			$this->code    = (string) $code;
 			$this->message = (string) $message;
+			$this->data    = $data;
 		}
 
 		/**
@@ -90,6 +94,13 @@ if ( ! class_exists( 'WP_Error', false ) ) {
 		 */
 		public function get_error_code() {
 			return $this->code;
+		}
+
+		/**
+		 * @return mixed
+		 */
+		public function get_error_data() {
+			return $this->data;
 		}
 	}
 }
@@ -1189,6 +1200,18 @@ if ( ! function_exists( 'sanitize_text_field' ) ) {
 	}
 }
 
+if ( ! function_exists( 'sanitize_textarea_field' ) ) {
+	/**
+	 * Minimal sanitize_textarea_field shim (keeps the same allowlist as text).
+	 *
+	 * @param string $value Value.
+	 * @return string
+	 */
+	function sanitize_textarea_field( $value ) {
+		return trim( wp_strip_all_tags( (string) $value ) );
+	}
+}
+
 if ( ! function_exists( 'wp_unslash' ) ) {
 	/**
 	 * Minimal wp_unslash shim.
@@ -2249,5 +2272,35 @@ if ( ! function_exists( 'get_terms' ) ) {
 if ( ! function_exists( 'dbDelta' ) ) {
 	function dbDelta( $queries = '' ) {
 		return array();
+	}
+}
+
+if ( ! function_exists( 'mysql2date' ) ) {
+	/**
+	 * Minimal mysql2date() shim for row formatting tests.
+	 *
+	 * @param string $format    Date format.
+	 * @param string $date      MySQL date.
+	 * @param bool   $translate Unused.
+	 * @return string
+	 */
+	function mysql2date( $format, $date, $translate = true ) {
+		unset( $translate );
+		$time = strtotime( (string) $date );
+
+		return false === $time ? '' : date( $format, $time );
+	}
+}
+
+if ( ! function_exists( 'wp_date' ) ) {
+	/**
+	 * Minimal wp_date() shim.
+	 *
+	 * @param string $format    Date format.
+	 * @param int    $timestamp Timestamp.
+	 * @return string
+	 */
+	function wp_date( $format, $timestamp = null ) {
+		return gmdate( $format, null === $timestamp ? time() : (int) $timestamp );
 	}
 }

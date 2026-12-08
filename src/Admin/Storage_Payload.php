@@ -648,7 +648,7 @@ final class Storage_Payload {
 				array(
 					'name'    => 'upload_concurrency',
 					'label'   => __( '云端传输并发数', 'sakura-imgopt' ),
-					'hint'    => __( '同一次上传里同时向云端传输的文件数，默认 1。调高会缩短多尺寸图片的等待时间，但更占 PHP 工作进程和带宽；服务器或 HTTP 传输环境不支持并行时会自动降级。', 'sakura-imgopt' )
+					'hint'    => __( '服务器 → 对象存储：同一次上传里同时向云端传输的文件数，默认 1。调高会缩短多尺寸图片的等待时间，但更占 PHP 工作进程和带宽；服务器或 HTTP 传输环境不支持并行时会自动降级。', 'sakura-imgopt' )
 						. ( $concurrency > 1 && ! $parallel
 							/* translators: %d: effective concurrency. */
 							? ' ' . sprintf( __( '当前环境不支持并行，实际使用 %d。', 'sakura-imgopt' ), $effective )

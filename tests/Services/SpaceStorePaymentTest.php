@@ -10,54 +10,15 @@
 declare(strict_types=1);
 
 use Nboke\UserFiles\Services\Space_Store;
-use Nboke\UserFiles\Space_Settings;
 use PHPUnit\Framework\TestCase;
 
 require_once dirname( __DIR__, 2 ) . '/src/UserFiles/Space_Settings.php';
 require_once dirname( __DIR__, 2 ) . '/src/UserFiles/Services/Space_Store.php';
 
 /**
- * Covers Space_Store::filter_payment_methods(), grant_ledger_fields() and the
- * order normaliser that feeds them.
+ * Covers grant_ledger_fields() and the order normaliser that feeds it.
  */
 final class SpaceStorePaymentTest extends TestCase {
-
-	/**
-	 * Only the synchronous balance channel is sold by default.
-	 *
-	 * @return void
-	 */
-	public function test_default_channel_list_is_balance_only(): void {
-		$store = new Space_Store();
-
-		$methods = $store->filter_payment_methods(
-			array(
-				'balance' => array( 'name' => '余额支付' ),
-				'alipay'  => array( 'name' => '支付宝' ),
-				'wechat'  => array( 'name' => '微信支付' ),
-			)
-		);
-
-		$this->assertSame( array( 'balance' ), array_keys( $methods ) );
-		$this->assertSame( '余额支付', $methods['balance']['name'] );
-	}
-
-	/**
-	 * An empty allow-list closes the cash checkout instead of silently opening it.
-	 *
-	 * @return void
-	 */
-	public function test_empty_allow_list_closes_the_cash_checkout(): void {
-		$store = new Space_Store();
-
-		$this->assertSame( array(), $store->filter_payment_methods( array() ) );
-		$this->assertSame(
-			array(),
-			$store->filter_payment_methods(
-				array( 'alipay' => array( 'name' => '支付宝' ) )
-			)
-		);
-	}
 
 	/**
 	 * A balance order is a purchase, not a points redemption.
@@ -219,28 +180,5 @@ final class SpaceStorePaymentTest extends TestCase {
 		);
 	}
 
-	/**
-	 * The stored allow-list feeds the checkout filter; the filter cannot widen it.
-	 *
-	 * @return void
-	 */
-	public function test_saved_allow_list_is_the_only_source(): void {
-		update_option( Space_Settings::OPTION, array( 'allowed_methods' => array( 'alipay' ) ) );
-		Space_Settings::flush();
 
-		try {
-			$store   = new Space_Store();
-			$methods = $store->filter_payment_methods(
-				array(
-					'balance' => array( 'name' => '余额支付' ),
-					'alipay'  => array( 'name' => '支付宝' ),
-				)
-			);
-
-			$this->assertSame( array( 'alipay' ), array_keys( $methods ) );
-		} finally {
-			update_option( Space_Settings::OPTION, array() );
-			Space_Settings::flush();
-		}
-	}
 }

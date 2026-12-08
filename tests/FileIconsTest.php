@@ -36,6 +36,7 @@ namespace Sakura\ImageOptimizer\Tests {
 				'audio',
 				'video',
 				'image',
+				'avif',
 				'photoshop',
 				'php',
 				'js',

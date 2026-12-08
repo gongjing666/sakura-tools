@@ -64,7 +64,17 @@ export default function App( { boot } ) {
 	} );
 
 	const gate = byId.space_gate && byId.space_gate.data ? byId.space_gate.data : {};
-	const shared = { rest, strings, onSections, onNotice };
+	const shared = {
+		rest,
+		strings,
+		look: ( boot.data && boot.data.mediaLook ) || null,
+		policy: ( boot.data && boot.data.mediaPolicy ) || null,
+		mediaStrings: ( boot.data && boot.data.mediaStrings ) || null,
+		expand: ( boot.data && boot.data.mediaExpand ) || null,
+		mediaIcons: ( boot.data && boot.data.mediaIcons ) || null,
+		onSections,
+		onNotice,
+	};
 
 	const renderCard = ( card ) => {
 		switch ( card.id ) {

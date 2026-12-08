@@ -1477,3 +1477,730 @@ REST 迁移后，页面配置里 8 个 camelCase nonce（`scan`/`test`/`page`/`p
 | 等待 0 秒 | 直接放行（true） |
 
 测试数据（gate-* 假行）已删除，选项已恢复默认。
+
+## 文件夹计数改为「含子文件夹」的递归数（2026-12-04，1.31.4-beta-91）
+
+用户反馈：管理员 yexu 的「嵌套1」里 1 个附件 + 子文件夹「嵌套2」（2 个附件 + 子文件夹「嵌套3」），根目录卡片却只显示「1 个文件」。用户同时问「是一开始就做不了详细计数，还是详细计数会严重影响数据库」。
+
+**都不是**：1.18.49 为了把「目录列表 + 计数」压成一条 SQL，`Folders::children_with_counts()` 只 `LEFT JOIN` 了按 `folder_id` 分组的子查询，天然只数直接子项；而同一份代码里的 `admin_tree()` 早就用「一次读树 + 一次分组计数 + PHP 自底向上累加」算出了递归 `total`。缺的是一次求和，不是索引。
+
+**定案**
+
+1. `children_with_counts()` 保留 `file_count`（直接子项）并新增 `file_total`（含所有后代）。SQL 变成 `children()` 一条 + 「该用户全部目录 LEFT JOIN 一次分组计数」一条，共 2 条，与层级深度无关。
+2. 求和在 `Folders::subtree_totals()` 里做，带 64 层上限与环保护——与 `breadcrumb()`、`admin_tree()` 的遍历用同一套护栏；父指针成环时返回有界结果而不是死循环。
+3. REST 两个出口（`sufm/v1/items`、编辑器选择器的 items）同时给出 `count` 与 `total`，`count` 语义不变，旧调用方不受影响。
+4. 界面显示改用 `total ?? count`：`List.jsx` 的行/卡片、`cabinet/index.jsx` 的非桌面文件夹条、`MediaPicker.jsx` 的树节点与文件夹行，以及后台媒体库侧栏 `assets/media-folders.js`（经典 JS，无需打包）。树节点来自 `admin_tree`，`total` 本来就有，所以选择器与侧栏只是换了取值，没有加查询。
+5. `admin_tree()` 的 `count`/`total` 语义不动：后台媒体库一直显示 `total`，前端现在与它一致。
+
+**代价**：`items` 的目录列表从 1 条 SQL 变 2 条（净增 1 条），返回行结构不变；默认上限每人 200 个文件夹，骨架读是 200 行整型，即便把上限开到 10000 也仍是 2 条查询，不会退化成 N+1。
+
+**验证**：新增 `tests/UserFilesSubtreeCountTest.php` 固化「嵌套1=5 / 嵌套2=4 / 嵌套3=2」、空目录、父指针成环、100 层链；实验站 `demo.example.com` 的真实结构（`嵌套1` 直属 1、`嵌套2` 直属 2、`嵌套3` 为空）用 `wp eval --skip-plugins` 只读调用新方法，得到 `count=1 total=3`、整次调用 2 条 SQL；再用打桩 `fetch` 的前台 bundle 渲染，卡片显示「嵌套1 · 3 个文件」「嵌套3 · 0 个文件」。
+
+## 文件夹计数物化（2026-12-04，1.31.4-beta-92，schema 1.10.0）
+
+按 [docs/plans/2026-12-04-folder-count-scaling.md](plans/2026-12-04-folder-count-scaling.md) 落地。触发点：单用户 20 万文件时目录浏览 56.8ms、100 万外推 280ms；后台媒体库一页 50 人 × 20 万 ≈ 2.7s；16 并发压测下当前方案 82ms/请求、物化计数 0.22ms。
+
+**表**：`sufm_folders` 加 `files_direct`、`files_total`（`int unsigned`，默认 0）。不新建表：每行 8 字节，目录列表一次查询直接带出。
+
+**维护**：新增 `Services/Folder_Counters`。所有可见性变化都计数：`Files::create()`、`move_locked()`、`claim_deleting()`、`set_lifecycle()`；`Uploader::discard_upload()` 回滚；`Media_Mover` 的首次纳管与跨用户转移；`Folders::move_locked()`（祖先链平移）与 `delete_locked()`（内容上提到父级）。`files_direct` 只数直接子项，`files_total` 含所有后代，且只把 `lifecycle='active'` 当可见。
+
+**读**：`children_with_counts()` 一条 `SELECT *, files_direct AS file_count, files_total AS file_total`；`admin_tree()` 不再按本页所有用户做 files 分组，只保留 `folder_id=0` 的未归类计数，并在缺 `sufm_usage` 行时按用户回落。
+
+**迁移与对账**：schema 1.10.0；`Schema::backfill_folder_counts(3)` 按 owner 分批，水位 `sufm_folder_counts_after`，分钟 tick 续跑；`Folder_Counters::sweep()` 每分钟修一个 owner（游标 `sufm_folder_sweep_cursor`，跑完一天后再来一轮）；`wp sufm recount [--owner|--all] [--dry-run]` 可现场核对。
+
+**代价**：写多 ≤9 行 UPDATE（实测 0.207ms）；回填 1 万目录 / 20 万文件 165.6ms/owner；`recount` 的差量算法抽成纯函数 `plan_recount()`，有单测（`tests/UserFilesFolderCountersTest.php`）。
+
+## 移除 FileBird 兼容层（2026-12-04，1.31.4-beta-93）
+
+用户确认「FileBird 早就切割了」，要求清掉残留。本次删除：
+
+1. `wp sufm import-filebird` 一次性迁移命令，以及 `.pot` 中两条对应文案。还没迁移过 FileBird 的站点此后没有内置导入通道——这是用户明确选择的兼容性取舍。
+2. 媒体库第三方接管开关：`sufm_media_folders_takeover` 过滤器，以及隐藏 `#filebird-root` / `.fbv-filter` / `#filebird-folder-tree` 的 CSS。`sufm-tree-active` 类保留，它是本插件面板布局的锚点。
+3. 代码注释里的 FileBird 表述改成中性描述。
+
+`DECISIONS.md` 旧条目与 `readme.txt` 历史 changelog 保留原文，不回写发布历史。
+
+## 文件夹字节合计（2026-12-04，1.31.4-beta-94，schema 1.11.0）
+
+列表模式里文件夹的「文件大小」之前是 `—`。按文件数的同一套物化方案补齐：
+
+- **表**：`sufm_folders` 加 `bytes_direct`、`bytes_total`（`bigint unsigned`）。口径与文件行一致：只算 `lifecycle='active'`，取 `charged_bytes`。
+- **维护**：`Folder_Counters` 的每个入口同时带字节增量：新建 / 移动 / 认领删除 / 生命周期切换 / 媒体库纳管与跨用户转移 / 文件夹移动与删除；`Sync_Service` 重算账本字节时按 `delta` 调 `bytes_changed()`。
+- **读**：`items` 与选择器的文件夹负载新增 `bytes`（= `bytes_total`）；列表大小列与网格副标题直接渲染。
+- **迁移**：schema 1.11.0，复用同一水位 `sufm_folder_counts_after`，回填时数量和字节一起重算；未完成时读路径继续回落旧算法（字节显示 0/—）。
+- **对账**：`plan_recount()` 扩展为四元组（直接数量、子树数量、直接字节、子树字节），单测覆盖数量漂移、字节漂移与混合场景。
+
+## 编辑页文件空间改为左侧固定面板（2026-12-04，1.31.4-beta-95）
+
+编辑页（子比 `/newposts`）的文件空间从「参数区顶部卡片 + 写作区左侧挤出的浮层」改为：
+
+- **打开即焦点模式**：面板 `position: fixed` 固定在内容左缘（宽度 `34vw`，夹在 380–520px），写作区 `margin-left` 让出面板宽度 + 16px、`margin-right` 清掉主题为参数区预留的 326px；参数区 `.sidebar` 隐藏。关闭时恢复三者的原值。
+- **不再自动展开**：只有点参数区顶部的开关才打开（自动展开会一进编辑页就藏掉参数区）。
+- **挂到 `body`**：主题对 `main`/`.content-wrap` 可能加 transform（会让 fixed 退化成相对宿主），body 是唯一安全宿主。
+- **移动端/窄屏禁用**：原有 `wp_is_mobile()` 服务端门保留，JS 下限仍是 1360px，另加 CSS `max-width:1359px` 兜底隐藏触发卡与面板。
+- 面板内容、文件操作、插入正文全部复用原实现，没有改 React 与管理器逻辑。
+
+## 编辑页改用用户中心 React 文件柜（2026-12-04，1.31.4-beta-97）
+
+- **editor surface**：`assets/frontend/userfiles.js` 增加 `surface=editor`（视图根节点 `data-sufm-surface="editor"`），与前台共用同一个 `Cabinet`；完整 PC（容量条/扩容/容量详情/删除申请页签），不再走紧凑布局。
+- **样式只留外壳**：卡片内容用 `assets/userfiles.css`，`assets/editor-panel.css` 只负责固定定位、关闭按钮、侧栏入口卡与移动端隐藏；桌面布局不再复制/反转。删除不再引用的 `assets/editor-picker.css` 与 `assets/editor-picker-manager.js`。
+- **整块布局**：打开时 `main`/`.content-wrap` 取消主题内容宽度、用视口减 32px 居中；面板 55%（上限 1030px），写作区 45%；面板 `fixed`，高度按写作卡片高度、超出视口时对齐到折叠线；关闭恢复主题宽度与参数区。
+- **插入**：双击文件或批量「插入到正文」派发 `sufm:editor-insert`，`assets/editor-picker.js` 仍负责 TinyMCE 插入；React 不再导航到文件页。
+- **移动端**：`wp_is_mobile()` 服务端门、JS 1360px 下限与 CSS `max-width:1359px` 三层兜底。
+
+## 编辑页面板滚动与超宽屏修正（2026-12-04，1.31.4-beta-98）
+
+- **滚动不再放大卡片**：`dock()` 以前每次滚动把高度重算成「视口到底」，卡片会从 822 涨到 992；现在只允许在 `top + height` 超出视口时缩到折叠线，宽度完全不参与滚动重算。
+- **超宽屏不再拉伸写作区**：写作区上限 `WRITING_MAX = 900px`；超过时整块宽度改为 `面板 + 16 + 900` 并居中（2560 下左右各 307px，1999 下各 26/27px），面板仍是 55% 且封顶 1030。
+- 关闭后主题宽度、参数区、`margin-right:326px` 恢复不变。
+
+## 写作区上限改为原页面宽度（2026-12-04，1.31.4-beta-99）
+
+- 去掉硬编码的 900px：打开前先量 `.content-layout` 的实际宽度（demo 主题设置下是 1044px），存进 `saved.writing`；展开后 `writing = min(可用宽度 - 面板 - 间距, 原宽度)`。
+- 结果：1440 下 618（空间不够，只变窄）；1999 下 921（仍小于原宽）；2560 下 1044（正好等于原宽），整块总宽 2090、左右各 235 居中。
+- 文字说明：写作区不再被固定值一口咬死，始终以用户主题原本的写作列宽为上限。
+
+## 长文底部卡片收边（2026-12-04，1.31.4-beta-100）
+
+- `dock()` 不再只按视口算高度：`top = max(headerOffset, card.top)`，`bottom = min(viewport, card.bottom - 8)`，`height = max(320, bottom - top)`。
+- 效果（?edit=198，1440×900）：页面顶部 88..900；滚到中部 84..860（写作区底 868）；滚到底部 84..690（写作区底 698），页脚 718..900 完整露出。
+- 卡片宽度不参与滚动重算，滚动过程中保持 774/1030；关闭恢复不变。
+
+## 写作区尺寸变化时卡片跟随（2026-12-04，1.31.4-beta-101）
+
+- 编辑页移除特色图、切换主题块或 TinyMCE 高度变化时，不会触发 scroll/resize，旧逻辑下卡片高度停在旧值。
+- `open()` 时对 `.editor-main-box` 挂 `ResizeObserver`，面板打开期间尺寸一变就在下一帧执行 `dock()`；关闭时断开。
+- 实测（1600×1000，?edit=198）：移除特色图后写作区 1030→850，卡片 912→842（88..930，底边比写作区 938 高 8px），页脚 958 起完整露出，宽度 862 不变。
+
+## 主题弹窗时文件面板退层（2026-12-04，1.31.4-beta-102）
+
+- 主题附件选择弹窗是 `.modal`：弹窗 1051、背景 1040，并给 `<body>` 加 `modal-open`；文件面板 9990 会盖住它。
+- `editor-panel.css` 增加 `body.modal-open #sufm-picker { z-index: 1030; }`，让面板退到主题背景之下；关闭弹窗后 body 类移除，面板自动回到 9990。
+- 实测 1600×1000：打开特色图相机弹窗后面板 1030、弹窗 1051 完整可点；关闭后恢复 9990。
+
+## 编辑页文件插入（2026-12-04，1.31.4-beta-104）
+
+- 取消「单击选中、双击插入」：单击只选中，双击只预览；插入走右键、拖拽、多选。
+- 右键菜单按类型新增「插入正文」「设为/更换特色图」「设为/更换特色视频」「取消特色图/视频」；多选显示「插入选中的 N 项」，特色只允许单选，锁定文件禁用插入。
+- 插入格式沿用子比：图片每张一段、视频 DPlayer 块、其他与音频用下载框；多选按图片→视频→附件分组，组间空行。
+- 右键未选中文件先选中它；插入成功后清空选择（`sufm:editor-inserted`）。
+- 拖拽：React 柜体派发 `sufm:drag-files`，编辑页现有 dropzone 在落点插入；拖到文件夹仍是移动。
+- 特色图/视频不直接写 postmeta：重新初始化 `.featured-edit`（`featured-args` + `featuredEdit()`），复用主题预览与 `featured_data` 保存链路；取消走主题删除按钮。
+- 光标：面板 mousedown 时保存 TinyMCE bookmark，插入时优先恢复；没有书签才追加到正文末尾。
+- 预览：图片/视频用编辑页自带灯箱（Esc/关闭按钮），其他文件新标签打开。
+- 实测（1600×1000，?edit=198）：菜单、图片/视频/附件插入、多选 2 图、拖拽、光标插入、特色图设置/取消、特色视频设置、双击预览均通过，无 console/pageerror。
+
+## 双击只预览、视频关闭即停（2026-12-04，1.31.4-beta-105）
+
+- 删除 `editor-picker.js` 里遗留的 document 级 dblclick 插入监听：双击现在只走 React 的预览，不再同时插正文。
+- `closePreview()` 在隐藏前调用 `stopPreviewMedia()`：`pause()`、`removeAttribute('src')`、`load()`；切换下一张预览前也先停掉上一个媒体。
+- 实测（1600×1000，?edit=198）：双击图片正文 6011→6011、图片数 0→0，预览打开；视频预览 Esc 与关闭按钮后 `paused=true`、`src=null`；再次双击仍只预览。
+
+## 双击预览支持相册式切换（2026-12-04，1.31.4-beta-106）
+
+- React 双击时把当前列表的图片/视频按显示顺序传给 shell；预览底部显示文件名与「当前 / 总数」，首尾禁用对应箭头，单项隐藏箭头。
+- 切换方式：←/→ 方向键、屏幕左右按钮、横向 pointer 滑动（40px 阈值，捕获指针防止滑出丢事件）。
+- 每次切换先 `stopPreviewMedia()`（暂停、移除 src、load），所以视频被切走或关闭都不会继续出声。
+- 实测 15 项媒体：5/15 → 6/15 → 滑回 5/15；末项 next 禁用、首项 prev 禁用；视频切走后 `paused=true`、`src=null`。
+- 非媒体文件仍走新标签打开，不进相册。
+
+## 相册预览改为末尾懒加载（2026-12-04，1.31.4-beta-107）
+
+- 打开相册只使用当前已加载的媒体；不预读、不补拉整个目录。
+- 预览源带上 `folder` / `filter` / `search` / `next`；只有停在已加载最后一项再按 → 时，才请求 `sufm/v1/items`（`folder_id`、`type`、`search`、`per_page=40`、`cursor`）。
+- 每页客户端过滤图片/视频并去重追加；若一页没有媒体且还有 next，最多连续翻 3 页，避免一次点击扫全目录。
+- 加载中 next 禁用并脉动，计数显示「x / N · 加载中…」；加载完计数增长，可继续切换；cursor 为 0 时 next 禁用。
+- 实测：打开/普通切换 0 次 `items` 请求；末尾请求一次 `...cursor=123`，追加后 1/1 → 2/2。demo 根目录只有 15 个媒体、无第二页，增长用受控 cursor 页验证；真实接口同参数返回 200。
+
+## 编辑页批量上移到父目录（2026-12-04，1.31.4-beta-108）
+
+- 批量栏的 `up` 原来只写了 `if ('up' === action && isFront)`，编辑页 `surface=editor` 会直接跳过；右键单项不走这里，所以只有批量栏失效。
+- 去掉 `isFront` 限制，目标目录改成当前面包屑的上一级（不再固定根目录），文件/文件夹共用。
+- 实测（编辑页 嵌套1 → 嵌套2 → 嵌套3）：勾选文件 115 点「移到上一级」，文件从嵌套3消失、出现在父目录嵌套2，而不是根目录；随后用 API 恢复回嵌套3（folder_id=18 已核对）。
+
+## 待审核文件从普通列表隐藏（2026-12-04，1.31.4-beta-109）
+
+- 删除申请只写 `pending_request_id`，lifecycle 仍是 active，旧列表/计数把它当普通文件。
+- `Files::query()` 增加 `pending_request_id=0`；`Files::count()` 与 summary 的 files_total 同步过滤。删除申请页走 requests 表，不受影响。
+- 相册/插入基于列表数据，自动隐藏；撤回或管理员驳回落回 active 普通查询后恢复。
+- 实测文件 137：pending=254 时列表不显示；撤回后 pending=0、`items?folder_id=13` 重新返回 137；重新提交生成 #254 后再次隐藏。
+
+## 移动弹窗展示完整目录树（2026-12-04，1.31.4-beta-109）
+
+- `loadTree()` 返回的是嵌套树，`MoveDialog` 只 map 了根节点；现在先扁平化并带 depth，子目录按缩进显示。
+- `openMove()` 用全量节点计算「选中文件夹及其后代」黑名单；`openMoveFolder()` 排除自身子树。
+- 弹窗宽度 560px，列表最大高度 `min(62vh, 460px)` 可滚动；长名称省略。
+- 实测：弹窗显示 嵌套1 / 嵌套2 / 嵌套3，padding-left 12/30/48；文件 126 选择「嵌套3」后确认落到 folder 18，再还原到根目录。
+
+## 预览滚轮切图并锁页面滚动（2026-12-04，1.31.4-beta-110）
+
+- 预览打开时在 document 捕获阶段监听 `wheel`，统一 `preventDefault()` + `stopPropagation()`，页面/写作区不会跟着滚。
+- deltaY 归一化（行/页模式换算像素），累积 40px 切一项；220ms 节流避免一次滚轮连跳多张；关闭/打开重置累积。
+- 首尾继续滚仍被拦截；切换仍走 `previewGo`，末尾可触发懒加载。
+- 实测（1440×900，先滚到 scrollY=250）：打开 1/4，滚轮下 2/4、上 1/4，scrollY 始终 250；到 4/4 继续滚仍 250；关闭后面板外空隙滚轮 250→420，页面滚动恢复。
+
+## 相册预览抽成共享脚本（2026-12-04，1.31.4-beta-111）
+
+- 新增 `assets/sufm-preview.js`，编辑页（Editor\Assets）与 `/user/files`（Frontend\Tab）加载同一份；样式放 `assets/userfiles.css` 的 `.sufm-preview*`。
+- React 柜体双击统一调用 `window.SUFMPreview.open({file,items,source,actions})`；用户中心 `actions=false`，编辑页 `actions=true`。
+- 编辑页预览底部动作：插入正文（`sufm:editor-insert`）、设为/更换特色图或特色视频（`sufm:editor-featured`），执行后关闭预览回到编辑器。
+- 预览保留滚轮/方向键/按钮/滑动切换、cursor 懒加载、视频切换与关闭暂停；旧编辑页引擎仅作脚本缺失时回落。
+- 实测：编辑页 1/4→2/4 滚轮、插入正文落图、更换特色图、视频设为特色视频；`/user/files` 同一预览 1/4→2/4、动作数 0、页面 scrollY 601 不变；关闭视频 paused=true、src=null。
+
+## 用户中心移动端预览验收（2026-12-05，1.31.4-beta-113）
+
+- 390×844 触屏：原生 `dblclick` 会在两次轻点后触发，不再自造 touch 双击（自造会和原生重复，且第二次 tap 的 click 会立刻关掉刚打开的层）。
+- 背景点击关闭加 350ms 保护：打开预览的那次 tap/click 不会把它关掉；之后点背景仍可关闭，按钮与 Esc 不受影响。
+- 实测：overlay 390×844、`document.scrollWidth=390`、图片 359px、动作按钮 0、1/4 滑动到 2/4、关闭恢复；截图 `mobile-front-preview.png`。
+
+## 移动端预览滑动修复（2026-12-05，1.31.4-beta-114）
+
+- 原 `.sufm-preview` 只有 `overscroll-behavior`，横向滑动会被浏览器判成滚动手势并触发 `pointercancel`，业务层收不到 `pointerup`；合成 PointerEvent 能过，真实触摸不过。
+- `.sufm-preview` 与 `.sufm-preview-body` 增加 `touch-action: none`，图片加 `-webkit-user-drag: none`。
+- CDP `Input.dispatchTouchEvent` 实测：320→140 左滑 1/4→2/4，140→320 右滑回 1/4；页面 `scrollY=0`、预览未关闭、关闭按钮可用。
+
+## 上传进度分阶段与云端状态（2026-12-05，1.31.4-beta-116~118）
+
+- 旧实现把 `xhr.upload` 的 0..1 直接铺满整条进度，请求体发完后就停在 100%，而 PHP 落盘、缩略图和 S3 回写还在继续；S3 回写失败时 HTTP 仍是 200（附件保留本地、同步状态 failed），队列只知道成功。
+- 前端进度：浏览器字节映射 2–55%；`upload.load`（请求体发完）进入 62%，定时器按指数逼近 94%（云端）/96%（本地）；响应返回后再到 100%。文案随阶段变化：`正在上传到服务器` → `正在写入云端` / `正在写入媒体库`，超过 16s/5s 提示较慢。
+- 服务端：`Client_Policy` 增加 `cloud {enabled,configured,active}`；`Uploader` 返回 `storage {mode,status,message}`，读取 S3 `Sync_Status` 的 synced/failed/pending/unknown 与错误原因。
+- 队列：云端成功显示「已写入云端并完成校验」；失败显示黄色警告「已保存到本地，云端回写失败：原因」，保留 7 秒；本地成功显示「已保存到本地媒体库」。S3 启用但未配置时提示配置不完整。
+- 实测（38,995,914 bytes 视频，CDP 限速 8MB/s）：上传 2→53%，云端 62→72%，完成「已写入云端并完成校验」；关闭 S3 后上传显示 2→54%，写入媒体库 62%，完成「已保存到本地媒体库」；无效 bucket 上传 1.9KB 文本显示警告并带 S3 原因。测试文件 192–196 已删除（purged）、S3 配置已恢复 `text-demo`。
+
+## 上传进度返回链安全审计（2026-12-05，1.31.4-beta-119）
+
+- 新增的 `storage` 只是上传成功后的展示元数据，没有新增 REST 路由、写操作或用户可控 ID；上传路由仍是 `POST /sufm/v1/uploads`，权限 `can_use_files()`（前台入口开启 + 本人文件能力），Cookie 认证走 WordPress REST nonce。
+- 浏览器上传进度只在前端计算，不发给服务端；服务端不读取、不信任客户端进度，无法借进度字段伪造上传结果。
+- `storage.mode/status` 是服务端固定枚举；失败原因原先可能带 S3 bucket/endpoint/object key/内部路径，现在改为分类文案（拒绝访问/桶不存在/连接失败/配额/通用失败），原始错误只留在管理员同步中心。
+- 前端 `storage.message`、`row.detail`、`row.error` 全部按 React 文本/属性渲染（`{label}`、`title`），柜体无 `dangerouslySetInnerHTML`/`innerHTML`/`insertAdjacentHTML`；消息长度前端截断 80 字符。
+- 反射验证：AccessDenied/NoSuchBucket/timeout/未知错误均返回分类文案，不含 `http` 或 bucket 名；IDOR/越权：附件 ID 来自本次上传结果，不接受请求参数。
+
+## 编辑页面板关闭按钮避让（2026-12-05，1.31.4-beta-120）
+
+- 关闭按钮固定为 30×30、`right:10px`；此前 `.sufm-tabs` 右端没有避让，删除申请页签 right=771 与关闭按钮 left=749 重叠 22px。
+- 编辑页专属：`.sufm-tabs` 增加 `padding-right:56px`（含 scroll padding），`.sufm-toolbar-view` 的右避让从 34px 提到 56px；不改用户中心。
+- 实测 1440（面板 774）与 1360（面板 730）：页签 right 733/689，关闭 left 749/705，间距均 16px；点击关闭 hidden=true、body 焦点类移除，重新打开正常。
+
+## 帖子编辑页复用与写作区优先布局（2026-12-05，1.31.4-beta-121~124）
+
+- `Context` 原本已识别 `forum_post_edit`，但个别 BBS 重写/缓存环境不暴露该 query var；新增 `/posts-edit/` 路径兜底（尊重 `$zib_bbs->posts_edit_rewrite_slug`），并在 `SUFM_EDITOR.screen` 暴露 `article|posts`。
+- 帖子页 focus：隐藏 `.sidebar` 参数区；把外层 `.container` 的 1400 限制/15px padding 和 `main` 宽度清掉，`.content-wrap` 以 `viewport - 2*EDGE` 居中；面板+写作区整体居中。
+- 帖子页写作区优先：先按原始写作宽度保留，再缩面板（下限 620）；1440 实测面板 620 + 写作 772，1920 面板 828 + 写作 1044；文章页逻辑不变（774 + 618）。
+- 面板 <700 加 `is-narrow`，解除共享 ≥1200 的 `flex-wrap:nowrap`，工具栏换行（新建文件夹不再被裁）。
+- 拖动插入失效的根因是 `.sufm-editor-drop` 样式在当前分支丢失（旧工作副本仍在）：补回 fixed 投放层、`dragover/drop` 高亮和深色/减动效规则；图片拖动后 TinyMCE 正文落 `<img>`。
+- 实测新帖 `/posts-edit/` 与临时帖子 `/posts-edit/264`（已删除）均可开面板、插入正文、设置特色图；关闭恢复主题 `.container/.content-wrap/.content-layout` 原始样式。
+
+## 后台媒体库选图器复用共享柜体（2026-12-05，1.31.4-beta-125）
+
+空间套餐图标（`files-zibll`）与奖池奖品图（`lottery-pools`）此前各用一份独立的 `MediaPicker`（812 行，自绘树/列表/分页，没有双击预览，按钮叫「插入」）。用户要求两处**直接复用文章编辑页的文件管理 React 卡片、双击预览与相册样式**，后台不要插入、只要选中，预览页的按钮改为「选中」。
+
+**定案**
+
+1. 选图器本体改为 `assets/ui/src/shared/cabinet/index.jsx` 的 `Cabinet surface="picker"`；两处后台页面直接渲染 `<Cabinet surface="picker">`，弹窗外壳、关闭与焦点循环由组件自己提供。`shared/MediaPicker.jsx` **彻底删除**，不保留第二个文件浏览器或包装层；用户中心、文章编辑页、帖子编辑页、后台两处从此是同一个组件的五个表面。
+2. 后台选中回填附件云地址（`Media_Controller::item()` 的 `insert`，即 S3 改写后的 URL）；列表缩略图用本地副本（`thumb`），`List.jsx` 改成 `file.thumb || file.url`，前台行为不变。
+3. `assets/sufm-preview.js` 按 `detail.mode` 出按钮：`editor` 保持「插入正文 / 特色图」，`picker` 只出「选中」并派发 `sufm:picker-select`；柜体监听后走 `onPick`。选图器预览只预览当前已加载页，不接跨页懒加载。
+4. `createMediaApi` 补齐柜体契约：`title→name`、`insert→url`、`size→bytes`、分页 `pages→next`、文件夹树与面包屑、附件 id 与台账 id 映射；删除同时支持文件与文件夹。
+5. `Media_Picker::strings()` 合并 `Tab::ui_strings()` 并覆盖「选中 / 删除」等后台语义；新增 `policy()` 让柜体的上传按钮与限额生效。两页 payload 的 `data.mediaPolicy` 下发。
+6. 资源只在两个页面加载：`Page_Assets` 入队 `userfiles.css` 与 `sufm-preview.js`；弹窗壳与「取消/选中」条样式放 `assets/ui/components.css`，旧 `.mp-*` 样式与独立选图实现一并删除。
+7. 窄屏：文件夹条限高滚动、底栏单行，390 下文件区从 86px 恢复到 278px；桌面 1180×820、5 列相册。
+8. `Media_Controller` 增加 `archive` 筛选（zip/rar/gzip/7z/tar），后台柜体的「压缩包」页签不再是空筛选。
+9. 右键菜单按 surface 生成：picker 的文件菜单首项是「选中」、不含「插入正文/特色图」；editor 仍含「插入正文/设为特色图」；用户中心无动作项。菜单宿主改为 `#sufm-picker-dialog`（picker）或 `#sufm-app`（前台/编辑页），修复了后台因找不到宿主而右键无菜单的问题。
+
+**验证**
+
+- demo（`1.31.4-beta-125`）：套餐页选图 → 相册网格（11 文件/3 文件夹）→ 双击视频预览（1/7，按钮「选中」）→ 选中回填 → 保存 → 刷新仍为所选 URL；奖池页选图 → 双击图片（3/7）→ 选中回填 `prize[image_url]` → 加草稿保存 → 刷新奖品行存在 → 删除测试奖品并保存清回。
+- 编辑页 `/newposts/?edit=198`：双击图片预览仍为「插入正文 / 更换特色图」，点插入后 TinyMCE 正文 6011→6279 且含 `data-edit-file-id="195"`，撤销后回到 6011。
+- 后台右键：套餐页与奖池页的文件菜单为「选中/打开/下载/复制链接/重命名/移动到/删除」，文件夹菜单与空白区菜单均可打开；「选中」实测回填并关闭弹窗。编辑页与帖子编辑页右键仍为「插入正文/设为特色图」，用户中心右键无动作项、预览 0 个动作按钮。
+- 1440/390 均无页面横溢、console 0 error/warning；`composer test` / `phpstan` / `lint:strict` / `lint:compat` 与 `npm run build` 全过。
+
+## 后台选图器补回容量并改为直删（2026-12-05，1.31.4-beta-126）
+
+用户反馈后台选图器把「申请删除 / 容量显示 / 扩容 / 容量详情」藏掉了，并要求说明后台直删是否会影响前台。
+
+**结论**：直删**不影响**前台。柜体一直按适配器分支：后台 `createMediaApi` 提供 `deleteFiles`，`useCabinet.deleteSelection()` 直接走 `POST media/delete`；前台 `createSufmApi` 没有该方法，继续提交删除申请。本次只补后台的确认弹窗与文案，前台的理由、引用确认、提交申请原样保留。
+
+**改动**
+
+1. 容量：新增 `media/summary` 与 `media/capacity`，由 `Media_Controller` 通过 `Controller::instance()` 复用同一份配额/明细序列化，绕过前台入口开关但保留 `upload_files` 门禁；适配器补 `summary()`/`capacity()`，工具栏恢复容量计、文件数、扩容、容量详情。扩容按钮打开 `zib_get_user_center_url('files')`，容量详情弹窗显示额度来源与到期。
+2. 文案隔离：payload 新增 `data.mediaStrings`（`Media_Picker::strings()`），picker 不再与页面文案共用 `strings`；删除、批量删除在后台是「删除」，前台仍是「申请删除」。
+3. 直删弹窗：`DeleteDialog` 增加 `direct` 模式（无理由、无引用勾选、无审核提示，按钮「删除」），仅 `surface=picker` 启用；批量栏删除标签改为读 `strings.batchDelete`，不再被静态「申请删除」覆盖。
+4. 窄屏：容量计独占一行、去掉胶囊外框，390 下文件区由 63px 恢复到 152px；容量详情文案与文件数在窄屏也显示。
+
+**验证**：后台摘要有 209 MB / 512 MB、90 个文件；容量详情显示 512 MB、208.8 MB 已用、303.2 MB 可用与 3 条来源；临时上传的 PNG 通过右键「删除」直删，请求 `POST media/delete` 200、列表移除并提示「已删除」；批量删除同样弹直删窗。前台用户中心与编辑页仍出现理由 textarea、引用 checkbox 和「提交申请」。1440/390 console 0 error/warning。
+
+## 壳内切页缺样式：柜体资产必须随壳预载（2026-12-05，1.31.4-beta-127）
+
+现象：从「文件空间 → 设置」等非媒体页点击「子比专属」，打开选图器是裸 DOM（无 `userfiles.css`），双击预览也没有灯箱脚本；整页刷新后恢复。用户问：不都是 React+REST，怎么还会出这种问题。
+
+**根因**：客户端路由只替换 React 内容，**不会重新执行 PHP 的 `wp_enqueue_*()`**。`Page_Assets` 之前只对 `files-zibll` / `lottery-pools` 两个初始页面 id 入队 `userfiles.css` 与 `sufm-preview.js`；直接进入这两页时资源在文档里，从别的页签切过来则不在。`admin-app.js` 能渲染柜体结构，但没有柜体样式，于是看起来像坏掉。页面 CSS 早已通过 `App_Manifest::styles()` 全量预载，这两个文件是漏掉的 document-level 资产。
+
+**定案**：`Page_Assets` 改为在 `App_Manifest::is_route( $page )` 为真时入队这两个资产，即所有壳路由预载、非壳页不加载；与「壳内切页不闪」的既有策略一致，新增壳路由无需再加白名单。代价是每个插件壳页多下载一份柜体样式和预览脚本，这是 SPA 的固定成本。
+
+**验证**：从 `files&t=settings` 点「子比专属」不刷新，文档里已有 `userfiles.css` / `sufm-preview.js`，选图器样式、右键、容量、预览正常；壳内切到 `lottery-pools` 同样；直接整页进入两页仍正常；console 无 404/错误。
+
+## 后台文件图标与前台统一（2026-12-05，1.31.4-beta-129）
+
+现象：后台选图器的视频/文档/压缩包等文件显示为文字色块，前台用户中心/编辑页显示 `assets/file-icons/*.svg`。用户问为什么后台图标是自建的、不跟前台统一。
+
+**根因两层**：
+
+1. 后台两页的 `<Cabinet>` 没传 `icons`；`FileMark` 的兜底是 `.sufm-type` 文字牌，不是第二套 SVG 资源。
+2. 只补 icons 还不够：`createMediaApi` 用 `item.title` 当文件名，而附件标题经常没有扩展名；`iconKey()` 先看扩展名再看 MIME，视频等 MIME 不在映射表里，仍会兜底。前台用的是带扩展名的 ledger 文件名。
+
+**定案**：`Media_Picker::icons()` 复用 `Tab::ui_icons()` 下发 `data.mediaIcons`，两页传给 Cabinet；`Media_Controller` 的 item 新增 `filename`（本地路径/云端 URL basename），适配器用它作为 `name`（UI 的 `displayName()` 会去掉扩展名）。图标资源仍只有 `assets/file-icons/` 一套，没有新增/复制 SVG。未知扩展 `iconUrl()` 返回空，`.sufm-type` 兜底保留；上传策略只允许图片/PDF/纯文本/ZIP/MP4/MP3，正常入口不会产生未知扩展。
+
+**验证**：后台 zibll/pools 与前台用户中心逐文件对比：视频→video.svg、文本→text.svg、压缩包→zip.svg、图片→缩略图，文字牌为 0；编辑页视频仍 video.svg。`iconKey('x.xyz')` 返回空、`iconUrl(...)` 返回空，兜底逻辑未动。
+
+## 允许文件类型扩到 2026 主流集合（2026-12-05，1.31.4-beta-132）
+
+用户反馈「上传与配额策略」的允许类型跟不上时代，尤其新视频容器没有覆盖。核对 [MDN 容器格式](https://developer.mozilla.org/en-US/docs/Web/Media/Guides/Formats/Containers)、[caniuse AVIF](https://caniuse.com/avif) / [HEIF](https://caniuse.com/heif) 和站点 WordPress 7.1.5 的 `wp_get_mime_types()` 后，扩为 **45 项 / 61 个扩展名 / 5 组**；默认开启 35 项，旧站已存的白名单不自动改，管理员保存后生效。
+
+**新增类型**
+
+- 图片：AVIF、HEIC、HEIF、TIFF、BMP、ICO（JPEG 同时接受 jpg/jpeg/jpe）。
+- 视频：WebM、MKV、MOV、OGV、AVI、MPEG、3GP、WMV、FLV（MP4 同时接受 m4v）；AV1/HEVC/ProRes 是编码而不是容器，已由 MP4/WebM/MKV/MOV 覆盖，不新增假的 `.av1` 扩展名。
+- 音频：FLAC、OGG/Opus、WAV、AAC、WMA、MKA（MP3 同时接受 m4a/m4b，WordPress 将 m4a 归到 `audio/mpeg`）。
+- 文档：DOC、DOCX、XLS、XLSX、PPT、PPTX、ODT、ODS、ODP、RTF、CSV。
+- 压缩包：7Z、RAR、TAR、GZ。
+
+**没有纳入**：JPEG XL（WordPress 无 MIME 映射，浏览器支持仍分裂）、SVG/HTML/JS/PHP（`Settings::is_allowed_type()` 明确拦截）、PSD（WP 返回 `application/octet-stream`，放行等于打开任意二进制）、TS/M2TS 与 raw Opus/AIFF（WP 7.1.5 无核心 MIME）。这符合「服务端能可靠识别才放开」的边界。
+
+**单一来源**：MIME→扩展名表、标签、默认集合、分组全部在 `Settings`（`MIME_EXTENSIONS` / `type_labels()` / `DEFAULT_ALLOWED_TYPES` / `type_group()`）。`Client_Policy::extensions_for()` 与 `Uploader::mime_map()` 直接从它派生；`Settings_Cards` 把 `group` 下发给策略卡，React 按 图片/视频/音频/文档/压缩包 分组渲染。一个 MIME 可以有多个扩展名，之前的单扩展名映射已删除。
+
+**图标**：AVIF 补了 `assets/file-icons/avif.svg`（vscode-icons，MIT）；其余新格式复用已有类别图标（video/audio/image/word/excel/powerpoint/zip/csv/text），没有为每个容器复制一张品牌 logo。61 个扩展名逐一跑 `iconKey()`，0 缺失；未知扩展仍回落到文字 chip。
+
+**验证**：demo 设置页 45 个复选框、5 组，保存 44 项（BMP 故意留空）后刷新保持；上传 WebM/MKV/FLAC 均 200，AVIF 200 但被既有图片管线转成 WebP；BMP 与 SVG 均 415；文件柜里 WebM/MKV 显示 video.svg、FLAC 显示 audio.svg。390 宽无横向溢出（类型区 322px、2 列），1440 用 3 列。`composer test` 1131 通过、PHPStan/PHPCS/PHPCompatibility 与 build 全过。
+
+## 子比上传权限并入插件卡片（2026-12-05，1.31.4-beta-133）
+
+用户要求把子比「功能权限 / 上传权限」收进插件「上传与配额策略」，启用子比时显示，保存一次同时写两边；子比专属项由插件保存覆盖主题，并把插件更宽的允许类型自动转成主题认可的格式。
+
+**纳入范围**：默认角色/管理员两档的图片、视频、其他文件大小（MB），图片批量上限，以及「文件柜也遵守子比角色大小」开关。主题的自定义角色大小行保留不动；格式规则只做一套全局规则（`type=all`），因为插件允许类型是全局的。主题频率沿用原来的「主题上传限制」字段并继续回写。
+
+**格式转换**：`Zibll_Upload_Compat::format_rows()` 从 `Settings::extensions_map()` 生成 `扩展名=MIME` 的 allow，并把 WordPress 核心 MIME 里插件不允许的类型生成 prohibit；`image/svg+xml`、HTML、JS、PHP 额外显式写进 prohibit，即使第三方把它们加进 upload_mimes 也优先禁止。保存后主题的旧 `upload_file_mimes`（包括管理员 SVG 例外）被整体替换。
+
+**安全边界**：插件柜体仍先走自己的 `Settings::is_allowed_type()`；主题格式规则只是外层收紧，不允许扩大插件。主题对同一角色取「默认值 + 符合条件的角色值」的最大值，所以管理员填得比默认小不会降低上限，界面已写明。
+
+**跟随大小**：`Settings.zibll_follow_sizes` 默认 true。开启时 `Uploader` 取 `min(插件 max_file_bytes, 子比角色类型上限)`，超限返回 413 并保留服务端具体原因（例如「子比主题限制该类型最大 5 MB」）；关闭时只把大小写进主题，文件柜仍按插件上限。
+
+**代码**：`src/UserFiles/Services/Zibll_Upload_Compat.php` 负责读/写/格式转换/角色上限；`Settings_Cards` 负责卡片的 zibll 数据和保存顺序；`Uploader` 增加 413 检查与主题格式/大小错误映射；`policy.jsx` + `files.css` 渲染兼容区。
+
+**验证**：demo 保存 5/31/32、21/2049/2050、批量 8 后主题 `zibll_options` 同步、刷新回显；格式函数在管理员侧 SVG/BMP/PHP 拒绝、WebM/AVIF 通过；跟随开启时 5.8MB 图 413 且提示具体上限，关闭后同文件 200（随后删除）；演示值已恢复 3/30/30、20/2048/2048、批量 6，follow=true。
+
+## 文件柜删除弹窗：右键遵循多选 + 列表间距（2026-12-05，1.31.4-beta-134）
+
+问题：前台用户中心 Ctrl/Shift 多选 8 个文件后右键「申请删除」，弹窗只列鼠标所在 1 个；后台选图器同样。根因是 `fileMenu`/`folderMenu` 的删除动作无条件 `selectOnly(id)` 并固定 `count:1`。
+
+修复：新增 `openDelete(kind,id)`：目标已在当前选择中时保留 `state.selection + state.folderSelection`，否则才单选；弹窗的 `deleteItems()` 本来就按选择集合取名称，因此数据和最终 `deleteSelection()` 自动一致。批量栏路径未改。
+
+样式：`.sufm-detail-list` 增加 220px 最大高度、纵向滚动、10px 行内边距、1.6 行高、长名称 `overflow-wrap:anywhere`；新增 `.sufm-detail-summary` 显示「待删除内容 / 共 N 项」。1440 实测弹窗 440px、列表 396px、8 项滚动；390 实测弹窗 366px、列表 330px，均无横向溢出。
+
+验证：前台 8 项右键列出 8 项；未选项右键回落 1 项；文件+文件夹混合多选列出 4 项；后台上传 3 个测试文件后多选直删，列表 14→11、弹窗关闭、提示「已删除」，测试文件已删。
+
+## 两处图片选图器加页面级 MIME 保险（2026-12-05，1.31.4-beta-135）
+
+空间套餐图标（`zibll/plans.jsx`）与奖池奖品图（`lottery-pools/app.jsx`）都只需要图片，但共享 Cabinet 原本对任何 MIME 都显示右键「选中」，底部按钮也会亮。
+
+给 Cabinet 增加页面级 `pickMimePrefixes` prop：两个页面传 `['image/']`；共享默认 `null`，不限制。`pickedFiles`、`pick()`、右键 `pick` 项都走同一个 `isPickable()`，因此非图片（视频/文档/音频/压缩包）即使被 Ctrl 选中，也不会进入回传，底部按钮保持禁用，右键菜单不出现「选中」。混合选择时只回传图片，避免把图片和视频一起写入。
+
+验证：空间套餐页选视频后按钮禁用、右键菜单无「选中」；再 Ctrl 加选 webp 后按钮启用，右键菜单有「选中」，回填 URL 为 `.webp`。奖池页同样操作通过，回填 `prize[image_url]`。其余 surface 没有传该 prop，行为不变。
+
+没有把 MIME 判断写进共享组件或按 URL/页面路径分支；未来需要文档/视频的页面传自己的前缀即可。
+
+## 抽奖前台：展示与抽奖同源，结算前不剧透（2026-12-06，1.31.4-beta-146）
+
+用户反馈三件事：大转盘指针停在「谢谢参与」但实际中了余额红包；转盘/刮刮乐的「今日免费机会」抽完不减少，只有顶部「当前玩法剩余」在变；中奖记录在结算弹窗出现前就露出奖品。
+
+**指针错位**：后台已把三个玩法收进一张共享奖池，按 `pool_items.audience` 区分 wheel/scratch；抽奖快照也从共享奖池生成。但 `Prizes::active()` 仍读旧的分游戏奖池，前台转盘渲染的是一套奖品，抽奖结果却是另一套；中奖的 `catalog_id` 不在转盘里，前端按名字也找不到，最后回落到索引 0，于是永远停在「谢谢参与」。修复是让 `active()` 先读共享奖池并按 `audience` 过滤，共享池为空时才回落到旧分游戏池；新增的 `LotteryRepositoriesTest` 同时覆盖共享读与回落。原则：**前台展示必须与抽奖读同一条共享奖池（抽奖快照由它生成）**，不要再从 `p.game='wheel'/'scratch'` 直接读旧池。
+
+**免费次数不刷新**：卡片里的 `cost_notes` 原本是服务端渲染的静态文案，抽奖后只更新了 `usages` 数字，没重算文案；旧前端是在 draw 回包里带 `usage` 再改写 DOM。现在 draw 响应增加 `cost_notes`（用抽奖后的 `usages` 重算），React 的 `applyDraw()` 合并进 state，卡片文案、顶部剩余、`data-free-left-value` 一起更新；`State::cost_notes()` 因此改为 public。
+
+**提前剧透**：`applyDraw()` 原来立刻把 `record` 插进「我的中奖记录」并把顶部资产更新到「扣费 + 奖品」的最终值，动画还没停、弹窗还没开，积分/余额和奖品名已经露了。现在 draw 响应除了最终 `assets` 还带一个 `assets_at_cost`（服务端在扣费后、发奖前取的真实快照）：`applyDraw()` 只先应用这份扣费快照，顶部立刻显示消费后的积分/余额；`animationDone()`（转盘停稳 / 刮刮乐揭晓 / 跳过动画）再把最终 `assets` 和 `record` 同一次提交，顶部与「我的中奖记录」一起刷新。剩余次数、免费文案不涉及奖品，仍即时更新；重复回放按 `record.id` 去重。回放响应没有 `assets_at_cost` 时，顶部保持原值，等弹窗出现再应用最终资产。
+
+验证：demo 前台 5 个转盘扇区与共享池一致；两次转盘分别中 `余额红包`（`catalog_id=22`）与 `谢谢参与（积分 10）`（`21`），`data-turn` 反算索引分别为 1 / 0，与中奖目录一致，指针截图落在对应扇区；`cost_notes` 同步刷新。付费抽奖实测（成本 10 积分、奖品 10 积分）：动画期间顶部 `898 → 888`、记录仍是 `68`；`result_open` 时顶部回到 `898`、记录同时变为 `69` 且弹窗打开，`assets_at_cost` 与最终 `assets` 均由服务端下发。`composer test` 1156 通过，PHPStan/PHPCS/PHPCompatibility、`node --check` 全过。
+
+## 骰子棋子动画：Web Animations 必须带当前 transform（2026-12-06，1.31.4-beta-146）
+
+用户反馈大富翁骰子的棋子动画「非常诡异」，并明确要求后台「活动与规则 → 玩法动画设置」里的每个值都要和前台一一对应。
+
+**根因**：从旧 `lottery.js` 迁到 React 时，`animateTokenStep()` 的 keyframes 从 `current + ' translate3d(dx,dy,0)'` 退化成裸的 `translate3d(dx,dy,0)`。Web Animations 默认 `composite:replace`，动画一开始就覆盖了棋子的内联 `transform`，于是**每一步都先跳到棋盘左上角，再飞向目标格**；实测 trace 里 token 的 x 出现负值（-173px），keyframes 第一帧是 `translate3d(0,0,0)`。修复为每一帧都拼上 `token.style.transform || 'translate3d(0,0,0)'`，并把旧实现的 0.5 / 0.86 回弹帧、teleport 渐隐帧一并还原。
+
+**设置对齐**：顺带补齐三处「后台有字段、前台没消费」的漂移：`diceJumpStyle='none'` 现在和旧版一样跳过棋子补间（仍保留骰子滚动与最终落点）；`diceMinStepDuration` 进入 `stepDuration` 的下限计算；`fallbackTimeout` 用于轮盘、刮刮乐和骰子的兜底定时器，不再硬编码 +1200/+300。`scratchStyle='none'` 也改为立即揭晓，不再走淡出。
+
+**终点**：`Settlement_Service` 的 board 结果补了 `reached_end`，`DicePanel` 先停在落点格展示结算弹窗，380ms 后再用 teleport 回起点；之前缺这个字段导致落点直接被 `final_position=0` 覆盖，看起来像瞬移。
+
+验证：修复前首帧 keyframes `translate3d(0px,0px,0px)`，token x 最小 -173px；修复后首帧为 `translate3d(615.5px,239.2px,0px) translate3d(0,0,0)`，token 全程在棋盘内，落点/回起点按 `reached_end` 先展示后回退。后台把「骰子跳动样式」改为「无动画」保存后，draw 期间 token 动画数为 0；恢复「轻跳」后 draw 1.6s 正常开弹窗。`composer test` 1156 通过，PHPStan/PHPCS/PHPCompatibility、`node --check` 全过。
+
+## 前台骰子改 3D 立方体、概率卡两列（2026-12-06，1.31.4-beta-147）
+
+用户要求「实时有效概率」只展示幸运大转盘/刮刮乐两列（大富翁没有可展示的概率），并嫌原来的骰子只是一个数字方块、动画太素。
+
+**概率卡**：`State::probabilities()` 本来就只产出 wheel/scratch，三列是 CSS 写死的；`app.jsx` 再显式过滤 wheel/scratch，CSS 改成 `repeat(2,minmax(0,1fr))`，≤700px 单列。1440 实测两列各 651px、390 实测 336px 单列，`scrollWidth == innerWidth`。
+
+**骰子**：参考纯 CSS 3D 骰子方案（[react-roll-the-dice](https://socket.dev/npm/package/react-roll-the-dice)、[FSCSS 3D cube](https://dev.to/fscss/pure-css-3d-dice-cube-module-fscss-34gg#comments#1)、[CSS3 & Flexbox pips](https://codepen.io/shug0/pen/XJJGeW/right#1)）后**没有引入 Three.js/Three 依赖**（为一个骰子增加数百 KB 不划算），而是在 `dice.jsx` 里手写 6 面 CSS 立方体：3×3 pip 网格、象牙渐变、内阴影/高光、地面投影、`perspective + preserve-3d`。JS 只负责把最终点数映射到面朝向，并用 Web Animations 做一次带额外整圈的翻滚，时长直接用后台「骰子滚动时长」；最终落在 `dice` 点数对应的面。`animation.enabled`/减少动态效果时直接显示结果；`diceJumpStyle='none'` 仍按旧版只跳过棋子补间。
+
+**验证**：强制 1–6 六个面逐一截图，pip 数分别 1/2/3/4/5/6，无错位；真实抽奖 dice=2 最终停在 2 点，`aria-label="骰子：2"`，翻滚中 `getAnimations()` 为 1、结束后为 0。1440/390 均无横向溢出。`composer test` 1156 通过，PHPStan/PHPCS/PHPCompatibility、`node --check`、`git diff --check` 全过。
+
+## 棋盘移动/传送触发落点格效果（2026-12-06，1.31.4-beta-148）
+
+用户实测：从起点掷出 4，落在第 4 格「前进 2 格」，棋子走到第 6 格「红包 0.20」，但结算发的是「谢谢参与」，0.20 元没到账。
+
+**根因**：`Board_Simulator::resolve_effects()` 沿用旧插件「移动不触发目标格」的 one-hop 设计，处理完 move/teleport 就 `break`，所以只记录了第 4 格的 move 事件；第 6 格的 `reward_balance` 从未进入事件链。`Settlement_Service::settle_dice()` 的奖励循环只扫事件，自然拿到 `none`，尽管 `final_position` 已经是 6。
+
+**定案**：move/teleport 后不再 `break`，改为 `continue` 处理落点格；`visited` 与 `EVENT_CEILING`/`MAX_EVENTS` 继续负责环路与长链保护。旧插件「不触发」的行为被用户明确否决；现在落点奖励（以及连续移动/传送）会按事件链结算。
+
+**验证**：demo 实际 24 格棋盘，`move(0,4)` → `resolve_effects(4)` 返回 `events=[move(4,前进 2 格), reward_balance(6,红包 0.20)]`，`final_position=6`；测试改名为 `test_effects_trigger_the_move_destination` 并新增 `test_effects_stop_on_a_cycle`；`composer test` 1157 通过，PHPStan/PHPCS 全过。历史请求 84 已按旧逻辑结算，不会自动回填。
+
+## 优惠码类奖品从主题 password 发码（2026-12-06，1.31.4-beta-149）
+
+用户测试刮刮乐时出现一条「主题卡密库存分配失败」的失败记录（请求 48，`fda4039f…`，成本 0，未扣费）。排查发现：命中的是 `coupon`（优惠码）类奖品，而子比主题把优惠码存在 `wp_zibpay_card_password.password`，`card` 字段本来就是空的；`assign_card()` 却和 `zib_card_pass` 共用 `empty($card->card)` 校验，于是 `card` 为空直接报错。事务回滚后优惠码库存没有被消耗，但那一次没有发奖。
+
+**定案**：`coupon` 与 `zib_card_pass` 分开校验/发码——优惠码要求 `password` 非空，返回 `status=coupon_ready`，payload 提供 `coupon_code`（同时补 `code`/`password` 兼容旧读法）、`card_name`、`discount`、`expire_time`；卡密仍要求 `card` 非空、`status=card_ready`。`enrich_items()` 也把优惠码纳入主题库存计数，避免发完还继续命中。
+
+验证：demo 真实优惠码行在事务内走 `assign_card()`，返回 `coupon_ready`、`coupon_code=JSEthHpD`、`card_name=抽奖大促`、`discount={multiply,0.85}`，随后 ROLLBACK，优惠码行恢复为未领取；新增 `test_coupon_award_uses_theme_password`。`composer test` 1158 通过，PHPStan/PHPCS/PHPCompatibility 全过。历史失败记录 48 不回填；后续优惠码会显示可复制的优惠码而不是「分配失败」。
+
+## 前台三玩法统一「左舞台 / 右信息」+ 纯 CSS 骰子（2026-12-06，1.31.4-beta-150）
+
+用户要求三个玩法都沿用幸运大转盘的布局：左边放轮盘/刮刮卡/棋盘，右边统一放玩法名、说明、消耗与主按钮；骰子不要现成库，自己设计 CSS 动画，颜色要和子比主题（页面橙/朱砂令牌）高耦合。
+
+**布局**：新增 `.sakura-lottery-game-layout`（`minmax(0,1.12fr) / minmax(320px,.88fr)`）与 `.sakura-lottery-game-stage`。转盘保留 `.sakura-lottery-wheel-stage`；刮刮乐改为左 `.sakura-lottery-scratch-stage`（卡片限宽 520px）、右 `.sakura-lottery-game-side`；骰子改为左 `.sakura-lottery-board-stage`、右 `.sakura-lottery-game-side`。右侧统一顺序：eyebrow/标题/说明 → `CostNote` → 主按钮 → 各玩法附加信息（转盘奖池、刮刮乐剩余/可能奖品/直接揭晓、骰子位置/圈数/棋盘/骰子）。≤1180px 单列，≤700px 收紧 stage padding；1440 下三页均为 767/603 两列，390 下单列且无横向溢出。
+
+**骰子**：不再用 Web Animations 生成关键帧，改为 CSS `@keyframes sakura-lottery-die-tumble`（720°/1080°/360° 结束回零，`both` 保持），时长由后台「骰子滚动时长」写入 `--sakura-lottery-die-duration`；内层立方体只负责中奖面的朝向。颜色全部取自页面已有令牌：`--sakura-lottery-orange` 做 pips/描边/地面投影，象牙底保留；减少动态效果或关闭动画时直接显示结果。
+
+**顺带修复**：CSS 里上次追加时留下了字面量 `\n`，使下一条选择器被解析成 `n .sakura-lottery-game-layout`（以及页面宽度规则也失效）。改成真实换行后布局规则才生效。
+
+验证：1440 三玩法均为左舞台/右信息两列；390 单列、`scrollWidth==innerWidth`；骰子实测 `getComputedStyle(tumbler).animationName=sakura-lottery-die-tumble`、时长 0.9s、结束 `none`、结果面 2 点且 aria 标签一致，过程中无 Web Animations 动画。`composer test` 1158 通过，PHPStan/PHPCS/PHPCompatibility、`node --check` 全过。
+
+## 前台右栏收窄，骰子状态与骰子并排（2026-12-06，1.31.4-beta-151）
+
+上一版统一成「左舞台 / 右信息」后右栏 603px，用户觉得太空，尤其骰子右侧只有三行状态和一颗骰子。按玩法分别收窄：转盘 400px、刮刮乐 360px、骰子 340px（`--sakura-lottery-side-width`），左侧舞台随之变宽；侧栏 padding 30/34 收到 28/24，≤700px 20/16。
+
+骰子信息区改成 2 列 3 行的 grid：左列「当前位置 / 已完成圈数 / 当前棋盘」，右列骰子跨 3 行（112px，移动端 88px），不再把骰子单独堆在状态下面。实测 1440：转盘 970/400、刮刮乐 1010/360、骰子 1030/340；骰子面板高度 610 → 509，三行状态各 53px、骰子与三行垂直居中；390 单列、`scrollWidth==innerWidth`，骰子 88px，无溢出。
+
+验证：三玩法 1440/390 截图通过，console 0 error；`composer test` 1158 通过，PHPStan/PHPCS/PHPCompatibility、`node --check` 全过。
+
+## 用户中心抽奖入口收敛为一个「抽奖中心」页签（2026-12-06，1.31.4-beta-152）
+
+生产旧插件在子比用户中心「我的服务」里加两个按钮（抽奖记录 / 我的奖品），各自开一个 tab，两份列表的查询与行样式几乎重复。本次按用户要求收敛为一个入口：`Zibll\Lottery\Frontend\Center` 用 `zib_user_center_page_sidebar_button_1_args` 加一个「抽奖中心」按钮，用 `user_ctnter_main_tabs_array` + `main_user_tab_content_lottery` 加一个 `lottery` tab；tab 内部只保留「全部记录 / 中奖记录」两个视图，共用一份行渲染。
+
+**为什么仍用 PHP 首屏 + 小 JS，而不是 React 岛**：这个页签的内容是只读列表加一个领取表单，不需要动画或复杂状态；PHP 首屏能直接输出两份第一页，不会出现骨架屏，也不依赖前端渲染成功。主题的用户中心 tab 在首次点击时用 AJAX 拉整页并只取 `.ajax-item`，`<script>` 会被剥离，所以真正的交互脚本必须在用户中心页本身加载；分页、复制、领取三个动作写成事件委托的小脚本（约 12 KB）即可，不把 `/lucky` 的 80 KB gzip 游戏 bundle 带进用户中心，也不在同一个页面再加载一份 React。类型格式化只保留在 `Center::format_row()` / `row_html()` 一处，REST 分页 `lottery/center/rows` 复用同一份 HTML，新增奖品种类或状态文案不会出现两套。
+
+**入口闭环**：`/lucky` 页「我的中奖记录」的「查看全部 ›」之前是空链接（`view_url` 为空），现在指向 `zib_get_user_center_url('lottery')`，抽奖页与用户中心互跳。
+
+**奖品种类**：行按 `points` / `balance` / `zib_card_pass` / `coupon` / `physical` / `virtual` / `none` 分色分图标；积分与余额把金额放在主标题旁，卡密显示卡号与密码两个可复制字段，优惠券显示 `coupon_code` 与有效期，实物在 `pending_claim` / `claim_submitted` 时给出领取或修改领取信息按钮，虚拟奖品明确「待人工发放」。`none` 统一显示「谢谢参与 / 未中奖」，不再沿用旧的「已发放」。`Labels` 成为 `/lucky` 与用户中心共用的游戏、奖品类型与状态文案来源。
+
+**移动端**：主题在移动端把用户中心内容放进右侧抽屉，并在视口右侧固定一条浮动按钮；页签在 ≤700px 时给列表、面板头与 hero 留出右侧安全间距，避免「加载更多 / 复制 / 修改领取信息」被浮动条覆盖；「我的服务」卡片的四项图标也通过 `slc-has-lottery`（`:has` 不可用时的 JS 兜底）让出 34px。移动端抽屉标题已经显示「抽奖中心」，hero 内重复的 `h2` 在抽屉内隐藏。
+
+**验证**：demo 登录态 1440/390、明/暗主题：用户中心点击「抽奖中心」经 AJAX 载入，两份首屏列表、切换、加载更多（10→20→40，末页替换为「已显示全部 40 条记录」）、复制反馈、实物领取提交与行状态/统计即时更新均通过；`scrollWidth == innerWidth`；console 0 error。清空记录的 `uc-empty` 用户看到空态。`composer test` 1173 通过（新增 `LotteryCenterTest` 13 例与 `Requests` 计数/分页断言），PHPStan、PHPCS、PHPCompatibility、`node --check` 全过。生产旧插件未改动，只读取了其 `class-zse-lottery-frontend.php` 的用户中心实现与 CSS。
+
+## 抽奖中心增加高价值奖品入口与类型筛选（2026-12-06，1.31.4-beta-153）
+
+上一版的「全部记录 / 中奖记录」都是纯时间倒序：积分、余额每次都有，卡密、优惠券、实物、虚拟奖品中奖率低，用户打开抽奖中心时这些真正需要复制或填地址的奖品已经被大量积分/余额记录推到很后面，甚至在「中奖记录」的前几页看不到。仅靠一个筛选按钮仍然要用户先意识到「有东西被淹了」，所以这一版做两层入口：
+
+1. **首屏 spotlight**：`Center::build()` 用 `user_record_type_counts()` 的 `GROUP BY prize_type` 结果算出非自动奖品数量（`zib_card_pass` + `coupon` + `physical` + `virtual`），在 hero 与记录面板之间显示「我的高价值奖品」条：按类型列出数量（卡密 / 优惠券 / 实物 / 虚拟），有待领取实物时再带一个「待领取 N 件」徽标。整条是一个按钮，点击切到「中奖记录」并套用 `high` 筛选，不需要用户自己找筛选。
+2. **中奖记录类型筛选**：`Center::FILTERS` 固定 `all` / `high` / 六种奖品类型；筛选条只显示数量大于 0 的类型，全部与高价值排在最前，积分/余额放在最后。筛选走 `GET /lottery/center/rows?view=wins&filter=...`，`Requests::user_records()` 在原有中奖状态集合上追加 `prize_type IN (...)` 或 `prize_type=%s`，仍然只查一页，不把全部记录拉到前端过滤。筛选后的分页、复制、领取都复用同一份 HTML 与事件委托，空结果显示「没有符合条件的奖品」。
+- 计数口径与列表统一由 `Requests::user_record_type_counts()` 提供；它和 `user_record_stats()` 共用同一份中奖状态 SQL（`Requests::WIN_STATUS_SQL`），避免徽标数量与筛选结果对不上。
+- 筛选值在 `Center::normalize_filter()` 白名单收敛；`view=all` 强制忽略 filter，避免「全部记录」被误筛。
+- 移动端筛选条从横向滚动改为换行，所有类型直接可见；spotlight 在 ≤700px 隐藏「查看奖品」文字但整条仍可点，副文案允许换行，避免「卡密/优惠券/实物/虚拟」被截断。
+
+验证：demo 临时插入卡密、优惠券、实物（待领取/待发货）、虚拟奖品与积分/余额混合记录，1440/390、明/暗主题下 spotlight 数量、`high` 筛选、单类型筛选、筛选内加载更多（积分 10→17）、空态与 console 0 error 均通过；测试记录已清理。`composer test` 1175 通过（`LotteryRepositoriesTest` 新增类型计数与筛选 SQL 断言），PHPStan/PHPCS/PHPCompatibility、`node --check` 全过。生产未改动。
+
+## 抽奖中心改用后台同款分页并压查询（2026-12-07，1.31.4-beta-154）
+
+「加载更多」在长列表上既不像插件后台，也不方便回到某一页。这一版把用户中心「抽奖中心」的两个列表都换成后台同款分页：每页 `10 / 20 / 30` 三档，默认 10；左侧「每页」档位、中间「显示 1–10 条 · 共 65 条」、右侧「‹ 1 / 7 ›」。当前档位和当前页都用主题强调色的渐变按下态，未选中态是 34px 高、10px 圆角、带 1px 边框与浅投影的按钮；≤700px 改为两行（档位与翻页一行、摘要一行），≤380px 再叠成三行。分页由 `Center::pager_html()` 服务端渲染，REST 同时返回 `pager_html`，前端只替换列表和分页槽。
+
+**查询收敛**：
+- 分页请求原来每页跑 `user_record_stats()` + `user_record_type_counts()` + `user_records()` 三条查询（前两条只是为了算 total）。现在 `Requests::count_user_records()` 和 `user_records()` 共用 `record_where()` 生成同一段 WHERE，分页只跑 **COUNT + LIMIT 两条**；筛选/中奖状态条件不会在计数与列表之间漂移。
+- 首屏原来统计与类型计数各扫一遍；现在 `user_record_summary()` 用一条 `GROUP BY prize_type,award_status` 同时得到 draws / wins / pending / types，首屏从 4 条降到 3 条（summary + 两个首屏列表）。`user_record_stats()` 与 `user_record_type_counts()` 保留为 summary 的薄包装，避免旧调用方失效。
+- `requests` 表增加 `user_type_status (user_id, prize_type, award_status)` 与 `user_award_created (user_id, award_status, created_at)` 两个索引，Schema 版本 2.5.0 → 2.6.0。`EXPLAIN` 验证 summary 走 `user_type_status` 且 `Using index`，类型筛选也命中该索引；全量列表继续走 `user_created`。
+
+**前端收敛**：分页用 document 级事件委托；`loadPage()` 每次只替换 `[data-slc-list]` 与 `[data-slc-pager-slot]` 两个槽，不重绘 hero、统计、筛选条。每个 root 维护一个 `AbortController`，翻页/换档/换筛选时取消上一请求；请求期间列表和分页槽加 `is-busy`，不会出现旧响应覆盖新页面。每页切换、翻页成功后把面板滚到顶部（`scroll-margin-top: 90px` 避开吸顶导航），筛选变化保持当前页大小。
+
+验证：demo 1440 / 1024 / 390 / 320、明暗主题；全部 65 条（10/20/30 → 7/4/3 页）、中奖 36 条（10 → 4 页）、`points` 筛选 17 条，翻页与换档、筛选状态保持、最后页 5 条、`page=999` 夹到末页、`per_page=50` 回落 10 均通过；console 0 error。`composer test` 1177 通过（新增分页 markup 2 例、类型计数与 COUNT 断言），PHPStan/PHPCS/PHPCompatibility、`node --check`、`git diff --check` 全过。生产未改动。
+
+## 抽奖前台按请求去重并削减查询（2026-12-07，1.31.4-beta-155）
+
+Query Monitor 在 `/lucky/` 上报告 2 次相同查询：`SELECT CAST(other AS CHAR) ... FROM wp_zibpay_card_password WHERE type='points_exchange' AND status='0' AND CAST(other AS CHAR) IN ('choujiang-jifen')`，调用者是 `Wp_Theme_Assets::card_counts()`。原因是 `State::prizes()` 对每个奖池玩法各调一次 `Prizes::active()`，而轮盘与刮刮乐都在同一批卡密奖品上求余量：同一张主题表被数了两遍。顺着这条线做了一轮「一个请求不重复读同一份数据」的收敛。
+
+**阅读模型去重（按请求，不跨请求）**
+- `Wp_Theme_Assets::card_counts()` 按 `类型 + 排好序的 key 集合` 做请求级记忆；`flush_card_counts()` 在 `Prizes::claim_card()` 领走一张卡后清空，避免同一请求里「领完再读」拿到领取前的数量。故意用实例属性而不是 static：同一进程（wp-cli 常驻、队列循环）里 static 会跨请求残留。
+- `Prizes::active_many()` 用一条查询取 `audience IN ('both', 玩法…)` 的共享奖池，再在 PHP 里按 audience 拆给各玩法；没有共享项的旧站仍回落到原「每玩法一条」的兼容路径。卡密余量在 `active_many()` 里跨玩法只算一次。
+- `Snapshots::current()` 请求级记忆；`insert()` / `activate()` 主动 `forget()`。抽奖请求里控制器与抽奖服务原来各查一次当前快照。
+- `Pools::table_exists()` 先用 `Schema::VERSION_OPTION` 判断（`get_option` 走 alloptions，零查询），只有版本对不上才回落到 `SHOW TABLES`——安装没跑完的站点仍会被真实探测拦住。
+- `Requests::recent_for_user()` 第 1 页返回行数不足 `per_page` 时直接以行数当 total，省掉每次前台访问的 `COUNT(*)`；满页时才查总数（可能还有下一页）。
+
+**读模型进对象缓存**
+- `Board_Service::data()` 的三条读（campaign / board / board_tiles）是后台配置，只有 `save()` 会改；结果进 `wp_cache`（组 `sakura_lottery`，key `board_data`，600 秒兜底 TTL），`save()` 提交后 `flush()`。`Lifecycle::install()/maybe_install()/uninstall()` 也会 `Board_Service::flush_cached()`，避免重建活动后缓存里还指向旧 `campaign_id`。抽奖结算读棋盘走仓库原始查询，不经过这层缓存，事务里看到的永远是库里当前值。
+- 已验证失效链路：改库里的格子名后 `data()` 仍是旧值，`flush_cached()` 后立刻读到新值。
+
+**首屏少一个 REST 往返**
+- `State::build()` 增加 `served_at`（毫秒时间戳）。前台岛挂载时若 `Date.now() - served_at` 在 30 秒内就跳过 `GET /lottery/config`：刚渲染出来的 payload 与 config 返回的是同一份数据，这次请求白白重跑一遍 WordPress 引导。`served_at` 缺失、时间倒退、页面来自 bfcache/整页缓存（年龄 ≥30 秒）时仍照旧拉取；403 nonce 重试路径完全不变。
+- 抽奖响应不再回查一次请求行：`Settlement_Service::settle()`／`settle_dice()` 把刚写入的字段合并回传入的锁定行，随结果返回 `request`，`Draw_Controller` 直接使用（`$out['request']` 缺失时仍回落到 `find_by_uuid()`）。
+
+**React 侧**
+- `strings` 用 `useMemo` 稳定引用；首屏以下的记录、规则、奖品展示、概率公示拆成 `memo` 组件，toast / phase / 切换玩法不再重渲染它们；奖品图补 `decoding="async"`。
+- 这四张卡再加 `content-visibility: auto` + `contain-intrinsic-size: auto <估算高度>`：离屏时跳过布局与绘制。demo 实测 1440 宽度下四张卡渲染前后高度一致（300 / 300 / 241 / 327），页面总高 2060 → 2060，没有滚动条抖动。
+
+**验证**（demo.example.com，1.31.4-beta-155，全量 rsync 后预热一次再计数）
+- `/lucky/` 登录态：查询 15 → 9 条（插件自己的 12 → 7），重复查询 2 → 0；匿名：9 → 3。Query Monitor 的「重复查询」面板整个消失。
+- 抽奖 `POST /lottery/draw`：快照 JOIN 2 → 1、请求行回查 2 → 1；剩下的重复项都是结构性重复（注册事务与结算事务各一次 START/COMMIT、两处 `FOR UPDATE` 锁、两个事件各一次 `MAX(event_seq)`），不是漏改。
+- 浏览器无 `/lottery/*` 请求（首屏不再拉 config），console 0 error；1440 与 390 两个宽度、后台「骰子棋盘 / 独立奖池」页正常渲染（奖池页显示「主题 19 · 有效 4」等卡密余量）。
+- 复测方式固化在 `bin/lucky-query-probe.php`（只进仓库、不进发布包）：拷进 `mu-plugins/` 后带 `?sakura-prof=<token>` 访问两三次，报告写到 `/tmp/lucky-prof/*.json`，按「完全相同的 SQL 文本」判重（与 Query Monitor 同口径），`queries` 已含预热后的真实条数。上面的 15 → 9 / 9 → 3 就是用它量的；查完删掉 mu-plugin 与 `/tmp/lucky-prof`。
+- `composer test` 1186 通过（新增 `LotteryQueryBudgetTest` 9 例：卡密计数记忆、快照记忆、`active_many` 单查询与 audience 拆分、旧站回落、短页免 COUNT、表存在性快路径）；PHPStan / PHPCS / PHPCompatibility、`node --check` 全过。生产未改动。
+
+## 刮刮乐：涂层收窄、比例 80% 与「直接揭晓」倒计时（2026-12-07，1.31.4-beta-156）
+
+原来的刮刮乐把涂层铺满整张卡片（`inset:53px 16px 16px`），奖品文字只是涂层下面的一行，玩家要刮掉大半张卡才够比例；右侧「直接揭晓」是一颗普通按钮，而 `lottery_scratch_auto_reveal_time`（默认 8000ms）的自动揭晓完全不可见——玩家不知道自己在等什么，也不知道还有多久。这一版把三件事对齐成一个反馈：
+
+1. **涂层就是奖品文字框**：canvas 改为 `.sakura-lottery-scratch-result` 的子元素并 `inset:0`，刮开比例天然按「奖品文字区域」计算，卡片抬头与金边始终可见。`lottery_scratch_reveal_percent` 默认 60 → **80**（demo 上的存量设置也一并改成 80，可在「活动与规则 → 刮刮乐」里调）。
+2. **「直接揭晓」兼作倒计时**：拿到服务端回包就开始计时，按钮文字显示「揭晓倒计时 N 秒」并带一条底部进度条；倒计时归零自动揭晓，按钮文字变回「直接揭晓」并置灰。倒计时期间点它 → 立即揭晓并归零；刮到比例 → 同样归零并揭晓。三条路径都走同一个 `reveal()`，所以状态不会分叉。计时用「截止时间 + 200ms 轮询」而不是链式 `setTimeout`，主线程忙时也不会漂移；只有整秒变化才重渲染。
+3. **取卡后按钮立即置灰**：「获取刮刮卡」在 `phase !== idle` 之外再叠一层 `cardActive`，回包到手就不可能重复点击；一局结束（弹窗关闭）自动复位涂层、奖品文案与按钮。
+
+配套的两处小修：
+- `canvas.getContext('2d', { willReadFrequently: true })`：进度探测每次都要 `getImageData` 读回整块画布，Chrome 已在控制台提示；涂层只是渐变加一行字，CPU 表面没有代价。
+- 进度探测从「每次 pointermove 都读」改为 **70ms 最多一次**：刮一次最多几十次读回，不再上百次。
+
+验证（demo.example.com，临时账号，测完已删除）：1440 与 390 两个宽度下涂层与奖品文字框像素级重合（470×210 / 296×150），无横向溢出；三条路径实测——倒计时归零后弹窗且按钮变「直接揭晓」+ disabled；点击按钮在 8 秒内立即弹窗；刮到 80% 后 **4.6 秒**（< 8 秒倒计时）就弹窗，证明走的是比例路径而不是计时器。控制台 0 error、0 warning，`node --check`、`composer test`（1186）、PHPStan、PHPCS、PHPCompatibility 全过。测试账号的积分、每日次数、实物库存（`inventory_buckets` 24 号还原为 5）与卡密行均已还原，没有留下数据。生产未改动。
+
+## 刮刮乐：比例改按奖品文字包围盒计算，倒计时 15 秒（2026-12-07，1.31.4-beta-157）
+
+上一版把涂层收窄到「奖品文字框」（`.sakura-lottery-scratch-result`），但比例仍按整块框统计。实际玩的时候文字只占框中间一条（桌面 470×210 的框里文字约 250×36），玩家把文字刮干净也只清了整框的 20% 出头，80% 永远到不了，只能等倒计时——这正是「文字都刮出来了还在倒计时」的原因。
+
+- **测量口径改成文字本身**：`scratchRevealed( canvas, region )` 支持只统计一块矩形；刮刮乐用 `Range.selectNodeContents()` 取奖品文字的真实字形矩形（自动适应换行与长短奖品名），换算到 canvas 像素后只在这块里取样。刮出文字 ≈ 100% → 立即揭晓。涂层仍然铺满结果框，所以没刮到的灰底会在揭晓淡出时消失，不需要额外处理。
+- **倒计时 8 秒 → 15 秒**：`lottery_scratch_auto_reveal_time` 默认值改 15000（demo 上的存量设置同步改），给「找文字、刮文字」留出余量。
+- **文案**：右侧说明改成「刮出奖品文字即揭晓（文字面积 80%）；15 秒倒计时结束也会自动揭晓。」，后台「自动揭晓时间」「刮开比例」两个字段的 hint 同步说明倒计时位置与统计口径。
+
+验证（demo，临时账号，测完已删）：只刮文字不碰其它区域 → **1.4 秒**弹窗（远早于 15 秒倒计时）；只刮 35% 文字 → 不弹、倒计时继续，**15.4 秒**自动弹窗；按钮文字全程「揭晓倒计时 15 秒」→ 归零后「直接揭晓」+ disabled；控制台 0 error/0 warning。`composer test` 1186、PHPStan、PHPCS、PHPCompatibility、`node --check`、`git diff --check` 全过。临时账号的抽奖行、每日次数、领取行、审计行已删，库存未受影响（两把都是积分奖），生产未改动。
+
+## 抽奖中心两处按钮外观修复（2026-12-07，1.31.4-beta-158）
+
+两处「看着不对」的按钮，根因都不是配色，而是**规则没生效**：
+
+**1. `/lucky/` 实物领取弹窗的「提交领取信息」是浏览器原生样式。**
+`ClaimForm` 用的是 `.sakura-lottery-primary-button`，而这个类在 CSS 里从来没有规则（全仓库 0 处定义），于是按钮退回 `<button>` 的默认外观。改成与弹窗主按钮同一套 `.sakura-lottery-action-button`（橙色实心、6px 圆角、44px 高），并补一条 `.sakura-lottery-claim-form .sakura-lottery-action-button{width:100%;margin-top:4px}` 让它在表单网格里的间距正常；禁用态沿用 `:disabled{opacity:.58}`。
+
+**2. `/user/lottery` 的「填写领取信息」胶囊按钮偏大。**
+表面原因是 `border-radius:999px`，真正让它「大」的是另一层：`.sakura-lottery-center button, input, textarea { font: inherit; color: inherit }` 这条重置的选择器权重是 **0,1,1**（类 + 元素），压过了所有组件类（0,1,0），所以 `.slc-action` 自己写的 `font-size:11.5px` / `color:var(--slc-accent)` 全部失效，按钮实际用继承来的 14px 灰色文字，宽度被撑到 106px。同一个坑也压着 `.slc-tab`、`.slc-pager__link`、`.slc-filter__chip`、`.slc-button`。
+- 重置改用 `:where(.sakura-lottery-center) button, …`（`:where()` 本身 0 权重，整条选择器降到 0,0,1），组件类重新生效；`:where()` 在 Chrome 88+/Safari 14+/Firefox 78+ 可用，覆盖插件目标浏览器。
+- `.slc-action` 本身从胶囊改为 **7px 圆角 + 四边 1px 描边 + 27px 高 + 0 10px 内边距**，文字 11.5px 强调色；桌面 91×27、390px 下同样不溢出。
+
+**特意没动的**：`assets/frontend/lottery.css` 里也有 `.sakura-lottery-page button{font:inherit}` 同样压掉了 `.sakura-lottery-action-button` 的 `font-weight:700`（所以「立即抽奖 / 知道了 / 提交领取信息」都是 400 字重）。它影响首页所有主按钮，属于一次独立的视觉决定，这次只保证弹窗内两个按钮彼此一致，没有顺手改动；要统一成 700 可以单独做一次。
+
+验证：center 页 `.slc-action` 计算样式 91×27 / 11.5px / `rgb(240,68,148)` / 四边 1px 实线 / 7px 圆角（改动前 106×27 / 14px / 灰色），`.slc-tab` 恢复 12.5px，1440 与 390 两个宽度、无横向溢出；`/lucky/` 弹窗用 Playwright 拦截 `POST /lottery/draw` 回一个实物奖品响应，走真实 React 渲染把 `ClaimForm` 显示出来（**不写任何服务端数据**），提交按钮与「知道了」的计算样式完全一致（364×44 / `rgb(255,111,6)` / 白字 / 6px 圆角 / 无边框）。`composer test` 1186、PHPStan、PHPCS、PHPCompatibility、`node --check`、`git diff --check` 全过；demo 与本地三个产物逐文件一致；生产未改动。
+
+## 实物奖品发货闭环：插件自建，不接主题商城订单（2026-12-07，1.31.4-beta-159）
+
+**问题**：用户提交领取信息后记录停在 `claim_submitted`（用户中心「待发货」），后台只能「标记已发放」直接跳到「已完成」——中间没有「已发货」，也没有任何地方能录运单号，等于实物奖品没有发货环节。`claims.tracking_data` 字段和 `Records_Service::update()` 的 `tracking` 入参其实早就预留了，但 REST 没转发、后台没界面、用户端不展示、也没有通知，所以等于是死的。
+
+**为什么不接主题的「发货与物流」**：那一页只读 `zibpay_order` + 订单 meta `shipping_data`，写单号走 `zib_shop_manual_shipping()`、发通知走 `zib_shop_manual_shipping_to_user()`。抽奖记录在 `wp_sakura_lottery_requests` / `claims` 里，不是订单，永远不会出现在那个列表。硬接就得给每次实物中奖伪造一条 0 元、无商品的 zibpay 订单，会污染商城订单/售后/退款语义（用户可以对抽奖奖品发起售后），且依赖主题内部订单结构与筛选条件，主题换版就可能失效。所以选择插件内自建，只在两处复用主题：快递公司清单（`Express_Class::getExpressList()`，带主题自己的承运商代码）与站内消息（`ZibMsg::add()`，进「系统通知」）。
+
+**状态机**：新增 `shipped`（已发货）。`claim_submitted → shipped | fulfilled | cancelled`，`shipped → fulfilled | cancelled`；`shipped` 不能再回到 `shipped`（防重复发货）。`fulfillment_status` 同步写 `shipped`。发货必须同时有快递公司与运单号，缺一项在事务内直接 400 `tracking_required`，不写任何行。
+
+**数据**：`claims.tracking_data` 存 `{company_code,company_name,number,note,shipped_at,shipped_by}`（运单号去空格、公司名与备注截断）。运单号进用户中心之前仍在 `claim_data` 的加密体系之外——它是物流信息不是隐私地址，明文存储便于后台核对与用户复制。
+
+**界面**：后台「中奖记录」在 `领取已提交` 行给出「填写发货信息」（弹窗：快递公司下拉 = 主题清单 + 「其他（手动填写）」、运单号、发货备注），保存后行变「已发货」，操作变成「确认签收 / 取消」；状态筛选里多了「已发货」。用户中心行内显示 `物流 · 快递公司 · 运单号（点击复制）· 备注`，发货后不再显示「修改领取信息」（地址不能改）。发货成功同时给中奖用户发一条系统通知（标题「你的实物奖品已发货」，正文含奖品、公司、单号、备注和用户中心链接）。
+
+**验证**（demo，临时账号 + 临时中奖记录，全程未动开发者自己的中奖数据）：后台点「填写发货信息」→ 选顺丰、填 SF1234567890、备注 → 记录变 `shipped/shipped`、`claims.tracking_data` 写入、`wp_zib_message` 出现系统通知；用户中心显示「已发货」绿色状态 + 物流块（复制按钮取到 SF1234567890）+ 备注 + 「已发货，请注意查收。」；消息中心「系统通知」里能看到完整正文与跳转链接。测完删除临时用户/记录/消息，开发者账号 points 893 / balance 8.55 / 中奖记录 122 均未变化。新增 `tests/Zibll/LotteryShippingTest.php` 三个用例（发货写入、缺单号拒绝、状态机边界），1189 tests 全过；PHPStan / PHPCS / PHPCompatibility / `node --check`（后台 bundle）/ `git diff --check` 全过。
+
+## 独立出「发货与物流」页：发送链接就是发运单，虚拟奖品发内容（2026-12-07，1.31.4-beta-160）
+
+**为什么从「中奖记录」搬出来**：中奖记录是一本账（78 条起步、越积越多），而发货是每天要处理几条的待办队列——筛选状态、找单据、复制地址、填运单，是另一套阅读方式。混在一起两边都别扭：账本为了发货塞进一堆按钮，发货又要在一屏几十条里找那几条待处理的。所以按页签分开，记录页只留「标记已发放 / 取消」这类账本动作。
+
+**防呆（这次真正的问题）**：上一版发货弹窗只有快递公司/单号，管理员根本看不到用户填的收件人、电话、地址——等于让人闭眼发货。现在「领取信息」是队列里的一等公民：行内显示「已提交 · 时间」，点「查看信息」弹出解密后的字段（逐项复制 + 复制全部）；**发货弹窗顶部直接把收件信息铺出来**，再往下才是运单字段；虚拟奖品同位置显示接收账号与补充说明。
+
+**每行的按钮由服务端决定**（`Fulfillment_Service::actions()`）：没有领取信息的行不会出现「发货」，已发货的行只会出现「确认签收 / 取消」，已完成的行只剩「查看信息」。这样前端不需要复刻状态机，也不会出现点下去必然 409 的按钮。
+
+**虚拟奖品补上领取流程**：此前 `virtual` 直接进 `manual_pending`，用户端没有任何填写入口，管理员拿不到 QQ/邮箱/平台账号。现在虚拟奖品在用户中心和 `/lucky/` 结果弹窗都会给出「填写接收信息」（接收账号 + 补充说明），提交后与实物一样进 `claim_submitted`（`Claims_Service::submit` 按 `prize_type` 分流校验；加密 payload 增加 `kind` 字段，旧数据靠奖品类型推断）。状态文案按类型区分：实物 `claim_submitted` = 待发货，虚拟 = 待发放。
+
+**数据**：发货信息仍存 `claims.tracking_data`，用 `kind` 区分 `express`（公司/单号）与 `virtual`（发放内容）。`save_tracking()` 改成 upsert——虚拟奖品可能在用户提交领取信息之前就被人工发放，必须能自己建行；已有行只更新 `tracking_data`，不碰加密的领取信息。
+
+**REST**：一个端点 `/zibll/lottery/fulfillment` 包办三件事——`GET` 列表、`GET ?id=` 单条（解密领取信息）、`POST` 动作（`ship` / `deliver` / `complete` / `cancel`）。id 走查询串与请求体，前端不从 bootstrap URL 拼路径（14 号契约 §3）。
+
+**验证**（demo，临时账号 + 临时记录，全程未动开发者自己的中奖数据）：实物行点「查看信息」拿到解密后的收件人/电话/地址；发货弹窗显示同一份信息并可复制；虚拟奖品从用户端「填写接收信息」（QQ 100200300）→ 后台队列变「待发放」→ 发放内容写兑换码 → 记录 `fulfilled/delivered`、`tracking_data.kind=virtual`、用户收到「你的虚拟奖品已发放」系统通知、用户中心行内出现「发放内容 + 复制」。测完删除临时用户/记录/消息，开发者账号 points 893 / balance 8.55 与中奖记录 122 未变。1440 与 390 两个宽度都看过，390 下统计卡两列、表格在容器内横向滚动、页面无横向溢出。新增 `tests/Zibll/LotteryFulfillmentTest.php`（按钮决策、待办归属、类型化文案），1195 tests 全过；PHPStan / PHPCS / PHPCompatibility / `node --check` / `git diff --check` 全过。
+
+## 弹窗表单的字段间距回到文档口径：`.field-list--single`（2026-12-07，1.31.4-beta-161）
+
+**症状**：发货弹窗里「快递公司 / 运单号 / 发货备注」三个字段上下贴在一起——上一个输入框的底边直接挨着下一个字段的标签，测出来字段间距是 **0**，而标签到控件是文档规定的 6px。于是标签看起来属于上面那个框，读起来像三个连体的输入。
+
+**根因**：共享 Dialog 把 children 直接放进 `.sakura-modal__card`，没有 `.field-list` 这一层；`components.css` 的字段行距（18px）是定义在 `.field-list` 上的，所以裸放的 `.field` 之间没有任何间距。
+
+**修法**（守住「间距一处真源」）：`components.css` 的 Field 段加 `.field-list--single`——行距仍是 18px、列宽收成 `minmax(0,1fr)`；新页面的两个弹窗把字段包进 `.field-list.field-list--single`。同时把 `.lf-recipient`、`.lf-claim-row`、`.lf-claim-list` 里的裸 px 换成 `--g-space-1/2/3`（14px 内边距、10px 行距），和 03 篇 §10.2 的令牌表对齐，页面 CSS 不再自己发明间距。
+
+**验收**（demo 实测，1440）：字段间距 18px、标签↔控件 6px、控件高 38px、收件面板内边距 14px；≤782px 时字段间距按 components.css 的窄屏值变 16px，弹窗宽 354px 不横向溢出。03 篇 §10.2 的字段网格一行补了这条用法，测试 1195 条全过，PHPStan / PHPCS / PHPCompatibility / `node --check` / `git diff --check` 全过。
+
+## 虚拟奖品发放区分「兑换码」与「代充」（2026-12-07，1.31.4-beta-162）
+
+开发者补充了真实场景：虚拟奖品多数是**用户交手机号或账户 ID、管理员去对方站点代充**，其次才是发兑换码。上一版只有一个「发放内容」文本框，把代充硬塞进「内容」里，语感不对。
+
+**发放方式变成显式选择**（弹窗内分段按钮，默认「代充」）：
+
+| 方式 | 管理员要填 | 用户端展示 |
+|---|---|---|
+| 代充 | 到账说明（可选）+ 备注 | 「已代充」+ 到账说明 + 备注，**没有复制按钮** |
+| 兑换码 | 兑换码（必填） | 「兑换码」+ 卡密 + 复制按钮 |
+| 其他说明 | 发放说明（可选）+ 备注 | 「发放内容」+ 说明 |
+
+存储仍是 `claims.tracking_data`，新增 `mode`（`code` / `recharge` / `note`）；`kind` 继续区分实物 `express` 与虚拟 `virtual`。校验按方式分流：兑换码必须有内容，代充/说明只要内容或备注其一。站内消息文案跟着变——代充是「已完成代充」，兑换码是「兑换码：…」。
+
+**验证**（demo，临时记录）：代充链路实测 `mode=recharge`、用户中心显示「已代充 已为你的手机号 … 充值 1 个月黄金会员 / 充值单号 …」且无复制按钮、消息正文为「已完成代充」；三种方式在弹窗里切换时字段标签与占位符各自正确（代充→到账说明、兑换码→兑换码、其他说明→发放说明）。1196 tests 全过，PHPStan / PHPCS / PHPCompatibility 全过；测完删除临时用户与记录。
+
+## 代充凭证：复用插件的文件柜，而不是再造一个上传框（2026-12-07，1.31.4-beta-163）
+
+**背景**：虚拟奖品代充后需要留一张凭证图（充值成功截图/订单截图），中奖用户能看到，出问题也能对账。
+
+**第一版做错的地方**：自己在弹窗里塞了 `<input type="file">` + 一个专用上传端点。开发者的意见是「复用插件的文件管理卡片，后台已经有案例了」——奖池奖品图与 zibll 套餐图标都是 `shared/cabinet` 的 `surface="picker"`，共享同一个文件柜（容量条、文件夹、图片/文档筛选、上传、批量选择）。再造一套上传框意味着第二套上传校验、第二套清理逻辑、第二套交互。
+
+**现在的实现**：发货弹窗的「充值凭证（可选）」就是打开文件柜（`Cabinet` + `createMediaApi`，`pickMimePrefixes=['image/']`），选中的文件回传 `{id, url, thumb}`；发放时只存 `proof_id`，用户端用 `wp_get_attachment_image_url()` 取缩略图（点开看原图）。被替换掉的旧凭证会真的删除——文件空间有 `pre_delete_attachment` 守卫，这里用 `sufm_allow_attachment_delete` 过滤器只对「刚被替换的那一张」放行（与删除执行器同一机制），否则凭证图会在媒体库里越攒越多。
+
+**验证**（demo，临时记录）：打开「发放」→ 点「选择图片」→ 文件柜弹出（209MB/512B 容量条、90 个文件、上传/新建文件夹/图片筛选齐全）→ 用文件柜自带的上传传了一张 PNG → 选中 → 预览出现「更换图片 / 移除」→ 确认发放后 `tracking_data` 写入 `proof_id:278`，中奖用户在抽奖中心看到「已代充 + 到账说明 + 凭证缩略图 + 查看充值凭证」。测完删除临时用户、中奖记录与三张测试附件（确认媒体库无残留）。1196 tests、PHPStan、PHPCS、PHPCompatibility、`node --check` 全过。
+
+## 凭证改成弹窗查看：列表里不再放缩略图（2026-12-07，1.31.4-beta-164）
+
+**问题**：凭证缩略图放在用户中心的列表行里，56×56 的图片把行高从 168 撑到 220，同一屏里带凭证的行和普通行高度对不齐，看起来乱。
+
+**改法**：列表里去掉 `<img>`，只留一个文字入口「查看充值凭证」，并且**和备注放在同一行**（`充值单号 20261207002 · 查看充值凭证`），行高回到 173；点入口弹出 `.slc-dialog` 弹窗看原图（最大 62vh，`object-fit: contain`），关按钮、点遮罩、Esc 三条都能关。
+
+**顺手修的**：原生 `<dialog>` 的 Esc 在这个主题里被吞掉（`dialog.showModal()` 后焦点在关闭按钮上，但按 Esc 不触发 cancel）。在 `lottery-center.js` 里加了统一的 keydown 收口：Esc 关闭当前打开的 `dialog.slc-dialog[open]`——领取信息弹窗同时受益。
+
+**验证**（demo，临时记录，凭证借用媒体库里已有的一张图）：列表行 `listImgs=0`、行高 173、入口在备注行内；点开弹窗 `open=true` 且图片加载成功（1280×1707 的 webp 按 contain 缩放）；Esc 与关闭按钮都能关闭。测完删除临时用户与中奖记录，凭证明细只存 `proof_id`，没有新增媒体文件。
+
+## 弹窗输入被打断 + 「可选」与校验自相矛盾（2026-12-07，1.31.4-beta-165）
+
+两个都是输入体验的硬伤，一起修：
+
+**1. 输入一个字符就被打断。** 共享 `Dialog` 的副作用依赖写成 `[ onClose ]`，而调用方普遍直接写 `onClose={ () => setX( null ) }`——每次渲染都是新函数，于是每敲一个字都会重跑副作用，里面那个 40ms 的「聚焦弹窗卡片」定时器随即把焦点从输入框抢回卡片。表现就是「输入一个字符插进去，下一个字符没了」。改成 `onClose` 走 ref、副作用只依赖挂载（键盘处理器从 ref 取最新的 onClose），弹窗打开时的那次聚焦只发生一次。发货弹窗的运单号、发放弹窗的说明、以及所有用共享 Dialog 的页面都一起修好。
+
+**2. 标着「可选」却校验不过。** 发放弹窗里「到账说明（可选）」「备注（可选）」都写着可选，但提交时空着会被拦（服务端要求内容或备注至少一个）。两处对齐：`到账说明` / `发放说明` 去掉「可选」（它们就是发放记录，必须写），备注保持可选；前后端校验统一成「主字段必填、备注可空」，提示语按方式区分（请填写兑换码 / 到账说明 / 发放说明）。兑换码本来就是这个规则，现在三种方式一致。
+
+**验证**（demo，临时记录）：发放弹窗里以 30ms/字逐字输入整句「已为你的手机号 15551458628 充值 1 个月会员」，`activeElement` 始终是输入框、值完整；只填到账说明、备注留空 → 确认发放成功（`fulfilled/delivered`，`tracking_data` 写入）。发货弹窗逐字输入 `SF1234567890` 同样正常，Esc 能关闭。测完删除临时用户与中奖记录。
+
+## 凭证入口不再硬换行 + 队列查询的 prepare() 告警（2026-12-07，1.31.4-beta-166）
+
+**1. 「查看充值凭证」被固定网格挤到第二行。** 代充块用的是四列网格（标签 / 内容 / 单号 / 复制），备注用 `grid-column: 1 / -1` 永远独占一行——于是内容只有「测试」两个字时，凭证入口还是掉到下一行。虚拟奖品的块只有三段，改成 `display:flex; flex-wrap:wrap`：内容短时入口跟内容同一行，放不下才换行；内容本身允许断词（`overflow-wrap:anywhere`），不会撑破卡片。实测「已代充 测试 🖼 查看充值凭证」一行 37px 高。
+
+**2. Query Monitor 「wpdb::prepare 的调用方法不正确」。** `Fulfillment_Service::queue()` 的 COUNT 查询在没有任何筛选条件时（默认 `status=open` 就是这种情况）`$args` 为空，却仍然调了 `prepare()`，而 SQL 里没有占位符——WP 6.2+ 会 `_doing_it_wrong`，QM 记一条用法错误。改成有参数才 `prepare()`，没参数直接执行。
+
+验证：用 `doing_it_wrong_run` 钩子捕获，`queue(['status'=>'open'])`、`queue([])`、`queue(['type'=>'virtual','status'=>'claim_submitted'])` 三种条件与**按页面路径完整构建 payload**（`Fulfillment_Payload::build()`）全部 0 条告警；队列结果不变（total 1 / 4 / 0）。
+
+## 抽奖中心卡片加「刷新」按钮：只刷新组件，不整页重载（2026-12-07，1.31.4-beta-167）
+
+开发者指出的问题：既然卡片走 PHP 首屏 + REST 行分页，改完数据还得按 F5 才能看到最新统计，等于组件白做。补一个**右下角 34×34 圆角方框刷新按钮**（`border-radius: 10px`，1px 边框，hover 樱色）。
+
+**数据链路**：新增 `GET /lottery/center/summary`（`Center::summary()`，复用 `user_record_summary` + `spotlight` + `filter_options`），返回原始数字与 `number_format_i18n` 后的展示值；点按钮 → 取 summary → 写回三个数字、按 `pending>0` 切换「待领取」高亮、更新高价值奖品文案与筛选 chip 计数 → 再按当前视图调 `center/rows` 刷新列表（第一页、当前筛选）→ 顶部 `toast`「数据已更新。」。按钮期间 `disabled` + 图标旋转（`prefers-reduced-motion` 下不动），失败走红色 toast。
+
+**避开主题的右侧浮动工具条**：zibll 的 `.float-right` 是 `position:fixed`，会在卡片右下角压住 ~25px。按钮位置用 CSS 变量 `--slc-refresh-right`，JS 在加载与 resize 时量一次「卡片右边界 − 工具条左边界」，有重叠就 +8px 让开（实测 1440 下 inset 33px、留 9px 间隙），工具条不存在或收起时保持默认 16px；≤700px 按钮收成 32×32、缩进 12px（此时工具条本身是抽屉，不占位）。
+
+**验证**（demo）：按钮 34×34 / 圆角 10px / 距右 17px；点击触发 `summary` + `rows` 两个请求，用拦截伪造 summary（999/123/2）验证数字写回与「待领取」高亮切换，toast 正常；390 下按钮 32×32、`right:12px`。
+
+## 共用奖池重做：紧凑两列、标签改名、卡密/优惠券改成「主题库存批次」（2026-12-07，1.31.4-beta-168）
+
+开发者指出奖池页「说不清道不明的畸形」。拆下来是四个独立问题，一起处理：
+
+**1. 卡片内布局没有遵守两列网格。** 奖品名称、奖品图片、虚拟说明被页面 CSS 硬写成跨两列，1440 下名称输入框 1170px；`.lottery-fieldgrid` 又把 `.field` 从共享的 `justify-content:flex-end` 改成 `flex-start`，于是同一行里「奖品类型（无 hint）+ 奖品数值（有 hint）」两个控件相差 23.6px——标题齐、边框不齐。改法：表单改成显式字段行（`lottery-fieldrow`，两列 `minmax(0,1fr)`），所有 hint 走 `hint_after` 放到控件下方，标题带恒为一行；宽度交给 `field--w-short`（360）、`field--w-url`（560）、`field--w-fit`（数字 140）三个共享描述符，页面不再写 `max-width`。1440 实测标题与控件左缘同 x、同行控件 top 相同；1101 两列、1099 单列、390 无横向溢出。
+
+**2. 奖品类型改名并合并卡密/优惠券。** 选项变成：谢谢参与 / 积分奖励 / 余额奖励 / 卡密/优惠券 / 虚拟奖品 / 实物奖励。卡密与优惠券在界面上是一个选项，真正入库的 `prize_type`（`zib_card_pass` 或 `coupon`）由所选批次类型决定；表格、类型标签同步。奖品数值只对积分/余额显示，其他类型由服务端强制归零；虚拟说明只在虚拟奖品时显示，其他类型保存时清掉。
+
+**3. 「允许重复获得」删除。** 旧实现是全局开关（`lottery_allow_repeat`）与单项 `allow_repeat` 的 AND：全局关闭时单项勾不勾都只中一次；全局开启时单项的「不勾」等价于 `per_user_limit=1`。它和「单用户该奖池项上限」完全重叠，且勾上没有任何额外效果。删除单项字段，保留全局开关与 `per_user_limit`；为不改变升级前语义，`Pool_Service::normalize()` 会把旧行 `allow_repeat=false` 且 `per_user_limit=0` 迁成 `per_user_limit=1`（demo 上 23–26、29 号项已实测迁移）。
+
+**4. 「独立总库存」对卡密/优惠券删除，改成主题库存批次。** 旧字段对卡密没有任何独立意义：主题卡数已经限制发得出去多少，插件再存一个数字只会制造两份会漂移的库存（旧代码里卡密 `-1` 还会被算成 0，等于永远不可发）。新规则：
+
+- 卡密/优惠券只绑定子比主题卡密表的一个 `(type, other)` 批次，不再存插件库存（bucket 写 `-1`）。生效库存 = 主题未使用数；旧行仍保留 `min(插件剩余, 主题可用)` 兼容，表格标注「插件上限」。
+- 一个批次只能绑一个奖池项。共享奖池只有一个，原子占卡已经能保证不超发，再允许多个奖池项共享同一批次只会让展示库存与概率偏乐观；需要拆量就在主题后台建两个批次。
+- 批次列表按 `type + other` 实时聚合，`_shipped_` 投递标记折回原批次，因此发完的批次仍留在下拉里，编辑旧奖品不会丢绑定；已消耗的卡不计入可用（`status='0'` 且非 `_shipped_`），总数为批次全部行。
+- 保存时校验：批次必须存在、类型在白名单、key 不含 `_shipped_`、同批次不能重复绑定；中奖时再按实时卡数过滤 + 单条条件 `UPDATE ... WHERE type=? AND status='0' AND other=? ORDER BY id LIMIT 1` 原子占卡，失败按「库存刚刚变化」回滚、不扣费不计次（原实现已具备，本次只把 `-1` 的生效值接上）。
+- 表单下方显示「主题可用 N 张 / 共 M 张」并可手动刷新；刷新走 `GET pools/shared` 只取 `stocks` 与各项主题数，不覆盖未保存的草稿。保存响应也回传同一份 `stocks`。
+
+**为什么不用旧插件的「投放额度」**：旧插件每个 bucket 的 `stock_total` 是跨玩法分配配额，还要在保存时把同批次其他桶的已投放加总去和主题库存比。新版只有一个共用奖池，配额没有分配对象，只剩「和主题库存同步」这一件事；把配额删掉、让主题表当唯一事实源，少一个会漂移的数字。旧实现里「配额大于主题库存」靠发卡时抢卡兜底的现象也随之消失。
+
+**文档**：`docs/开发规则/03-后台UI.md` §10.2 新增「卡片内两列网格」五条与宽度档位的 `short`/`url` 两档，§10.3 加字段实测项，§12 自检清单加一条；`docs/开发规则/12-React代码规范.md` 补「字段优先用共享 Field + hint_after + width 描述符」。
+
+**验证**（demo 实机）：1440 下名称 360 / 数字 140 / 类型与归属 168–182，图片行 ≤560；同一行控件 `top` 相同，标题左缘与控件左缘同 x；1101 两列 407+407，1099 单列，390 无横向溢出。类型切卡密/优惠券出现批次下拉与实时库存，切虚拟出现说明，切谢谢参与隐藏数值/库存/说明。保存后 DB 里卡密/优惠券 bucket 为 `-1/-1`、`fulfillment_json` 只剩 `payload`；重复绑定同一批次返回 400「同一主题库存批次只能绑定一个奖品」；把一张优惠码的 `other` 临时改成 marker 后点「刷新库存」从 9 变 8、表格同步，再还原。前端 `/lucky` 冒烟 200，卡密与优惠码都显示「当前可发 N 份」。`composer test` 1206 tests / 6055 assertions / 5 skipped（新增 `LotteryCardsTest`、`LotteryPoolNormalizeTest` 与 card_batches 记忆化用例），PHPStan、PHPCS（8/8）、PHPCompatibility 全过，`npm run build` 通过。
+
+## 投放数量改小后显示 99/10、保存报「库存数值无效」（2026-12-07，1.31.4-beta-169）
+
+开发者要改 29 号「QQ SVIP 一个月」的库存：原 99/100，把投放数量填 10，表格却变成 **99 / 10**，保存直接报「库存数值无效」。
+
+**根因**：表单只编辑 `stock_total`，`stock_remaining` 仍带着旧值 99；客户端更新草稿时没有重算，服务端 `remain > total` 校验就把它拦成一句笼统的库存错误。已发放数（100−99=1）才是应该保留的量。
+
+**修法（客户端 + 服务端两层）**：
+
+- 客户端编辑已有实物/虚拟奖品时，按「已发放 = 旧 total − 旧 remaining」重算：`新 remaining = 新 total − 已发放`（`total=-1` 时保持 -1）。投放数量小于已发放数时直接提示「已发放 N 份，投放数量不能小于已发放数量」，不再生成 99/10 这种草稿。
+- 服务端在事务内重读 DB 行再算一次已发放数（`Pool_Service::reconcile_stock()`），覆盖客户端可能已经过期的数字；改小到低于已发放量返回 400 和同一句明确文案。这样即使另一个抽奖在编辑期间又发出去一份，保存后的 remaining 仍然正确。
+- 编辑时字段下方显示「已发放 N 份；修改投放数量会保留已发放数，剩余自动重算」；表格库存列补「已发放 N 份」，让 9/10 一眼能解释。
+
+**验证**（demo 29 号项）：编辑时输入 10 → 草稿显示 9/10 → 保存成功，DB 为 `stock_total=10, stock_remaining=9`；输入 0 → 立即提示「已发放 1 份，投放数量不能小于已发放数量」；24 号实物项同样显示「4 / 5 已发放 1 份」。`composer test` 新增 reconcile 三条用例（含 total=-1 与非库存类型），全量 1209 tests / 6062 assertions / 5 skipped；PHPStan、PHPCS、PHPCompatibility、`npm run build` 全过。
+
+## 一个主题库存批次禁止拆给两个奖品（含轮盘/刮刮乐）（2026-12-07，1.31.4-beta-170）
+
+开发者明确要求：同一个批次不能同时拆给轮盘和刮刮乐两个奖品，并且要在操作上禁止，不只是保存时才发现。
+
+**三层防呆**：
+
+1. **列表层**：每个批次选项实时查占用者，已被别的奖品绑定的选项直接 `disabled`，文案追加「已被「奖品名」占用」；编辑当前奖品时自己的批次不算占用。占用者来自 `pool.bindings`（整个 campaign 所有池），不只看共用奖池。
+2. **草稿层**：点「添加到草稿 / 更新到草稿」时再查一次——当前草稿里其他奖品、以及旧轮盘/刮刮乐池的绑定都算；命中就提示「该批次已被「X」占用；同一个批次不能拆给两个奖品（轮盘与刮刮乐也不行）」，不进草稿。
+3. **服务端层**：保存事务里用 `Pools::card_bindings()` 读整个 campaign 的卡密绑定（含已停用项和两套旧池），排除本次草稿拥有的条目后逐条比对；命中返回 400 并点名占用者。保存入口本来就锁 campaign 行（`campaign_for_update`），两个管理员同时保存不同池也会串行，不会两边都通过。
+
+**规则边界**：
+
+- 一个奖品把「归属」设为「通用（轮盘 + 刮刮乐）」仍然允许——这是一个奖品同时出现在两个玩法，不是把批次拆给两个奖品。
+- 停用项也占用批次（避免重新启用时悄悄重复）；要释放就先删除该奖池项。
+- 不做“共享批次 + 各自配额”：配额正是上一版被删掉的会漂移的数字；要拆量请在子比后台建两个批次。
+
+**验证**：单测覆盖「同一草稿里 audience=wheel 与 audience=scratch 绑同一批次 → `pool_item_card_stock_duplicate`」；`binding_conflict()` 覆盖跨池命中与不同批次不冲突；demo 实机在旧轮盘池临时插入一条绑定 `balance_charge/choujiang-yue` 的奖品，再从共用奖池提交同批次草稿，服务端返回 400「主题库存批次「balance_charge / choujiang-yue」已被「轮盘批次防呆测试」占用…」，事务回滚、无快照写入；随后删除临时行。UI 上编辑卡密奖品时，另一个奖品的批次选项为 `disabled` 且显示「已被「优惠码-网购立减」占用」。全量 1213 tests / 6072 assertions / 5 skipped，PHPStan、PHPCS、PHPCompatibility、`npm run build` 全过。
+
+## 只读的「重复绑定检查」（2026-12-07，1.31.4-beta-171）
+
+上一版只做到「新的重复绑定进不来」；历史库里如果已经有重复（旧轮盘/刮刮乐池、人工改库），页面会一直拒绝保存，但看不出是哪两个奖品在抢同一批次。补一个**只读检查**，方便一次性清理。
+
+**数据来源**：不新增端点，复用 `GET /zibll/lottery/pools/shared` 返回的 `data.bindings`（整个 campaign 的卡密绑定，含旧池和停用项）。检查本身只读：打开弹窗和点「重新检查」都只发 GET，不写库、不发布快照。
+
+**交互**：
+
+- 卡片右上角「检查重复绑定」按钮，发现重复时按钮追加数量（如「检查重复绑定 · 2」），统计行追加「发现 N 个重复批次」。
+- 点开弹窗按 `type|key` 分组列出：「优惠码 / choujiang-youhuima：#26 优惠码-网购立减（共用奖池）、#32 重复绑定探测奖品（刮刮乐池）」。没有重复时显示「没有发现重复绑定」。
+- 弹窗主按钮是「重新检查」（重新 GET 后原地刷新列表），次按钮/ Esc / 遮罩关闭；关闭后焦点回到检查按钮。
+- 只读展示，不提供一键解除；解除绑定仍然走各奖品的编辑流程，避免误操作写坏数据。
+
+**验证**（demo）：无重复时弹窗为「没有发现重复绑定。」；临时插入一条绑定 `coupon/choujiang-youhuima` 的刮刮乐项后，统计行出现「发现 1 个重复批次」、按钮变「检查重复绑定 · 1」、弹窗列出 `#26` 与 `#32` 两个占用者；删除临时行后点「重新检查」恢复「没有发现重复绑定」。关闭弹窗后 `document.activeElement` 回到检查按钮；操作期间 console 0 error。`npm run build` 通过，全量 1213 tests / 6072 assertions / 5 skipped，PHPStan / PHPCS / PHPCompatibility 全过。
+
+## 抽奖并发 P0：1020/死锁重试 + 同 UUID 重放补全（2026-12-07，1.31.4-beta-173）
+
+demo 真实 HTTP 并发压测发现：库存/扣费/预算/卡密锁在 8 路并发下频繁报 MariaDB **1020 `Record has changed since last read`** 和死锁，被吞成「奖池库存不存在」「资产不足或扣除失败」「预算已用尽」等错误（全部回滚，不超发，但失败率高、文案误导）；同一 UUID 的真并发重放还会返回 `request_id=0`、`prize=""` 的「成功」响应，用户会以为没中奖再点一次。
+
+**修复**：
+
+- 新增 `Support\Db_Errors`，统一识别 1213/1205/1020/deadlock/lock-wait/record-changed；`Draw_Service` 的 `is_retryable_error()` 优先读 `WP_Error` 的 `retryable` 数据，不再只靠中文文案猜。
+- `Settlement_Service` 在 `rollback()` 和 audit 查询**之前**保存 `$wpdb->last_error`（否则后续成功查询会把错误清空，1020 被误判成业务失败），并把 `retryable` + 503/409 回传；`Draw_Service::execute()` 的 3 次退避重试因此能真正覆盖结算阶段的 1020。
+- `Settlement_Service::replay_result()` 在「请求已结算」早退分支重建 `request_id/prize/award/cost/board`，并发重放与顺序重放返回同一份完整结果。
+- Admission 限流 429、保护服务 503；结算业务失败 409；真正可重试的数据库失败 503。
+
+**验证**（demo，真实登录）：同 UUID 5 并发 → 5 个响应全部带同一 `request_id` 与完整奖品，DB 只有 1 条 request/1 次扣费；6 并发（2 用户 × 3）→ 6/6 成功，修复前同类请求会出现 409/500。日志仍会记录 1020（第一次查询失败），但重试后请求成功，最终库存/积分/每日次数一致。`composer test` 1216 tests / 6090 assertions / 5 skipped（新增 `LotteryDbErrorsTest` 与「已结算请求重放带完整奖品」）；PHPStan、PHPCS、PHPCompatibility、`npm run build` 全过。测试账号与测试数据已删除，库存/卡密/预算/设置/快照指针已恢复。
+
+**尚未修**：卡密表 `CAST(other AS CHAR)` 的全表锁热点、Recovery 覆盖写、快照冻结/骰子棋盘、预算跨零点、事件序号竞争；详见 `docs/plans/2026-12-07-lottery-concurrency-audit.md` 第 4、7 节。
+
+## 卡密表恢复索引 + Recovery 失败守卫（2026-12-07，1.31.4-beta-174）
+
+并发压测里发卡密/优惠码时的 1020、锁等待，很大一部分来自 `Prizes` 的三条 SQL 用 `CAST(other AS CHAR)=%s`：`other` 上的前缀索引用不上，`SELECT ... FOR UPDATE` 会扫/锁大量卡密行，锁等待又被包装成「库存刚刚发生变化」。现在统一改成 `other=%s`（`claim_card` / `claimed_card` / `update_card_meta`）；主题资产侧的 `card_counts` / `card_batches` 也去掉 `CAST`，`GROUP BY other` 照常工作。demo `EXPLAIN` 已走 `other` 索引（rows 9，key_len 3075）；临时卡行实测 claim→find→meta 三步均成功，统计仍为 9/10、19/20。**没有改主题表结构**，不依赖额外索引。
+
+`Recovery_Service::fail()` 原来按 id 无条件把请求写成 `failed`，CLI recovery 与在线 settlement 并发时可能覆盖已成功的记录。新增 `Requests::fail_admitted()`：`WHERE id=%d AND request_status='admitted' AND award_status='processing'`，只有实际改到 1 行才计数并写 recovery 审计；Recovery 的两个失败分支都改走它。单测覆盖「守卫命中/未命中」，全量 1217 tests / 6096 assertions / 5 skipped，PHPStan、PHPCS、PHPCompatibility、`npm run build` 全过。
+
+**仍待做**：快照冻结/骰子棋盘、预算跨零点、事件序号竞争；详见审计文档第 8 节。
+
+## 快照/棋盘/预算/事件第三批加固（2026-12-07，1.31.4-beta-175）
+
+继续收上一轮列出的四项：
+
+1. **过期请求复核下架状态**：`Settlement_Service` 只对 `created_at` 超过 120 秒的请求调用 `Prizes::is_active_item()`，命中 `pools.status=1 / pool_items.status=1 / prize_catalog.status=1 / purpose='main'` 才发奖；否则「奖品已下架，本次不扣费也不计次数」，整单回滚。正常 1 秒内结算不增加查询。
+2. **骰子棋盘冻结进 admission**：`Draw_Service` 对 dice 在准入事务内把 board 行、tiles、rules、snapshot_hash 写进 `result_json.board_snapshot`；`settle_dice()` 优先用冻结副本，旧请求才回退实时棋盘。demo 实测：准入请求 218 后删除在线 board/tiles，结算仍成功 `board_id=1 / dice=6`，证明不再依赖实时棋盘；测试后已恢复。
+3. **预算 period 贯穿**：`Budgets`/`Budget_Service` 支持显式 `$period`；结算事务开始取一次 `$today`，reserve 与 spend 用同一个 key，避免跨零点预占/核销分裂。
+4. **事件序号命名锁**：`Events::add()` 用 `GET_LOCK('sakura_lottery_events_<request_id>', 2)` 串行化 `MAX(event_seq)+1` 与 insert，`finally` 释放；非事务的 grants/claims/records 不再并发抢同序号。
+
+验证：1221 tests / 6114 assertions / 5 skipped；PHPStan、PHPCS、PHPCompatibility、`npm run build` 全过；demo 测试账号与棋盘/预算已恢复，生产未动。剩余小项：控制器 UUID 正则与服务层不一致（非 v4 返回 500 而非 400）、`daily` 一例未复现、命名锁超时极端竞争仍可能丢一条事件（不影响账）。
+
+## 抽奖收尾：UUID 统一、事件锁补强（2026-12-07，1.31.4-beta-176）
+
+`Draw_Service::is_valid_uuid()` 现在是唯一 UUID 校验源（v4）；`Draw_Controller` 直接调用，非 v4 在任何事务前返回 400 `request_id_invalid`，不再出现控制器收下、服务层拒绝导致的 500。demo 实测 v1 UUID → 400，两个 v4 顺序请求 → 200 且 `daily.total_used=2`。
+
+`Events::add()` 的命名锁改为两次 1 秒尝试；拿不到锁时 insert 最多重试 3 次并退避（锁内仍只 insert 一次）。两个独立进程同时对 request 219 写 probe 事件，均成功，`event_seq=3/4` 无重复。`daily` 的「2 settled / total=1」用新账号顺序 2 次复测为 2/2、早前并发 5 次为 5/5，未复现；结合测试期间 item 29 被外部改动，暂按外部改库/人工操作处理，不改代码。
+
+全量 1222 tests / 6117 assertions / 5 skipped；PHPStan、PHPCS、PHPCompatibility、`npm run build` 全过；demo 已恢复（请求 79、卡密 9/19、快照 31），测试账号/事件清理。

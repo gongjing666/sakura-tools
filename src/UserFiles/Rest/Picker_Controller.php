@@ -202,6 +202,8 @@ final class Picker_Controller {
 				'id'    => (int) $child->id,
 				'name'  => (string) $child->name,
 				'count' => (int) ( $child->file_count ?? 0 ),
+				'total' => (int) ( $child->file_total ?? $child->file_count ?? 0 ),
+				'bytes' => (int) ( $child->bytes_total ?? 0 ),
 			);
 		}
 

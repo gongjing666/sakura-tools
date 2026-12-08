@@ -139,6 +139,45 @@ final class Requests {
 	}
 
 	/**
+	 * Items for many requests in one query.
+	 *
+	 * @param array<int> $request_ids Request ids.
+	 * @return array<int, array<int, object>> Request id => items.
+	 */
+	public function items_for_requests( array $request_ids ): array {
+		global $wpdb;
+
+		$request_ids = array_values( array_unique( array_filter( array_map( 'intval', $request_ids ) ) ) );
+
+		if ( ! $request_ids ) {
+			return array();
+		}
+
+		$table   = Schema::table( 'delete_request_items' );
+		$files   = Schema::table( 'files' );
+		$folders = Schema::table( 'folders' );
+		$marks   = implode( ',', array_fill( 0, count( $request_ids ), '%d' ) );
+		$rows    = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT i.*, f.display_name AS file_name, d.name AS folder_name
+				FROM {$table} i
+				LEFT JOIN {$files} f ON i.object_type='file' AND f.id=i.object_id AND f.owner_id=i.owner_id
+				LEFT JOIN {$folders} d ON i.object_type='folder' AND d.id=i.object_id AND d.owner_id=i.owner_id
+				WHERE i.request_id IN ({$marks})
+				ORDER BY i.request_id ASC, (i.object_type='file') DESC, i.id ASC", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- IN list and arguments both derive from $request_ids.
+				$request_ids
+			)
+		);
+		$out = array();
+
+		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
+			$out[ (int) $row->request_id ][] = $row;
+		}
+
+		return $out;
+	}
+
+	/**
 	 * Count requests in a state for one owner.
 	 *
 	 * @param int    $owner_id Owner.
@@ -244,6 +283,10 @@ final class Requests {
 
 		if ( ! $confirmed ) {
 			return new WP_Error( 'sufm_reference_unconfirmed', __( '请先确认已了解删除后的引用影响。', 'sakura-imgopt' ), array( 'status' => 400 ) );
+		}
+
+		if ( '' === $notice_version ) {
+			return new WP_Error( 'sufm_notice_version_missing', __( '页面数据不完整，请刷新后重试。', 'sakura-imgopt' ), array( 'status' => 409 ) );
 		}
 
 		if ( (string) $settings['reference_notice_version'] !== $notice_version ) {
@@ -1301,5 +1344,37 @@ final class Requests {
 				$request_id
 			)
 		);
+	}
+
+	/**
+	 * Sum of charged file bytes for many requests in one query.
+	 *
+	 * @param array<int> $request_ids Request ids.
+	 * @return array<int, int> Request id => bytes.
+	 */
+	public function bytes_for_requests( array $request_ids ): array {
+		global $wpdb;
+
+		$request_ids = array_values( array_unique( array_filter( array_map( 'intval', $request_ids ) ) ) );
+
+		if ( ! $request_ids ) {
+			return array();
+		}
+
+		$table = Schema::table( 'delete_request_items' );
+		$marks = implode( ',', array_fill( 0, count( $request_ids ), '%d' ) );
+		$rows  = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT request_id, COALESCE(SUM(charged_bytes),0) AS bytes FROM {$table} WHERE request_id IN ({$marks}) AND object_type='file' GROUP BY request_id", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- IN list and arguments both derive from $request_ids.
+				$request_ids
+			)
+		);
+		$out = array();
+
+		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
+			$out[ (int) $row->request_id ] = (int) $row->bytes;
+		}
+
+		return $out;
 	}
 }

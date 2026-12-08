@@ -204,6 +204,65 @@ final class Layout {
 				'cache-status'  => array( 1, 7, 6 ),
 			),
 		),
+		'lottery-environment' => array(
+			'order' => array( 'env-checks', 'env-versions', 'env-repair' ),
+			'cards' => array(
+				// Two columns: the checks list owns the left 7 columns and spans
+				// both rows; versions and repair stack in the right 5.
+				'env-checks'   => array( 1, 1, 7 ),
+				'env-versions' => array( 1, 8, 5 ),
+				'env-repair'   => array( 2, 8, 5 ),
+			),
+		),
+		'lottery-rules' => array(
+			'order' => array( 'rules-status', 'rules-copy', 'rules-campaign', 'rules-risk', 'rules-budget', 'rules-animation' ),
+			'cards' => array(
+				// 只读状态与公告高度接近，并排第一排；四张设置卡各自独占一整排。
+				'rules-status'    => array( 1, 1, 6 ),
+				'rules-copy'      => array( 1, 7, 6 ),
+				'rules-campaign'  => array( 2, 1, 12 ),
+				'rules-risk'      => array( 3, 1, 12 ),
+				'rules-budget'    => array( 4, 1, 12 ),
+				'rules-animation' => array( 5, 1, 12 ),
+			),
+		),
+		'lottery-pools' => array(
+			'order' => array( 'pool-shared' ),
+			'cards' => array(
+				'pool-shared' => array( 1, 1, 12 ),
+			),
+		),
+		'lottery-board' => array(
+			'order' => array( 'board' ),
+			'cards' => array(
+				'board' => array( 1, 1, 12 ),
+			),
+		),
+		'lottery-fulfillment' => array(
+			'order' => array( 'fulfillment' ),
+			'cards' => array(
+				'fulfillment' => array( 1, 1, 12 ),
+			),
+		),
+		'lottery-records' => array(
+			'order' => array( 'records' ),
+			'cards' => array(
+				'records' => array( 1, 1, 12 ),
+			),
+		),
+		'lottery-audit' => array(
+			'order' => array( 'audit' ),
+			'cards' => array(
+				'audit' => array( 1, 1, 12 ),
+			),
+		),
+		'lottery-economics' => array(
+			'order' => array( 'econ-games', 'econ-dice' ),
+			'cards' => array(
+				'econ-games' => array( 1, 1, 12 ),
+				'econ-dice'  => array( 2, 1, 12 ),
+			),
+		),
 
 	);
 

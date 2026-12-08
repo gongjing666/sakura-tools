@@ -22,13 +22,6 @@ parameters:
     reportUnmatchedIgnoredErrors: true
 
     ignoreErrors:
-        # ZibPay/zibpay_* live in the active theme (zibll), not in this plugin.
-        # The calls are guarded by class_exists()/function_exists() and by
-        # try/catch, so a theme without them degrades to the plain path.
-        -
-            message: '#(Call to static method (add_order|close_order_single|refund_order)\(\) on an unknown class ZibPay|Function zibpay_points_initiate_pay not found)\.#'
-            path: src/UserFiles/Services/Space_Store.php
-
         # The prefixed Guzzle copy ships under vendor/s3/vendor-prefixed and is
         # deliberately not scanned (it is third-party code, ~40k lines).
         -

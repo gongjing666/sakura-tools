@@ -1,0 +1,544 @@
+/**
+ * Editor file panel — shell only.
+ *
+ * The cabinet inside #sufm-app is the user-centre React cabinet and is styled
+ * exclusively by assets/userfiles.css. This file owns only the things that are
+ * editor-specific: the fixed placement, the close button, the sidebar entry
+ * card, the focus layout and the mobile hide. Nothing inside the card is
+ * restyled, so the panel always matches /user/files.
+ *
+ * @package Sakura_Image_Optimizer
+ */
+
+/* ---------- sidebar entry card ---------- */
+
+.sufm-editor {
+	--sufm-ink: #1b2432;
+	--sufm-ink-2: #58627a;
+	--sufm-ink-3: #8b93a6;
+	--sufm-line: #e4e8f0;
+	--sufm-card: #fff;
+	--sufm-accent: #f04494;
+	--sufm-accent-soft: #fff0f6;
+}
+
+.sufm-trigger {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	box-sizing: border-box;
+	width: 100%;
+	margin: 0 0 15px;
+	padding: 12px 14px;
+	background: var(--sufm-card);
+	border: 1px solid var(--sufm-line);
+	border-radius: 10px;
+	color: var(--sufm-ink);
+	font: inherit;
+	font-size: 13px;
+	text-align: left;
+	cursor: pointer;
+	transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.sufm-trigger:hover {
+	border-color: var(--sufm-accent);
+	box-shadow: 0 6px 16px rgba(23, 35, 61, 0.08);
+}
+
+.sufm-trigger:active {
+	transform: translateY(1px);
+}
+
+.sufm-trigger[aria-expanded="true"] {
+	border-color: var(--sufm-accent);
+}
+
+.sufm-trigger-mark {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 32px;
+	height: 32px;
+	border-radius: 9px;
+	background: var(--sufm-accent-soft);
+	color: var(--sufm-accent);
+}
+
+.sufm-trigger-mark svg {
+	width: 18px;
+	height: 18px;
+}
+
+.sufm-trigger-text {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	gap: 1px;
+	min-width: 0;
+}
+
+.sufm-trigger-text strong {
+	font-size: 13px;
+	font-weight: 600;
+	line-height: 1.35;
+}
+
+.sufm-trigger-text span {
+	overflow: hidden;
+	color: var(--sufm-ink-3);
+	font-size: 11px;
+	line-height: 1.4;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.sufm-trigger-state {
+	flex: none;
+	color: var(--sufm-ink-3);
+	font-size: 11px;
+}
+
+.sufm-trigger[aria-expanded="true"] .sufm-trigger-state {
+	color: var(--sufm-accent);
+}
+
+.sufm-trigger.is-floating {
+	position: fixed;
+	right: 20px;
+	bottom: 96px;
+	z-index: 9989;
+	width: auto;
+	margin: 0;
+	box-shadow: 0 10px 26px rgba(23, 35, 61, 0.16);
+}
+
+/* ---------- fixed panel ---------- */
+
+#sufm-picker {
+	position: absolute;
+	z-index: 9990;
+	display: flex;
+	flex-direction: column;
+	box-sizing: border-box;
+	margin: 0;
+	padding: 0;
+	overflow: hidden;
+	background: var(--main-bg-color, #fff);
+	border: 1px solid rgba(50, 50, 50, 0.08);
+	border-radius: 14px;
+	box-shadow: 0 12px 30px rgba(23, 35, 61, 0.09), 0 2px 6px rgba(23, 35, 61, 0.04);
+	font-size: 13px;
+	line-height: 1.5;
+	text-align: left;
+	transition: opacity 0.16s ease, transform 0.16s ease, visibility 0.16s;
+}
+
+#sufm-picker[hidden],
+body.mce-fullscreen #sufm-picker {
+	display: none !important;
+}
+
+#sufm-picker > .sufm {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	min-height: 0;
+	height: 100%;
+	position: static;
+}
+
+/* The front desk layout hard-codes 840px; the panel is exactly as tall as
+ * the writing card, so the manager fills the shell instead. */
+#sufm-picker .sufm-manager {
+	height: 100%;
+	min-height: 0;
+	margin: 0;
+	border: 0;
+	border-radius: 0;
+	box-shadow: none;
+}
+
+#sufm-picker .sufm-files {
+	min-height: 0;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+
+/* The writing-first post layout can narrow the panel to 620px. The shared
+ * ≥1200 rule forces the toolbar onto one line, which pushes 新建文件夹 under
+ * the panel edge; let it wrap in that case. */
+#sufm-picker.is-narrow .sufm-toolbar-main {
+	flex-wrap: wrap;
+	height: auto;
+	min-height: 56px;
+	padding-top: 8px;
+	padding-bottom: 8px;
+	row-gap: 8px;
+}
+
+#sufm-picker.is-narrow .sufm-toolbar-main #sufm-upload {
+	margin-left: 0;
+}
+
+/* The close button is 30px wide at `right: 10px`; reserve 56px on the
+ * header row so the trash tab and the toolbar never slide underneath it. */
+#sufm-picker .sufm-tabs {
+	padding-right: 56px;
+	scroll-padding-right: 56px;
+}
+
+#sufm-picker .sufm-toolbar-view {
+	margin-right: 56px;
+}
+
+/* The front desk grid is a fixed five columns sized for a 1030px card; the
+ * panel is 774px at 1440, so let the column count follow the width instead. */
+#sufm-picker .sufm-cards {
+	grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+}
+
+/* The close button reuses the cabinet's icon button look, moved to the corner. */
+#sufm-picker .sufm-picker-x {
+	position: absolute;
+	top: 12px;
+	right: 10px;
+	z-index: 6;
+	width: 30px;
+	height: 30px;
+}
+
+#sufm-picker .sufm-picker-x .sufm-icon {
+	width: 17px;
+	height: 17px;
+	stroke-width: 1.6;
+}
+
+#sufm-picker .sufm-icon {
+	display: inline-block;
+	width: 18px;
+	height: 18px;
+	flex: none;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	vertical-align: -3px;
+	pointer-events: none;
+}
+
+/* ---------- focus mode ---------- */
+
+body.sufm-picker--focus .sidebar {
+	display: none !important;
+}
+
+body.sufm-picker--focus .content-wrap .content-layout {
+	transition: margin-left 0.18s ease, margin-right 0.18s ease;
+}
+
+body.sufm-picker--focus #sufm-picker {
+	position: fixed;
+}
+
+/* Theme modals (featured-image picker, media dialogs) use z-index 1051 over a
+ * 1040 backdrop and add `modal-open` to <body>. The panel must sit below that
+ * backdrop, otherwise it covers the theme's own attachment picker. */
+body.modal-open #sufm-picker {
+	z-index: 1030;
+}
+
+#sufm-picker.is-away {
+	opacity: 0;
+	visibility: hidden;
+	transform: translateY(-8px);
+	pointer-events: none;
+}
+
+/* Desktop tool: the JS floor is 1360px, mobile UAs never get the markup. */
+@media (max-width: 1359px) {
+	#sufm-picker-trigger,
+	#sufm-picker {
+		display: none !important;
+	}
+}
+
+body.dark-theme #sufm-picker {
+	background: #2c2e38;
+	border-color: rgba(220, 225, 255, 0.12);
+}
+
+/* 编辑页插入反馈、预览灯箱与菜单禁用态 */
+.sufm-editor-toast {
+	position: fixed;
+	left: 50%;
+	bottom: 28px;
+	transform: translateX(-50%);
+	z-index: 2147483002;
+	max-width: 80vw;
+	padding: 9px 16px;
+	border-radius: 8px;
+	background: rgba(34, 36, 44, 0.94);
+	color: #fff;
+	font-size: 13px;
+	line-height: 1.4;
+	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+	pointer-events: none;
+}
+
+.sufm-editor-toast[hidden] {
+	display: none;
+}
+
+/* Drop target that covers the TinyMCE iframe while a file is dragged.
+ * It is fixed rather than inserted into TinyMCE so the same layer works for
+ * the article editor and the BBS post editor. */
+.sufm-editor-drop {
+	position: fixed;
+	z-index: 2147482000;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	border: 2px dashed rgba(240, 68, 148, 0.58);
+	border-radius: 8px;
+	background: rgba(255, 247, 251, 0.86);
+	box-shadow: inset 0 0 0 9999px rgba(240, 68, 148, 0.025);
+	opacity: 0;
+	transform: scale(0.985);
+	transition: opacity 0.16s ease, transform 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+	pointer-events: auto;
+}
+
+.sufm-editor-drop[hidden] { display: none; }
+.sufm-editor-drop.is-visible { opacity: 1; transform: scale(1); }
+
+.sufm-editor-drop.is-over {
+	border-color: var(--sufm-pink, #f04494);
+	background: rgba(255, 235, 245, 0.95);
+	box-shadow: 0 0 0 4px rgba(240, 68, 148, 0.14), inset 0 0 0 9999px rgba(240, 68, 148, 0.03);
+}
+
+.sufm-editor-drop__inner {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 2px;
+	padding: 16px 22px;
+	border-radius: 8px;
+	color: #7a244d;
+	text-align: center;
+	pointer-events: none;
+}
+
+.sufm-editor-drop__icon {
+	display: grid;
+	place-items: center;
+	width: 38px;
+	height: 38px;
+	margin-bottom: 4px;
+	border-radius: 50%;
+	background: var(--sufm-pink, #f04494);
+	color: #fff;
+	box-shadow: 0 8px 18px rgba(240, 68, 148, 0.28);
+}
+
+.sufm-editor-drop__icon svg { width: 20px; height: 20px; }
+.sufm-editor-drop__inner strong { font-size: 14px; font-weight: 600; }
+.sufm-editor-drop__inner small { font-size: 11px; opacity: 0.72; }
+
+body.dark-theme .sufm-editor-drop {
+	border-color: rgba(240, 68, 148, 0.62);
+	background: rgba(42, 28, 37, 0.9);
+}
+
+body.dark-theme .sufm-editor-drop.is-over { background: rgba(58, 35, 48, 0.96); }
+body.dark-theme .sufm-editor-drop__inner { color: #ffd9e9; }
+
+@media (prefers-reduced-motion: reduce) {
+	#sufm-picker [data-sufm-drag] { cursor: default; }
+	#sufm-picker .is-dragging,
+	.sufm-editor-drop { transition: none; animation: none; }
+	.sufm-editor-drop,
+	.sufm-editor-drop.is-visible { transform: none; }
+}
+
+
+.sufm-menu button:disabled,
+.sufm-menu button.is-disabled {
+	opacity: 0.45;
+	cursor: not-allowed;
+}
+
+.sufm-editor-preview {
+	position: fixed;
+	inset: 0;
+	z-index: 2147483001;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 32px;
+	background: rgba(8, 10, 16, 0.82);
+	overscroll-behavior: contain;
+	opacity: 0;
+	transition: opacity 0.16s ease;
+}
+
+.sufm-editor-preview[hidden] {
+	display: none;
+}
+
+.sufm-editor-preview.is-open {
+	opacity: 1;
+}
+
+.sufm-editor-preview-body {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	max-width: 100%;
+	max-height: 100%;
+}
+
+.sufm-editor-preview-body img,
+.sufm-editor-preview-body video {
+	max-width: min(92vw, 1400px);
+	max-height: 84vh;
+	border-radius: 10px;
+	background: #000;
+	box-shadow: 0 24px 70px rgba(0, 0, 0, 0.5);
+}
+
+.sufm-editor-preview-close {
+	position: absolute;
+	top: 18px;
+	right: 20px;
+	width: 38px;
+	height: 38px;
+	border: 0;
+	border-radius: 50%;
+	background: rgba(255, 255, 255, 0.12);
+	color: #fff;
+	font-size: 22px;
+	line-height: 1;
+	cursor: pointer;
+}
+
+.sufm-editor-preview-close:hover {
+	background: rgba(255, 255, 255, 0.22);
+}
+
+
+/* 相册式预览：左右切换、文件名与计数 */
+.sufm-editor-preview {
+	touch-action: pan-y;
+}
+
+.sufm-editor-preview-nav {
+	position: absolute;
+	top: 50%;
+	transform: translateY(-50%);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 48px;
+	height: 72px;
+	padding: 0;
+	border: 0;
+	border-radius: 12px;
+	background: rgba(255, 255, 255, 0.1);
+	color: #fff;
+	font-size: 36px;
+	line-height: 1;
+	cursor: pointer;
+}
+
+.sufm-editor-preview-nav:hover {
+	background: rgba(255, 255, 255, 0.2);
+}
+
+.sufm-editor-preview-nav:disabled {
+	opacity: 0.25;
+	cursor: default;
+}
+
+.sufm-editor-preview-nav.is-prev {
+	left: 20px;
+}
+
+.sufm-editor-preview-nav.is-next {
+	right: 20px;
+}
+
+.sufm-editor-preview.is-single .sufm-editor-preview-nav {
+	display: none;
+}
+
+.sufm-editor-preview-body video {
+	max-height: 76vh;
+}
+
+.sufm-editor-preview-meta {
+	position: absolute;
+	left: 50%;
+	bottom: 18px;
+	transform: translateX(-50%);
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	max-width: calc(100vw - 160px);
+	padding: 6px 14px;
+	border-radius: 999px;
+	background: rgba(12, 14, 20, 0.55);
+	color: #fff;
+	font-size: 12px;
+	line-height: 1.4;
+	pointer-events: none;
+}
+
+.sufm-editor-preview-meta strong {
+	max-width: min(60vw, 700px);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-weight: 500;
+}
+
+.sufm-editor-preview-meta span {
+	opacity: 0.7;
+	white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+	.sufm-editor-preview-nav {
+		width: 38px;
+		height: 56px;
+		font-size: 28px;
+	}
+
+	.sufm-editor-preview-nav.is-prev {
+		left: 8px;
+	}
+
+	.sufm-editor-preview-nav.is-next {
+		right: 8px;
+	}
+
+	.sufm-editor-preview-meta {
+		bottom: 12px;
+		max-width: calc(100vw - 24px);
+	}
+}
+
+.sufm-editor-preview.is-loading .sufm-editor-preview-nav.is-next {
+	animation: sufm-preview-pulse 0.9s ease-in-out infinite;
+}
+
+@keyframes sufm-preview-pulse {
+	50% {
+		opacity: 0.35;
+	}
+}
+
+

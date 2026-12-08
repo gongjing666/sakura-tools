@@ -3,7 +3,8 @@
  * Space expansion store: plans, orders, idempotent grants.
  *
  * Wraps the theme payment plumbing without touching it:
- * ZibPay::add_order() -> zibpay_initiate_pay() -> payment_order_success.
+ * Cash plans debit the theme balance directly; points debit the theme points
+ * wallet directly. Both write their local grant in the same transaction.
  * Idempotency is enforced by UNIQUE(grant_key) = "order:{order_num}".
  *
  * @package Sakura\ImageOptimizer
@@ -204,99 +205,14 @@ final class Space_Store {
 
 		$this->methods = array();
 
-		if ( ! function_exists( 'zibpay_get_payment_methods' ) ) {
-			return $this->methods;
+		// Cash checkout is deliberately closed: the theme only recharges the
+		// wallet (Alipay/WeChat happen before this module), and this module
+		// consumes balance or points. No external channel is enumerated here.
+		if ( function_exists( 'zibpay_get_user_balance' ) && function_exists( 'zibpay_update_user_balance' ) ) {
+			$this->methods['balance'] = array( 'name' => __( '余额支付', 'sakura-imgopt' ) );
 		}
-
-		try {
-			$raw = zibpay_get_payment_methods( (int) self::ORDER_TYPE );
-		} catch ( \Throwable $e ) {
-			return $this->methods;
-		}
-
-		if ( ! is_array( $raw ) ) {
-			return $this->methods;
-		}
-
-		foreach ( $raw as $key => $method ) {
-			$id   = is_string( $key ) ? $key : (string) $key;
-			$name = '';
-
-			if ( is_array( $method ) && isset( $method['name'] ) ) {
-				$name = (string) $method['name'];
-			} elseif ( is_object( $method ) && isset( $method->name ) ) {
-				$name = (string) $method->name;
-			}
-
-			if ( '' === $id ) {
-				continue;
-			}
-
-			$this->methods[ $id ] = array( 'name' => '' !== $name ? $name : $id );
-		}
-
-		$this->methods = $this->filter_payment_methods( $this->methods );
 
 		return $this->methods;
-	}
-
-	/**
-	 * Keeps only the payment channels this plugin is allowed to sell through.
-	 *
-	 * The operator ticks channels in the space settings card; that stored list is
-	 * the source of truth. Sites that can narrow it further (for example a
-	 * staging site that must hide a channel) can still use the
-	 * sufm_space_allowed_payment_methods filter, but it can never re-enable a
-	 * channel that was left unticked.
-	 *
-	 * @param array<string,array<string,string>> $methods Methods keyed by id.
-	 * @return array<string,array<string,string>>
-	 */
-	public function filter_payment_methods( array $methods ): array {
-		$configured = Space_Settings::allowed_methods();
-		$filtered   = apply_filters( 'sufm_space_allowed_payment_methods', $configured );
-
-		if ( ! is_array( $filtered ) ) {
-			$filtered = $configured;
-		}
-
-		// The stored allow-list is the single source of truth; the filter can
-		// only narrow it, never add a channel the operator did not tick.
-		$base = array();
-
-		foreach ( $configured as $key ) {
-			if ( is_string( $key ) ) {
-				$key = sanitize_key( $key );
-
-				if ( '' !== $key ) {
-					$base[ $key ] = true;
-				}
-			}
-		}
-
-		if ( array() === $base ) {
-			return array();
-		}
-
-		$keys = array();
-
-		foreach ( $filtered as $key ) {
-			if ( ! is_string( $key ) ) {
-				continue;
-			}
-
-			$key = sanitize_key( $key );
-
-			if ( isset( $base[ $key ] ) ) {
-				$keys[ $key ] = true;
-			}
-		}
-
-		if ( array() === $keys ) {
-			return array();
-		}
-
-		return array_intersect_key( $methods, $keys );
 	}
 
 	/* --------------------------------------------------------------------- */
@@ -314,7 +230,20 @@ final class Space_Store {
 	 * @param string $method  Payment method key.
 	 * @return array<string,mixed>|WP_Error
 	 */
-	public function purchase( int $user_id, string $plan_id, string $method ) {
+	/**
+	 * Buys a cash plan by debiting the theme balance directly.
+	 *
+	 * The theme owns recharging (Alipay/WeChat happen before this call). This
+	 * module never creates a cash ZibPay order and never opens a payment channel:
+	 * the wallet debit and the local grant are written in one DB transaction.
+	 *
+	 * @param int    $user_id    User id.
+	 * @param string $plan_id    Active plan id.
+	 * @param string $method     Only "balance" is accepted.
+	 * @param string $request_id Client idempotency key.
+	 * @return array<string,mixed>|WP_Error
+	 */
+	public function purchase( int $user_id, string $plan_id, string $method, string $request_id = '' ) {
 		if ( ! Space_Settings::enabled() ) {
 			return new WP_Error(
 				'sufm_space_disabled',
@@ -349,202 +278,235 @@ final class Space_Store {
 			);
 		}
 
-		$method  = sanitize_key( $method );
-		$methods = $this->payment_methods();
+		$method = sanitize_key( $method );
 
-		if ( ! isset( $methods[ $method ] ) ) {
+		if ( '' === $method ) {
+			$method = 'balance';
+		}
+
+		if ( 'balance' !== $method ) {
 			return new WP_Error(
 				'sufm_space_method_missing',
-				__( '该支付方式当前不可用。', 'sakura-imgopt' ),
+				__( '空间套餐只支持余额支付。', 'sakura-imgopt' ),
 				array( 'status' => 400 )
 			);
 		}
 
-		if ( ! function_exists( 'zibpay_initiate_pay' ) || ! class_exists( 'ZibPay' ) ) {
+		if ( ! function_exists( 'zibpay_update_user_balance' ) || ! function_exists( 'zibpay_get_user_balance' ) ) {
 			return new WP_Error(
 				'sufm_space_theme_missing',
-				__( '主题支付组件不可用。', 'sakura-imgopt' ),
+				__( '主题余额组件不可用。', 'sakura-imgopt' ),
 				array( 'status' => 503 )
 			);
 		}
 
-		$order_num = '';
-		$price     = (float) $plan['price'];
-		$other     = array(
-			'plan_id' => (string) $plan['id'],
-			'label'   => (string) $plan['label'],
-			'bytes'   => (int) $plan['bytes'],
-			'days'    => (int) $plan['days'],
-		);
+		$price      = (float) $plan['price'];
+		$request_id = '' !== $request_id ? (string) preg_replace( '/[^A-Za-z0-9_-]/', '', $request_id ) : '';
 
-		/*
-		 * Zibll reads order_data.product_title / product_image for the admin
-		 * order list and the user order centre; without them a storage top-up
-		 * shows up as the generic “付费内容” row with a document icon.
-		 */
-		/*
-		 * The order title is the package label exactly as the admin typed it.
-		 * Packages can be renamed or given odd labels, so never hardcode a
-		 * product name here: the shop, the order list and the receipt must all
-		 * show the same string.
-		 */
-		$product_label = trim( (string) $plan['label'] );
+		if ( '' === $request_id ) {
+			$request_id = function_exists( 'wp_generate_uuid4' ) ? wp_generate_uuid4() : uniqid( '', true );
+		}
 
-		if ( '' === $product_label ) {
-			$product_label = sprintf(
-				/* translators: %s: storage package id, e.g. p10. */
-				__( '扩容包 %s', 'sakura-imgopt' ),
-				(string) $plan['id']
+		$order_num = 'SUFM' . strtoupper( substr( md5( $user_id . '|' . (string) $plan['id'] . '|' . $request_id ), 0, 24 ) );
+		$grant_key = 'order:' . $order_num;
+		$existing  = $this->grant_by_key( $grant_key );
+
+		if ( null !== $existing ) {
+			return $this->purchase_payload( $plan, $order_num, $existing, true );
+		}
+
+		if ( 0 < $price ) {
+			$balance = (float) zibpay_get_user_balance( $user_id );
+
+			if ( $balance + 0.00001 < $price ) {
+				return new WP_Error(
+					'sufm_space_balance_short',
+					__( '余额不足，请先充值', 'sakura-imgopt' ),
+					array( 'status' => 400, 'balance' => $balance, 'price' => $price )
+				);
+			}
+		}
+
+		global $wpdb;
+
+		if ( ! is_object( $wpdb ) ) {
+			return new WP_Error(
+				'sufm_space_purchase_failed',
+				__( '余额支付暂时不可用，请稍后重试。', 'sakura-imgopt' ),
+				array( 'status' => 500 )
 			);
 		}
 
-		$meta = array(
-			'order_data' => array(
-				'product_title' => $product_label,
-				'product_label' => $product_label,
-				'product_image' => self::order_icon_url(),
-				'plan_id'       => (string) $plan['id'],
-				'bytes'         => (int) $plan['bytes'],
-				'days'          => (int) $plan['days'],
-			),
-		);
+		$transaction = $wpdb->query( 'START TRANSACTION' );
+		$committed   = false;
 
-		$order_id = 0;
-
-		$created = null;
+		if ( false === $transaction ) {
+			return new WP_Error(
+				'sufm_space_purchase_failed',
+				__( '余额支付暂时不可用，请稍后重试。', 'sakura-imgopt' ),
+				array( 'status' => 500 )
+			);
+		}
 
 		try {
-			// ZibPay always generates its own order_num; the value passed in is ignored.
-			$created = \ZibPay::add_order(
+			if ( 0 < $price ) {
+				$debited = zibpay_update_user_balance(
+					$user_id,
+					array(
+						'order_num' => $order_num,
+						'value'     => -$price,
+						'type'      => 'space_expand',
+						'desc'      => sprintf(
+							/* translators: %s: package label. */
+							__( '空间扩容 %s', 'sakura-imgopt' ),
+							(string) $plan['label']
+						),
+					)
+				);
+
+				if ( ! $debited ) {
+					$wpdb->query( 'ROLLBACK' );
+					Space_Rules::flush( $user_id );
+
+					return new WP_Error(
+						'sufm_space_balance_short',
+						__( '余额不足，请先充值', 'sakura-imgopt' ),
+						array( 'status' => 400, 'price' => $price )
+					);
+				}
+			}
+
+			$other = array(
+				'plan_id' => (string) $plan['id'],
+				'label'   => (string) $plan['label'],
+				'bytes'   => (int) $plan['bytes'],
+				'days'    => (int) $plan['days'],
+			);
+
+			$granted = $this->grant_from_order(
 				array(
+					'id'          => 0,
+					'order_num'   => $order_num,
 					'user_id'     => $user_id,
+					'order_type'  => self::ORDER_TYPE,
 					'product_id'  => (string) $plan['product_id'],
 					'order_price' => $price,
-					'order_type'  => self::ORDER_TYPE,
-					'status'      => '0',
-					'other'       => $other,
-					'meta'        => $meta,
-				)
-			);
-		} catch ( \Throwable $e ) {
-			$this->log_event(
-				'space.purchase.failed',
-				array(
-					'owner_id'  => $user_id,
-					'result'    => 'error',
-					'order_num' => $order_num,
-					'detail'    => array( 'stage' => 'add_order', 'message' => $e->getMessage() ),
+					'pay_type'    => 'balance',
+					'other'       => wp_json_encode( $other ),
 				)
 			);
 
+			if ( ! $granted ) {
+				$wpdb->query( 'ROLLBACK' );
+				Space_Rules::flush( $user_id );
+				$existing = $this->grant_by_key( $grant_key );
+
+				if ( null !== $existing ) {
+					return $this->purchase_payload( $plan, $order_num, $existing, true );
+				}
+
+				return new WP_Error(
+					'sufm_space_grant_failed',
+					__( '写入授权失败，未扣款，请稍后重试。', 'sakura-imgopt' ),
+					array( 'status' => 500 )
+				);
+			}
+
+			if ( false === $wpdb->query( 'COMMIT' ) ) {
+				$wpdb->query( 'ROLLBACK' );
+				Space_Rules::flush( $user_id );
+
+				return new WP_Error(
+					'sufm_space_grant_failed',
+					__( '写入授权失败，未扣款，请稍后重试。', 'sakura-imgopt' ),
+					array( 'status' => 500 )
+				);
+			}
+
+			$committed = true;
+			Space_Rules::flush( $user_id );
+			wp_cache_delete( $user_id, 'user_meta' );
+
+			return $this->purchase_payload( $plan, $order_num, $this->grant_by_key( $grant_key ), false );
+		} catch ( \Throwable $e ) {
+			if ( ! $committed ) {
+				$wpdb->query( 'ROLLBACK' );
+			}
+
+			try {
+				Space_Rules::flush( $user_id );
+				wp_cache_delete( $user_id, 'user_meta' );
+			} catch ( \Throwable $ignored ) {
+				unset( $ignored );
+			}
+
+			try {
+				$this->log_event(
+					'space.purchase.failed',
+					array(
+						'owner_id'  => $user_id,
+						'result'    => 'error',
+						'order_num' => $order_num,
+						'detail'    => array(
+							'stage'     => $committed ? 'post_commit' : 'balance_transaction',
+							'message'   => $e->getMessage(),
+							'committed' => $committed,
+						),
+					)
+				);
+			} catch ( \Throwable $ignored ) {
+				unset( $ignored );
+			}
+
+			if ( $committed ) {
+				// The wallet debit and grant are already durable. Never tell the
+				// client "not charged" after a successful COMMIT; return the
+				// committed grant so a retry/readback sees the purchase.
+				try {
+					$grant = $this->grant_by_key( $grant_key );
+				} catch ( \Throwable $ignored ) {
+					$grant = null;
+				}
+
+				return $this->purchase_payload( $plan, $order_num, $grant, false );
+			}
+
 			return new WP_Error(
-				'sufm_space_order_failed',
-				__( '创建订单失败，请稍后重试。', 'sakura-imgopt' ),
+				'sufm_space_purchase_failed',
+				__( '余额支付失败，未扣款，请稍后重试。', 'sakura-imgopt' ),
 				array( 'status' => 500 )
 			);
 		}
+	}
 
-		$order_num = is_array( $created ) ? (string) ( $created['order_num'] ?? '' ) : '';
-		$order_id  = is_array( $created ) ? (int) ( $created['id'] ?? 0 ) : 0;
-
-		if ( '' === $order_num ) {
-			$this->log_event(
-				'space.purchase.failed',
-				array(
-					'owner_id'  => $user_id,
-					'result'    => 'error',
-					'order_num' => '',
-					'detail'    => array( 'stage' => 'add_order', 'message' => 'empty order_num' ),
-				)
-			);
-
-			return new WP_Error(
-				'sufm_space_order_failed',
-				__( '创建订单失败，请稍后重试。', 'sakura-imgopt' ),
-				array( 'status' => 500 )
-			);
-		}
-
-		$pay = array();
-
-		try {
-			$pay = zibpay_initiate_pay(
-				array(
-					'user_id'        => $user_id,
-					'payment_method' => $method,
-					'order_num'      => $order_num,
-					'order_price'    => $price,
-					'order_name'     => (string) $plan['label'],
-				)
-			);
-		} catch ( \Throwable $e ) {
-			$this->log_event(
-				'space.purchase.failed',
-				array(
-					'owner_id'  => $user_id,
-					'result'    => 'error',
-					'order_num' => $order_num,
-					'detail'    => array( 'stage' => 'initiate_pay', 'message' => $e->getMessage() ),
-				)
-			);
-
-			return new WP_Error(
-				'sufm_space_pay_failed',
-				__( '发起支付失败，请稍后重试。', 'sakura-imgopt' ),
-				array( 'status' => 502 )
-			);
-		}
-
-		if ( ! is_array( $pay ) ) {
-			$pay = array();
-		}
-
-		// Alipay / channel level failure: surface the theme message instead of
-		// returning a hollow payok=false payload (the UI cannot explain that).
-		if ( ! empty( $pay['error'] ) ) {
-			$message = isset( $pay['msg'] ) && '' !== (string) $pay['msg']
-				? (string) $pay['msg']
-				: __( '发起支付失败，请稍后重试。', 'sakura-imgopt' );
-
-			$this->log_event(
-				'space.purchase.failed',
-				array(
-					'owner_id'  => $user_id,
-					'result'    => 'error',
-					'order_num' => $order_num,
-					'detail'    => array(
-						'stage'   => 'initiate_pay',
-						'channel' => $method,
-						'message' => $message,
-					),
-				)
-			);
-
-			return new WP_Error( 'sufm_space_pay_failed', $message, array( 'status' => 400 ) );
-		}
-
-		$payok = ! empty( $pay['payok'] );
+	/**
+	 * Response shape shared by fresh and idempotent balance purchases.
+	 *
+	 * @param array<string,mixed>      $plan      Normalised plan.
+	 * @param string                   $order_num Local order number.
+	 * @param array<string,mixed>|null $grant     Grant row, if present.
+	 * @param bool                     $duplicate Existing request result.
+	 * @return array<string,mixed>
+	 */
+	private function purchase_payload( array $plan, string $order_num, ?array $grant, bool $duplicate ): array {
+		$bytes = null !== $grant && isset( $grant['bytes'] ) ? (int) $grant['bytes'] : (int) ( $plan['bytes'] ?? 0 );
+		$label = null !== $grant && ! empty( $grant['label'] ) ? (string) $grant['label'] : (string) $plan['label'];
+		$price = null !== $grant && isset( $grant['price'] ) ? (float) $grant['price'] : (float) $plan['price'];
 
 		return array(
-			'order_id'       => $order_id,
+			'order_id'       => 0,
 			'order_num'      => $order_num,
 			'product_id'     => (string) $plan['product_id'],
 			'plan_id'        => (string) $plan['id'],
-			'label'          => (string) $plan['label'],
-			'bytes'          => (int) $plan['bytes'],
-			'bytes_human'    => (string) $plan['bytes_human'],
+			'label'          => $label,
+			'bytes'          => $bytes,
+			'bytes_human'    => self::bytes_human( $bytes ),
 			'days'           => (int) $plan['days'],
 			'price'          => $price,
-			'price_human'    => (string) $plan['price_human'],
-			'payment_method' => $method,
-			'payok'          => $payok,
-			'qr_code'        => isset( $pay['qr_code'] ) ? (string) $pay['qr_code'] : '',
-			'url_qrcode'     => isset( $pay['url_qrcode'] ) ? (string) $pay['url_qrcode'] : '',
-			// url_qrcode is the theme generated data URI (data:image/jpeg;base64,…),
-			// qr_code is the qr.alipay.com payload used for the "open in app" link.
-			'qr_image'       => isset( $pay['url_qrcode'] ) ? (string) $pay['url_qrcode'] : '',
-			'check_sdk'      => isset( $pay['check_sdk'] ) ? (string) $pay['check_sdk'] : '',
-			'expires_in'     => 300,
+			'price_human'    => self::money( $price ),
+			'payment_method' => 'balance',
+			'payok'          => true,
+			'duplicate'      => $duplicate,
 		);
 	}
 
@@ -891,9 +853,23 @@ final class Space_Store {
 			return false;
 		}
 
+		// The hook only fires for a paid order, but refuse an explicit unpaid/
+		// closed/refunded row if another integration calls it directly. A real
+		// theme order carries status "1"; older callers may omit the field.
+		if ( '' !== $data['status'] && '1' !== $data['status'] ) {
+			return false;
+		}
+
 		$product_id = $data['product_id'];
 
 		if ( 0 !== strpos( $product_id, self::PRODUCT_PREFIX ) ) {
+			return false;
+		}
+
+		// Points orders are granted by redeem_points() after the points wallet
+		// update; letting the generic hook grant them too would create a second
+		// capacity row if the order metadata ever gains bytes.
+		if ( 'sufm_space_points' === $product_id || 'points' === strtolower( (string) ( $data['channel'] ?? '' ) ) ) {
 			return false;
 		}
 
@@ -1037,7 +1013,11 @@ final class Space_Store {
 			'order_num'  => $order_num,
 			'user_id'    => isset( $row['user_id'] ) ? (int) $row['user_id'] : 0,
 			'product_id' => $product_id,
+			'status'     => isset( $row['status'] ) ? (string) $row['status'] : '',
 			'price'      => isset( $row['order_price'] ) ? (float) $row['order_price'] : 0.0,
+			// Amount actually charged (coupons / partial payment can make this
+			// lower than order_price); refunds must use this, not list price.
+			'paid_price' => isset( $row['pay_price'] ) && '' !== (string) $row['pay_price'] ? (float) $row['pay_price'] : null,
 			'channel'    => isset( $row['pay_type'] ) ? (string) $row['pay_type'] : '',
 			'plan_id'    => isset( $other['plan_id'] ) ? (string) $other['plan_id'] : '',
 			'label'      => isset( $other['label'] ) ? (string) $other['label'] : '',
@@ -1308,7 +1288,7 @@ final class Space_Store {
 		$orders = $wpdb->prefix . 'zibpay_order';
 		$order  = $wpdb->get_row(
 			$wpdb->prepare(
-				"SELECT id, order_num, order_type, user_id, order_price, pay_type, product_id, other, pay_detail FROM {$orders} WHERE id = %d",
+				"SELECT id, order_num, order_type, user_id, order_price, pay_price, pay_type, product_id, other, pay_detail FROM {$orders} WHERE id = %d",
 				$order_id
 			),
 			ARRAY_A
@@ -1540,7 +1520,7 @@ final class Space_Store {
 	}
 
 	/**
-	 * Records a failed refund attempt and moves rows to refund_failed at 5.
+	 * Records a failed refund attempt; after 5 the attempt counter resets.
 	 *
 	 * @param string $order_num Order number.
 	 * @param string $error     Machine error code.
@@ -1567,20 +1547,30 @@ final class Space_Store {
 		}
 
 		$now      = Space_Rules::now();
-		$failed   = 0;
+		$retries  = 0;
 		$attempts = 0;
 
 		foreach ( $rows as $row ) {
 			$grant_id = isset( $row['id'] ) ? (int) $row['id'] : 0;
 			$owner_id = isset( $row['owner_id'] ) ? (int) $row['owner_id'] : 0;
 			$count    = ( isset( $row['attempts'] ) ? (int) $row['attempts'] : 0 ) + 1;
-			$state    = 5 <= $count ? 'refund_failed' : 'refund_pending';
+
+			// Never park a refund in a terminal state: after five failed wallet
+			// writes reset the counter and keep retrying. The grant stays in
+			// refund_pending (and therefore in the quota) until the wallet write
+			// succeeds, so the user cannot lose both the refund and the capacity.
+			$reset = 5 <= $count;
+
+			if ( $reset ) {
+				$count = 0;
+				$retries++;
+			}
+
 			$attempts = max( $attempts, $count );
 
 			$wpdb->query(
 				$wpdb->prepare(
-					"UPDATE {$table} SET state = %s, attempts = %d, last_error = %s, updated_at = %s WHERE id = %d AND state = 'refund_pending'",
-					$state,
+					"UPDATE {$table} SET state = 'refund_pending', attempts = %d, last_error = %s, updated_at = %s WHERE id = %d AND state = 'refund_pending'",
 					$count,
 					$error,
 					$now,
@@ -1588,24 +1578,20 @@ final class Space_Store {
 				)
 			);
 
-			if ( 'refund_failed' === $state ) {
-				$failed++;
-			}
-
 			Space_Rules::flush( $owner_id );
 		}
 
-		if ( 0 < $failed ) {
+		if ( 0 < $retries ) {
 			$this->log_event(
-				'space.grant.refund_failed',
+				'space.grant.refund_retry',
 				array(
 					'owner_id'  => 0,
-					'result'    => 'error',
+					'result'    => 'warn',
 					'order_num' => $order_num,
 					'detail'    => array(
 						'error'    => $error,
 						'attempts' => $attempts,
-						'rows'     => $failed,
+						'rows'     => $retries,
 					),
 				)
 			);
@@ -1624,10 +1610,17 @@ final class Space_Store {
 		$channel = isset( $data['channel'] ) ? sanitize_key( (string) $data['channel'] ) : '';
 
 		if ( 'balance' === $channel ) {
+			// A paid record with pay_price=0 is a free/fully discounted order:
+			// refund 0, not the list price. Only a missing pay_price falls back.
+			$paid   = array_key_exists( 'paid_price', $data ) ? $data['paid_price'] : null;
+			$amount = null !== $paid
+				? max( 0.0, (float) $paid )
+				: max( 0.0, (float) ( $data['price'] ?? 0 ) );
+
 			return array(
 				'kind'    => 'balance',
 				'channel' => $channel,
-				'amount'  => max( 0.0, (float) ( $data['price'] ?? 0 ) ),
+				'amount'  => $amount,
 			);
 		}
 
@@ -1710,6 +1703,15 @@ final class Space_Store {
 		$limit     = max( 1, min( 100, $limit ) );
 		$table     = $this->table();
 		$threshold = gmdate( 'Y-m-d H:i:s', time() - 60 );
+
+		// Old versions parked refunds in refund_failed after five attempts.
+		// Revive them once so a transient theme/DB outage can still settle.
+		$wpdb->query(
+			$wpdb->prepare(
+				"UPDATE {$table} SET state = 'refund_pending', attempts = 0, updated_at = %s WHERE state = 'refund_failed'",
+				$threshold
+			)
+		);
 
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
@@ -1830,7 +1832,7 @@ final class Space_Store {
 		if ( 0 < $order_id ) {
 			$order = $wpdb->get_row(
 				$wpdb->prepare(
-					"SELECT id, order_num, order_type, user_id, order_price, pay_type, product_id, other, pay_detail FROM {$orders} WHERE id = %d",
+					"SELECT id, order_num, order_type, user_id, order_price, pay_price, pay_type, product_id, other, pay_detail FROM {$orders} WHERE id = %d",
 					$order_id
 				),
 				ARRAY_A
@@ -1840,7 +1842,7 @@ final class Space_Store {
 		if ( ! is_array( $order ) && '' !== $order_num ) {
 			$order = $wpdb->get_row(
 				$wpdb->prepare(
-					"SELECT id, order_num, order_type, user_id, order_price, pay_type, product_id, other, pay_detail FROM {$orders} WHERE order_num = %s LIMIT 1",
+					"SELECT id, order_num, order_type, user_id, order_price, pay_price, pay_type, product_id, other, pay_detail FROM {$orders} WHERE order_num = %s LIMIT 1",
 					$order_num
 				),
 				ARRAY_A
@@ -3176,7 +3178,7 @@ final class Space_Store {
 			0,
 			(int) $wpdb->get_var(
 				$wpdb->prepare(
-					"SELECT COALESCE(SUM(bytes),0) FROM {$table} WHERE owner_id = %d AND source = 'points' AND created_at >= %s",
+					"SELECT COALESCE(SUM(bytes),0) FROM {$table} WHERE owner_id = %d AND source = 'points' AND state NOT IN ('refunded','refund_failed','revoked') AND created_at >= %s",
 					$user_id,
 					$since
 				)
@@ -3245,6 +3247,40 @@ final class Space_Store {
 	 * @param string $request_id Client generated idempotency key.
 	 * @return array<string,mixed>|WP_Error
 	 */
+	/**
+	 * Reads the theme points wallet, guarded for theme-missing installs.
+	 *
+	 * @param int $user_id User id.
+	 * @param int $fallback Value when the theme helper is unavailable.
+	 * @return int
+	 */
+	private function current_points( int $user_id, int $fallback = 0 ): int {
+		if ( 0 >= $user_id || ! function_exists( 'zibpay_get_user_points' ) ) {
+			return $fallback;
+		}
+
+		try {
+			return (int) zibpay_get_user_points( $user_id );
+		} catch ( \Throwable $e ) {
+			return $fallback;
+		}
+	}
+
+	/**
+	 * Redeems points for extra space in one DB transaction.
+	 *
+	 * The points wallet update (theme conditional UPDATE) and the grant row are
+	 * committed together; a failure or process kill rolls both back. No ZibPay
+	 * order or cash/payment function is involved.
+	 *
+	 * @param int    $user_id    User id.
+	 * @param float  $gb         Requested gigabytes.
+	 * @param string $request_id Client idempotency key.
+	 * @param int    $days       Term in days.
+	 * @param int|null $cost_override Package cost override.
+	 * @param string $label      Display label.
+	 * @return array<string,mixed>|WP_Error
+	 */
 	public function redeem_points( int $user_id, float $gb, string $request_id = '', int $days = 0, ?int $cost_override = null, string $label = '' ) {
 		if ( ! Space_Settings::enabled() ) {
 			return new WP_Error( 'sufm_space_closed', __( '扩容功能未开启。', 'sakura-imgopt' ), array( 'status' => 503 ) );
@@ -3275,16 +3311,10 @@ final class Space_Store {
 					'0.5',
 					number_format( (float) $state['max_gb'], 2 )
 				),
-				array(
-					'status' => 400,
-					'min_gb' => 0.5,
-					'max_gb' => (float) $state['max_gb'],
-				)
+				array( 'status' => 400, 'min_gb' => 0.5, 'max_gb' => (float) $state['max_gb'] )
 			);
 		}
 
-		// Price the term, not just the size: the old flat rate let a client ask
-		// for days=0 and receive a permanent grant for the price of one year.
 		$days = $days > 0 ? min( 3650, $days ) : 365;
 
 		$cost = null !== $cost_override && $cost_override > 0
@@ -3293,6 +3323,22 @@ final class Space_Store {
 
 		if ( 0 >= $cost ) {
 			return new WP_Error( 'sufm_points_range', __( '兑换数量无效。', 'sakura-imgopt' ), array( 'status' => 400 ) );
+		}
+
+		// Idempotency must win before the insufficient-points/daily-cap checks:
+		// a retry after a successful redemption has 0 points and must return the
+		// existing grant, not a misleading "insufficient points" error.
+		$request_id = '' !== $request_id ? (string) preg_replace( '/[^A-Za-z0-9_-]/', '', $request_id ) : '';
+
+		if ( '' === $request_id ) {
+			$request_id = function_exists( 'wp_generate_uuid4' ) ? wp_generate_uuid4() : uniqid( '', true );
+		}
+
+		$grant_key = 'points:' . md5( $user_id . '|' . $request_id );
+		$existing  = $this->grant_by_key( $grant_key );
+
+		if ( null !== $existing ) {
+			return $this->grant_summary( $existing, (int) $state['balance'] );
 		}
 
 		if ( (int) $state['balance'] < $cost ) {
@@ -3304,11 +3350,7 @@ final class Space_Store {
 					$cost,
 					(int) $state['balance']
 				),
-				array(
-					'status'  => 400,
-					'cost'    => $cost,
-					'balance' => (int) $state['balance'],
-				)
+				array( 'status' => 400, 'cost' => $cost, 'balance' => (int) $state['balance'] )
 			);
 		}
 
@@ -3321,249 +3363,188 @@ final class Space_Store {
 					number_format( (float) $state['used_gb'], 2 ),
 					number_format( (float) $state['daily_cap_gb'], 2 )
 				),
-				array(
-					'status'  => 400,
-					'used_gb' => (float) $state['used_gb'],
-					'cap_gb'  => (float) $state['daily_cap_gb'],
-				)
+				array( 'status' => 400, 'used_gb' => (float) $state['used_gb'], 'cap_gb' => (float) $state['daily_cap_gb'] )
 			);
-		}
-
-		$request_id = '' !== $request_id ? (string) preg_replace( '/[^A-Za-z0-9_-]/', '', $request_id ) : '';
-
-		$suffix = '' !== $request_id
-			? md5( $user_id . '|' . $request_id )
-			: ( function_exists( 'wp_generate_uuid4' ) ? wp_generate_uuid4() : uniqid( '', true ) );
-
-		$grant_key = 'points:' . $suffix;
-
-		// Idempotency: the same request_id returns the same grant, no second charge.
-		$existing = $this->grant_by_key( $grant_key );
-
-		if ( null !== $existing ) {
-			return $this->grant_summary( $existing, (int) $state['balance'] );
 		}
 
 		if ( ! function_exists( 'zibpay_update_user_points' ) ) {
 			return new WP_Error( 'sufm_points_off', __( '主题积分组件不可用。', 'sakura-imgopt' ), array( 'status' => 503 ) );
 		}
 
-		$bytes = (int) round( $gb * 1073741824 );
-
-		$product_title = '' !== $label ? $label : Space_Settings::points_label( $gb, $days );
-
-		$charged   = false;
-		$order_id  = 0;
-		$order_num = '';
-
-		// Prefer a real theme order so the redemption shows up in both order
-		// centres (pay_type=points, order_type=21). Falls back to the plain
-		// deduction when the theme's zibpay class is unavailable.
-		$order_ready = class_exists( 'ZibPay' ) && function_exists( 'zibpay_points_initiate_pay' );
-		$order       = null;
-
-		if ( $order_ready ) {
-			try {
-				$order = \ZibPay::add_order(
-					array(
-						'user_id'     => $user_id,
-						'product_id'  => 'sufm_space_points',
-						'count'       => 1,
-						'order_price' => $cost,
-						'order_type'  => self::ORDER_TYPE,
-						'pay_type'    => 'points',
-						'pay_price'   => $cost,
-						'pay_detail'  => array( 'points' => $cost ),
-						'meta'        => array(
-							'order_data' => array(
-								'product_title' => $product_title,
-								'product_image' => self::order_icon_url(),
-								'plan_id'       => '',
-								'bytes'         => $bytes,
-								'days'          => $days,
-								'points'        => $cost,
-								'count'         => 1,
-								'prices'        => array(
-									'pay_price'   => $cost,
-									'total_price' => $cost,
-									'unit_price'  => $cost,
-								),
-							),
-							'pay_modo'    => 'points',
-						),
-					)
-				);
-			} catch ( \Throwable $e ) {
-				unset( $e );
-				$order = null;
-			}
-		}
-
-		if ( is_array( $order ) && '' !== (string) ( $order['order_num'] ?? '' ) ) {
-			$order_id  = isset( $order['id'] ) ? (int) $order['id'] : 0;
-			$order_num = (string) $order['order_num'];
-
-			$paid = zibpay_points_initiate_pay(
-				array(
-					'user_id'        => $user_id,
-					'payment_method' => 'points',
-					'order_num'      => $order_num,
-					'order_price'    => $cost,
-					'desc'           => $product_title,
-				)
-			);
-
-			if ( ! empty( $paid['error'] ) ) {
-				if ( $order_id > 0 ) {
-					try {
-						\ZibPay::close_order_single( $order_id, 'failed', __( '积分支付失败', 'sakura-imgopt' ) );
-					} catch ( \Throwable $e ) {
-						unset( $e );
-					}
-				}
-
-				return new WP_Error( 'sufm_points_failed', isset( $paid['msg'] ) ? (string) $paid['msg'] : __( '积分扣除失败，请稍后重试。', 'sakura-imgopt' ), array( 'status' => 500 ) );
-			}
-
-			$charged = true;
-		} else {
-			try {
-				$charged = (bool) zibpay_update_user_points(
-					$user_id,
-					array(
-						'value' => -$cost,
-						'type'  => 'space_expand',
-						/* translators: %s: granted GB. */
-						'desc'  => sprintf( __( '空间扩容 %s GB', 'sakura-imgopt' ), number_format( $gb, 2 ) ),
-					)
-				);
-			} catch ( \Throwable $e ) {
-				$charged = false;
-			}
-		}
-
-		if ( ! $charged ) {
-			return new WP_Error( 'sufm_points_failed', __( '积分扣除失败，请稍后重试。', 'sakura-imgopt' ), array( 'status' => 500 ) );
-		}
-		$expires_at = gmdate( 'Y-m-d H:i:s', time() + ( $days * 86400 ) );
-		$now        = Space_Rules::now();
-		$label      = sprintf(
-			/* translators: %s: granted GB. */
-			__( '积分兑换 %s GB', 'sakura-imgopt' ),
-			number_format( $gb, 2 )
-		);
-
-		$meta = function_exists( 'wp_json_encode' )
-			? (string) wp_json_encode(
-				array(
-					'gb'         => $gb,
-					'cost'       => $cost,
-					'request_id' => $request_id,
-					'actor'      => $user_id,
-				)
-			)
-			: '';
+		$bytes  = (int) round( $gb * 1073741824 );
+		$label  = '' !== $label ? $label : Space_Settings::points_label( $gb, $days );
+		$expiry = gmdate( 'Y-m-d H:i:s', time() + ( $days * 86400 ) );
+		$order  = 'SUFMP' . strtoupper( substr( md5( $user_id . '|' . $gb . '|' . $days . '|' . $cost . '|' . $request_id ), 0, 24 ) );
 
 		global $wpdb;
 
 		if ( ! is_object( $wpdb ) ) {
-			$this->refund_points( $user_id, $cost, $gb );
-
-			return new WP_Error( 'sufm_grant_insert', __( '写入授权失败，积分已退回。', 'sakura-imgopt' ), array( 'status' => 500 ) );
+			return new WP_Error( 'sufm_points_failed', __( '积分支付暂时不可用，请稍后重试。', 'sakura-imgopt' ), array( 'status' => 500 ) );
 		}
 
-		$table   = $this->table();
-		$columns = '(owner_id, grant_key, source, channel, bytes, label, expires_at, state, order_id, order_num, price, points, attempts, last_error, meta, created_at, updated_at)';
+		$transaction = $wpdb->query( 'START TRANSACTION' );
+		$committed   = false;
 
-		$inserted = (int) $wpdb->query(
-			$wpdb->prepare(
-				"INSERT IGNORE INTO {$table} {$columns} VALUES (%d, %s, 'points', 'points', %d, %s, %s, 'active', %d, %s, 0, %d, 0, '', %s, %s, %s)",
+		if ( false === $transaction ) {
+			return new WP_Error( 'sufm_points_failed', __( '积分支付暂时不可用，请稍后重试。', 'sakura-imgopt' ), array( 'status' => 500 ) );
+		}
+
+		try {
+			$debited = zibpay_update_user_points(
 				$user_id,
-				$grant_key,
-				$bytes,
-				$label,
-				$expires_at,
-				$order_id,
-				$order_num,
-				$cost,
-				$meta,
-				$now,
-				$now
-			)
-		);
+				array(
+					'value' => -$cost,
+					'type'  => 'space_expand',
+					'desc'  => sprintf(
+						/* translators: %s: granted GB. */
+						__( '空间扩容 %s GB', 'sakura-imgopt' ),
+						number_format( $gb, 2 )
+					),
+				)
+			);
 
-		if ( 1 !== $inserted ) {
-			// Points already taken: give them back before reporting the failure.
-			$this->refund_points( $user_id, $cost, $gb );
-			$this->refund_points_order( $order_id );
+			if ( ! $debited ) {
+				$wpdb->query( 'ROLLBACK' );
+				Space_Rules::flush( $user_id );
+				wp_cache_delete( $user_id, 'user_meta' );
 
-			return new WP_Error( 'sufm_grant_insert', __( '写入授权失败，积分已退回。', 'sakura-imgopt' ), array( 'status' => 500 ) );
-		}
+				$balance_now = $this->current_points( $user_id, (int) $state['balance'] );
 
-		$grant_id = (int) $wpdb->insert_id;
-
-		// Two concurrent redemptions can both pass the pre-check above because
-		// the balance and the daily total are read outside any lock. Re-read the
-		// total now that the row exists; if the batch pushed the day over the
-		// cap, undo this grant and hand the points back.
-		$used_after = self::points_used_bytes( $user_id ) / 1073741824;
-
-		if ( $used_after > (float) $state['daily_cap_gb'] + 0.001 ) {
-			$wpdb->delete( $table, array( 'id' => $grant_id ), array( '%d' ) );
-			$this->refund_points( $user_id, $cost, $gb );
-			$this->refund_points_order( $order_id );
-			Space_Rules::flush( $user_id );
-
-			return new WP_Error( 'sufm_points_daily', __( '今日兑换已达上限，本次兑换已撤销。', 'sakura-imgopt' ), array( 'status' => 409 ) );
-		}
-
-		Space_Rules::flush( $user_id );
-
-		$this->log_event(
-			'space.grant.points',
-			array(
-				'owner_id' => $user_id,
-				'result'   => 'ok',
-				'detail'   => array(
-					'grant_id' => $grant_id,
-					'grant_key' => $grant_key,
-					'gb'       => $gb,
-					'cost'     => $cost,
-					'bytes'    => $bytes,
-				),
-			)
-		);
-
-		$after = (int) $state['balance'] - $cost;
-
-		if ( function_exists( 'zibpay_get_user_points' ) ) {
-			try {
-				$after = (int) zibpay_get_user_points( $user_id );
-			} catch ( \Throwable $e ) {
-				$after = (int) $state['balance'] - $cost;
+				return new WP_Error(
+					'sufm_points_short',
+					sprintf(
+						/* translators: 1: required points, 2: current balance. */
+						__( '积分不足：需要 %1$d，当前 %2$d', 'sakura-imgopt' ),
+						$cost,
+						$balance_now
+					),
+					array( 'status' => 400, 'cost' => $cost, 'balance' => $balance_now )
+				);
 			}
-		}
 
-		return array(
-			'grant_id'    => $grant_id,
-			'bytes'       => $bytes,
-			'bytes_human' => self::bytes_human( $bytes ),
-			'gb'          => $gb,
-			'cost'        => $cost,
-			'balance'     => $after,
-			'expires_at'  => '' === $expires_at ? '' : self::local_time( $expires_at ),
-			'duplicate'   => false,
-		);
+			$table   = $this->table();
+			$columns = '(owner_id, grant_key, source, channel, bytes, label, expires_at, state, order_id, order_num, price, points, attempts, last_error, meta, created_at, updated_at)';
+			$meta    = function_exists( 'wp_json_encode' )
+				? (string) wp_json_encode(
+					array(
+						'gb'         => $gb,
+						'cost'       => $cost,
+						'request_id' => $request_id,
+						'actor'      => $user_id,
+					)
+				)
+				: '';
+			$now     = Space_Rules::now();
+
+			$inserted = (int) $wpdb->query(
+				$wpdb->prepare(
+					"INSERT IGNORE INTO {$table} {$columns} VALUES (%d, %s, 'points', 'points', %d, %s, %s, 'active', 0, %s, 0, %d, 0, '', %s, %s, %s)",
+					$user_id,
+					$grant_key,
+					$bytes,
+					$label,
+					$expiry,
+					$order,
+					$cost,
+					$meta,
+					$now,
+					$now
+				)
+			);
+
+			if ( 1 !== $inserted ) {
+				$wpdb->query( 'ROLLBACK' );
+				Space_Rules::flush( $user_id );
+				wp_cache_delete( $user_id, 'user_meta' );
+				$existing = $this->grant_by_key( $grant_key );
+
+				if ( null !== $existing ) {
+					return $this->grant_summary( $existing, $this->current_points( $user_id, (int) $state['balance'] ) );
+				}
+
+				return new WP_Error( 'sufm_points_grant_failed', __( '写入授权失败，积分已退回，请稍后重试。', 'sakura-imgopt' ), array( 'status' => 500 ) );
+			}
+
+			$used_after = self::points_used_bytes( $user_id ) / 1073741824;
+
+			if ( $used_after > (float) $state['daily_cap_gb'] + 0.001 ) {
+				$wpdb->query( 'ROLLBACK' );
+				Space_Rules::flush( $user_id );
+
+				return new WP_Error( 'sufm_points_daily', __( '今日兑换已达上限，本次兑换已撤销。', 'sakura-imgopt' ), array( 'status' => 409 ) );
+			}
+
+			if ( false === $wpdb->query( 'COMMIT' ) ) {
+				$wpdb->query( 'ROLLBACK' );
+				Space_Rules::flush( $user_id );
+
+				return new WP_Error( 'sufm_points_grant_failed', __( '写入授权失败，积分已退回，请稍后重试。', 'sakura-imgopt' ), array( 'status' => 500 ) );
+			}
+
+			$committed = true;
+			Space_Rules::flush( $user_id );
+			wp_cache_delete( $user_id, 'user_meta' );
+			$row = $this->grant_by_key( $grant_key );
+
+			if ( null === $row ) {
+				$row = array(
+					'id'         => (int) $wpdb->insert_id,
+					'bytes'      => $bytes,
+					'expires_at' => $expiry,
+					'points'     => $cost,
+				);
+			}
+
+			$summary              = $this->grant_summary( $row, $this->current_points( $user_id, max( 0, (int) $state['balance'] - $cost ) ) );
+			$summary['duplicate'] = false;
+
+			return $summary;
+		} catch ( \Throwable $e ) {
+			if ( ! $committed ) {
+				$wpdb->query( 'ROLLBACK' );
+			}
+
+			try {
+				Space_Rules::flush( $user_id );
+				wp_cache_delete( $user_id, 'user_meta' );
+			} catch ( \Throwable $ignored ) {
+				unset( $ignored );
+			}
+
+			try {
+				$this->log_event(
+					'space.points.failed',
+					array(
+						'owner_id'  => $user_id,
+						'result'    => 'error',
+						'order_num' => $order,
+						'detail'    => array(
+							'stage'     => $committed ? 'post_commit' : 'points_transaction',
+							'message'   => $e->getMessage(),
+							'committed' => $committed,
+						),
+					)
+				);
+			} catch ( \Throwable $ignored ) {
+				unset( $ignored );
+			}
+
+			if ( $committed ) {
+				$row = $this->grant_by_key( $grant_key );
+
+				if ( null !== $row ) {
+					$summary              = $this->grant_summary( $row, $this->current_points( $user_id, max( 0, (int) $state['balance'] - $cost ) ) );
+					$summary['duplicate'] = false;
+
+					return $summary;
+				}
+			}
+
+			return new WP_Error( 'sufm_points_failed', __( '积分支付失败，未扣分，请稍后重试。', 'sakura-imgopt' ), array( 'status' => 500 ) );
+		}
 	}
 
-	/**
-	 * Gives points back after a failed grant insert.
-	 *
-	 * @param int   $user_id User id.
-	 * @param int   $cost    Points to return.
-	 * @param float $gb      Granted GB (for the description).
-	 * @return void
-	 */
+
 	/**
 	 * Redeems a configured points package (points are their own product line).
 	 *
@@ -3610,41 +3591,5 @@ final class Space_Store {
 		return $this->redeem_points( $user_id, $gb, $request_id, $days, $cost, (string) ( $package['label'] ?? '' ) );
 	}
 
-	/**
-	 * Marks the theme order as refunded when the grant could not be stored.
-	 *
-	 * @param int $order_id Order id (0 when the fallback path was used).
-	 * @return void
-	 */
-	private function refund_points_order( int $order_id ): void {
-		if ( $order_id <= 0 || ! class_exists( '\ZibPay' ) ) {
-			return;
-		}
 
-		try {
-			\ZibPay::refund_order( $order_id );
-		} catch ( \Throwable $e ) {
-			unset( $e );
-		}
-	}
-
-	private function refund_points( int $user_id, int $cost, float $gb ): void {
-		if ( 0 >= $cost || ! function_exists( 'zibpay_update_user_points' ) ) {
-			return;
-		}
-
-		try {
-			zibpay_update_user_points(
-				$user_id,
-				array(
-					'value' => $cost,
-					'type'  => 'space_expand_refund',
-					/* translators: %s: granted GB. */
-					'desc'  => sprintf( __( '空间扩容失败退回 %s GB', 'sakura-imgopt' ), number_format( $gb, 2 ) ),
-				)
-			);
-		} catch ( \Throwable $e ) {
-			return;
-		}
-	}
 }

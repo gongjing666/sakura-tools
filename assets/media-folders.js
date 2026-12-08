@@ -183,7 +183,7 @@
 	}
 	function appendFolder( host, folder, owner ) {
 		var k = owner.id + ':' + folder.id, li = text( 'li', 'sufm-tree-item' );
-		var expanded = open.has( k ); li.appendChild( row( { kind: 'folder', label: folder.name, count: folder.count, owner: owner.id, folder: folder.id, locked: folder.locked || folder.can_drop === false, active: ownerId() === Number( owner.id ) && folderId() === String( folder.id ), sortable: true, expanded: expanded, expand: ( folder.children || [] ).length ? function () { toggle( k ); } : null, click: function () { navigateOwner( owner.id, folder.id ); }, actions: folderActions( owner, folder ) } ) );
+		var expanded = open.has( k ); li.appendChild( row( { kind: 'folder', label: folder.name, count: ( folder.total != null ? folder.total : folder.count ), owner: owner.id, folder: folder.id, locked: folder.locked || folder.can_drop === false, active: ownerId() === Number( owner.id ) && folderId() === String( folder.id ), sortable: true, expanded: expanded, expand: ( folder.children || [] ).length ? function () { toggle( k ); } : null, click: function () { navigateOwner( owner.id, folder.id ); }, actions: folderActions( owner, folder ) } ) );
 		if ( expanded ) { var ul = text( 'ul' ); ( folder.children || [] ).forEach( function ( f ) { appendFolder( ul, f, owner ); } ); li.appendChild( ul ); } host.appendChild( li );
 	}
 	function render() {

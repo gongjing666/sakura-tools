@@ -1,6 +1,6 @@
 /*
  * Four added columns (source / owner / virtual folder / size) on top of
- * WordPress' own set and whatever FileBird adds must not squeeze the file
+ * WordPress' own set and any third-party folder sidebar must not squeeze the file
  * name into one character per line. Let the table size to its content and
  * give the name column a floor; wide screens scroll sideways instead.
  */

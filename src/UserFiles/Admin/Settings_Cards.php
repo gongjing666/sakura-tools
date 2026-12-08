@@ -11,6 +11,7 @@ namespace Nboke\UserFiles\Admin;
 
 use Nboke\UserFiles\Frontend\Providers\Generic;
 use Nboke\UserFiles\Services\Theme_Limits;
+use Nboke\UserFiles\Services\Zibll_Upload_Compat;
 use Nboke\UserFiles\Settings;
 use WP_Error;
 
@@ -56,7 +57,6 @@ final class Settings_Cards {
 		'max_user_folders',
 		'max_folder_depth',
 		'daily_upload_files',
-		'max_concurrent_uploads',
 		'upload_requests_per_minute',
 		'site_storage_warning_percent',
 		'max_pending_delete_requests',
@@ -96,6 +96,7 @@ final class Settings_Cards {
 			'groups'       => self::policy_groups(),
 			'themeLimits'  => self::theme_limits( $settings ),
 			'allowedTypes' => self::allowed_types( $settings ),
+			'zibll'        => Zibll_Upload_Compat::state(),
 		);
 	}
 
@@ -119,7 +120,27 @@ final class Settings_Cards {
 		$stored = is_array( $stored ) ? $stored : array();
 		$clean  = self::clean_fields( $card, $fields );
 
+		$zibll = array();
+
+		if ( self::SETTINGS === $card && Zibll_Upload_Compat::is_active() ) {
+			$normalized = Zibll_Upload_Compat::normalize( $fields );
+
+			if ( is_wp_error( $normalized ) ) {
+				return $normalized;
+			}
+
+			$zibll = $normalized;
+		}
+
 		$settings = Settings::sanitize( array_merge( Settings::defaults(), $stored, $clean ) );
+
+		if ( self::SETTINGS === $card && Zibll_Upload_Compat::is_active() ) {
+			$applied = Zibll_Upload_Compat::apply( $zibll, $settings );
+
+			if ( is_wp_error( $applied ) ) {
+				return $applied;
+			}
+		}
 
 		update_option( Settings::OPTION, $settings, false );
 
@@ -187,6 +208,10 @@ final class Settings_Cards {
 			);
 		}
 
+		if ( array_key_exists( 'zibll_follow_sizes', $fields ) ) {
+			$clean['zibll_follow_sizes'] = ! empty( $fields['zibll_follow_sizes'] );
+		}
+
 		return $clean;
 	}
 
@@ -223,6 +248,20 @@ final class Settings_Cards {
 		$types = is_array( $settings['allowed_types'] ?? null ) ? $settings['allowed_types'] : array();
 
 		$values['allowed_types'] = array_values( array_map( 'strval', $types ) );
+
+		$zibll = Zibll_Upload_Compat::state();
+
+		if ( null !== $zibll ) {
+			foreach ( (array) ( $zibll['sizes'] ?? array() ) as $row ) {
+				foreach ( array( 'image', 'video', 'file' ) as $type ) {
+					$values[ 'zibll_' . $type . '_' . (string) $row['key'] ] = (string) ( $row[ $type ] ?? 0 );
+				}
+			}
+
+			$values['zibll_batch'] = (string) ( $zibll['batch'] ?? 0 );
+		}
+
+		$values['zibll_follow_sizes'] = ! empty( $settings['zibll_follow_sizes'] );
 
 		return $values;
 	}
@@ -327,7 +366,6 @@ final class Settings_Cards {
 				'fields' => array(
 					self::field( 'daily_upload_files', __( '每日上传文件数', 'sakura-imgopt' ), '', 1, 100000 ),
 					self::field( 'daily_upload_bytes_mb', __( '每日上传量（MB）', 'sakura-imgopt' ), __( '按 UTC 自然日累计。', 'sakura-imgopt' ), 1, 1048576 ),
-					self::field( 'max_concurrent_uploads', __( '并发上传数', 'sakura-imgopt' ), __( '前端同时上传的通道数。', 'sakura-imgopt' ), 1, 8 ),
 					self::field( 'upload_requests_per_minute', __( '每分钟上传请求', 'sakura-imgopt' ), '', 1, 600 ),
 					self::field( 'site_storage_budget_bytes_mb', __( '全站容量预算（MB）', 'sakura-imgopt' ), __( '0 表示不启用全站预算。', 'sakura-imgopt' ), 0, 1048576 ),
 					self::field( 'site_storage_warning_percent', __( '预算告警阈值', 'sakura-imgopt' ), __( '百分比，达到后提示管理员。', 'sakura-imgopt' ), 10, 100 ),
@@ -415,6 +453,7 @@ final class Settings_Cards {
 				'mime'    => (string) $mime,
 				'label'   => (string) $label,
 				'checked' => in_array( (string) $mime, $current, true ),
+				'group'   => Settings::type_group( (string) $mime ),
 			);
 		}
 

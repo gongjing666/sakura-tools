@@ -158,4 +158,149 @@ final class TabGateTest extends TestCase {
 		$this->assertArrayHasKey( 'gate', $meta );
 		$this->assertSame( array(), \Sakura\ImageOptimizer\Admin\Registry::tab_meta( 'files', 'nope' ) );
 	}
+
+	/**
+	 * The module gate closes the tab and owns the explanation.
+	 *
+	 * @return void
+	 */
+	public function test_module_gate_closes_tab_and_wins_the_explanation(): void {
+		$tab_checks = 0;
+		$state      = $this->resolve_gate(
+			array(
+				'when' => static fn(): bool => false,
+				'note' => static fn(): string => 'module closed',
+				'code' => 'module',
+			),
+			array(
+				'when' => static function () use ( &$tab_checks ): bool {
+					++$tab_checks;
+					return true;
+				},
+				'note' => static fn(): string => 'tab closed',
+				'code' => 'tab',
+			)
+		);
+
+		$this->assertFalse( $state['enabled'] );
+		$this->assertSame( 'module closed', $state['note'] );
+		$this->assertSame( 'module', $state['code'] );
+		$this->assertSame( 0, $tab_checks, 'A closed module must short-circuit the tab gate.' );
+	}
+
+	/**
+	 * Tab gates still stack on an open module gate.
+	 *
+	 * @return void
+	 */
+	public function test_tab_gate_stacks_on_open_module_gate(): void {
+		$state = $this->resolve_gate(
+			array( 'when' => static fn(): bool => true ),
+			array(
+				'when' => static fn(): bool => false,
+				'note' => static fn(): string => 'tab closed',
+				'code' => 'tab',
+			)
+		);
+
+		$this->assertFalse( $state['enabled'] );
+		$this->assertSame( 'tab closed', $state['note'] );
+		$this->assertSame( 'tab', $state['code'] );
+	}
+
+	/**
+	 * Both layers open: no note, no code.
+	 *
+	 * @return void
+	 */
+	public function test_open_layers_return_empty_note_and_code(): void {
+		$state = $this->resolve_gate(
+			array( 'when' => static fn(): bool => true ),
+			array( 'when' => static fn(): bool => true )
+		);
+
+		$this->assertTrue( $state['enabled'] );
+		$this->assertSame( '', $state['note'] );
+		$this->assertSame( '', $state['code'] );
+	}
+
+	/**
+	 * A caps-only tab gate has no `when` and must not close the tab.
+	 *
+	 * @return void
+	 */
+	public function test_caps_only_tab_gate_passes(): void {
+		$state = $this->resolve_gate( array(), array( 'caps' => 'review' ) );
+
+		$this->assertTrue( $state['enabled'] );
+		$this->assertSame( '', $state['code'] );
+	}
+
+	/**
+	 * A failing module gate without a note still closes with its code.
+	 *
+	 * @return void
+	 */
+	public function test_module_gate_without_note_keeps_code(): void {
+		$state = $this->resolve_gate( array( 'when' => static fn(): bool => false, 'code' => 'm' ), array() );
+
+		$this->assertFalse( $state['enabled'] );
+		$this->assertSame( '', $state['note'] );
+		$this->assertSame( 'm', $state['code'] );
+	}
+
+	/**
+	 * A throwing module gate fails closed instead of breaking the request.
+	 *
+	 * @return void
+	 */
+	public function test_module_gate_exception_fails_closed(): void {
+		$state = $this->resolve_gate(
+			array(
+				'when' => static function (): bool {
+					throw new \RuntimeException( 'boom' );
+				},
+				'code' => 'zibll',
+			),
+			array()
+		);
+
+		$this->assertFalse( $state['enabled'] );
+		$this->assertSame( 'zibll', $state['code'] );
+	}
+
+	/**
+	 * The zibll gate moved to the module: performance carries no gate of its own.
+	 *
+	 * @return void
+	 */
+	public function test_zibll_module_owns_the_gate(): void {
+		$modules = \Sakura\ImageOptimizer\Admin\Registry::modules();
+
+		$this->assertArrayHasKey( 'gate', $modules['zibll'] );
+		$this->assertArrayNotHasKey( 'gate', $modules['zibll']['tabs']['performance'] );
+
+		$gate = \Sakura\ImageOptimizer\Admin\Registry::tab_gate( 'zibll', 'performance' );
+
+		$this->assertCount( 5, $gate );
+		$this->assertSame( 'zibll', $gate['code'] );
+		$this->assertSame( 'manage', $gate['caps'] );
+	}
+
+	/**
+	 * Invokes the private gate resolver so the merge rules can be tested directly.
+	 *
+	 * @param array<string,mixed> $module_gate Module level gate.
+	 * @param array<string,mixed> $tab_gate    Tab level gate.
+	 * @return array{enabled:bool,note:string,code:string}
+	 */
+	private function resolve_gate( array $module_gate, array $tab_gate ): array {
+		$method = new \ReflectionMethod( \Sakura\ImageOptimizer\Admin\Registry::class, 'resolve_gate' );
+		$method->setAccessible( true );
+
+		/** @var array{enabled:bool,note:string,code:string} $state */
+		$state = $method->invoke( null, $module_gate, $tab_gate );
+
+		return $state;
+	}
 }

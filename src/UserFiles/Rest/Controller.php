@@ -26,6 +26,7 @@ use Nboke\UserFiles\Services\Quota;
 use Nboke\UserFiles\Services\Sanction_Service;
 use Nboke\UserFiles\Services\Uploader;
 use Nboke\UserFiles\Settings;
+use Nboke\UserFiles\Support\Client_Policy;
 use Nboke\UserFiles\Support\Time;
 use WP_Error;
 use WP_REST_Request;
@@ -37,6 +38,18 @@ defined( 'ABSPATH' ) || exit;
  * Every owner id comes from the session; a request body can never name one.
  */
 final class Controller {
+
+	/**
+	 * Latest instance, used by the admin media picker's read-only quota views.
+	 *
+	 * The picker must not depend on the front-end entry being enabled, so its
+	 * media endpoints cannot call the `sufm/v1` permission-protected routes.
+	 * They delegate to the same instance instead of duplicating the quota and
+	 * capacity builders.
+	 *
+	 * @var self|null
+	 */
+	private static ?self $instance = null;
 
 	/**
 	 * Route namespace.
@@ -303,13 +316,15 @@ final class Controller {
 			$params = (array) $request->get_params();
 		}
 
-		$plan_id = isset( $params['plan_id'] ) ? sanitize_key( (string) $params['plan_id'] ) : '';
-		$method  = isset( $params['method'] ) ? sanitize_key( (string) $params['method'] ) : '';
+		$plan_id    = isset( $params['plan_id'] ) ? sanitize_key( (string) $params['plan_id'] ) : '';
+		$method     = isset( $params['method'] ) ? sanitize_key( (string) $params['method'] ) : '';
+		$request_id = isset( $params['request_id'] ) ? sanitize_text_field( (string) $params['request_id'] ) : '';
 
 		$result = \Nboke\UserFiles\Services\Space_Store::instance()->purchase(
 			(int) get_current_user_id(),
 			$plan_id,
-			$method
+			$method,
+			$request_id
 		);
 
 		if ( is_wp_error( $result ) ) {
@@ -619,6 +634,7 @@ final class Controller {
 	 * @param Sanction_Service|null $sanctions Sanction decisions.
 	 */
 	public function __construct( Files $files, Folders $folders, Requests $requests, Quota $quota, Uploader $uploader, Executor $executor, Events $events, ?Notifier $notifier = null, ?Sync_Service $sync = null, ?Sanction_Service $sanctions = null ) {
+		self::$instance = $this;
 		$this->files     = $files;
 		$this->folders   = $folders;
 		$this->requests  = $requests;
@@ -629,6 +645,15 @@ final class Controller {
 		$this->notifier  = $notifier;
 		$this->sync      = $sync;
 		$this->sanctions = $sanctions;
+	}
+
+	/**
+	 * Current controller instance for read-only admin consumers.
+	 *
+	 * @return self|null
+	 */
+	public static function instance(): ?self {
+		return self::$instance;
 	}
 
 	/**
@@ -794,7 +819,7 @@ final class Controller {
 		$row = $wpdb->get_row(
 			$wpdb->prepare(
 				"SELECT
-					(SELECT COUNT(*) FROM {$files} WHERE owner_id=%d AND lifecycle='active') AS files_total,
+					(SELECT COUNT(*) FROM {$files} WHERE owner_id=%d AND lifecycle='active' AND pending_request_id=0) AS files_total,
 					(SELECT COUNT(*) FROM {$folders} WHERE owner_id=%d AND lifecycle='active') AS folders_total,
 					(SELECT COUNT(*) FROM {$request} WHERE owner_id=%d AND status=%s) AS pending_total,
 					(SELECT COUNT(*) FROM {$request} WHERE owner_id=%d AND status=%s) AS approved_total", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
@@ -813,6 +838,32 @@ final class Controller {
 			'pending'  => $row ? (int) $row->pending_total : 0,
 			'approved' => $row ? (int) $row->approved_total : 0,
 		);
+	}
+
+	/**
+	 * Parse a folder id parameter without silently coercing bad input.
+	 *
+	 * `absint( '../' )` and `absint( '-3' )` return 0/3; treating those as a
+	 * real target turns a malformed request into "move to root" or another
+	 * folder. Only plain non-negative integers pass.
+	 *
+	 * @param mixed $value Raw parameter.
+	 * @return int|null Null when absent, -1 when invalid.
+	 */
+	private function folder_param( $value ): ?int {
+		if ( null === $value || '' === $value ) {
+			return null;
+		}
+
+		if ( is_int( $value ) ) {
+			return $value >= 0 ? $value : -1;
+		}
+
+		if ( ! is_string( $value ) || ! preg_match( '/^[0-9]+$/', $value ) ) {
+			return -1;
+		}
+
+		return (int) $value;
 	}
 
 	/**
@@ -836,32 +887,7 @@ final class Controller {
 					'over'      => (int) $snapshot['available'] <= 0,
 				),
 				'counts' => $counts,
-				'policy' => array(
-					'max_file_bytes'    => (int) $settings['max_file_bytes'],
-					'max_user_files'    => (int) $settings['max_user_files'],
-					'max_folder_depth'  => (int) $settings['max_folder_depth'],
-					'allowed_types'     => $settings['allowed_types'],
-					'extensions'        => array_map(
-						static function ( $mime ) {
-							$map = array(
-								'image/jpeg'      => 'jpg',
-								'image/png'       => 'png',
-								'image/webp'      => 'webp',
-								'image/gif'       => 'gif',
-								'application/pdf' => 'pdf',
-								'text/plain'      => 'txt',
-								'application/zip' => 'zip',
-								'video/mp4'       => 'mp4',
-								'audio/mpeg'      => 'mp3',
-							);
-
-							return $map[ $mime ] ?? '';
-						},
-						$settings['allowed_types']
-					),
-					'reference_notice'  => $this->notice(),
-					'notice_version'    => (string) $settings['reference_notice_version'],
-				),
+				'policy' => Client_Policy::build( $settings ),
 			)
 		);
 	}
@@ -1105,8 +1131,14 @@ final class Controller {
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public function items( WP_REST_Request $request ): WP_REST_Response|WP_Error {
-		$owner    = get_current_user_id();
-		$folder   = (int) $request->get_param( 'folder_id' );
+		$owner  = get_current_user_id();
+		$folder = $this->folder_param( $request->get_param( 'folder_id' ) );
+
+		if ( -1 === $folder ) {
+			return rest_ensure_response( new WP_Error( 'sufm_folder_invalid', __( '文件夹参数不正确。', 'sakura-imgopt' ), array( 'status' => 400 ) ) );
+		}
+
+		$folder   = $folder ?? 0;
 		$type     = sanitize_key( (string) $request->get_param( 'type' ) );
 		$search   = sanitize_text_field( (string) $request->get_param( 'search' ) );
 		$cursor   = absint( $request->get_param( 'cursor' ) );
@@ -1176,6 +1208,8 @@ final class Controller {
 							'name'       => (string) $row->name,
 							'locked'     => (int) $row->pending_request_id > 0,
 							'count'      => (int) ( $row->file_count ?? 0 ),
+							'total'      => (int) ( $row->file_total ?? $row->file_count ?? 0 ),
+							'bytes'      => (int) ( $row->bytes_total ?? 0 ),
 							'updated_at' => (string) $row->updated_at,
 						);
 					},
@@ -1229,14 +1263,14 @@ final class Controller {
 	 * @return WP_REST_Response
 	 */
 	public function upload_policy(): WP_REST_Response {
-		$settings = Settings::get();
+		$policy = Client_Policy::build( Settings::get() );
 
 		return rest_ensure_response(
 			array(
-				'max_bytes'   => (int) $settings['max_file_bytes'],
-				'max_files'   => (int) $settings['max_user_files'],
-				'extensions'  => $this->extensions( $settings['allowed_types'] ),
-				'notice'      => $this->notice(),
+				'max_bytes'  => (int) $policy['max_file_bytes'],
+				'max_files'  => (int) $policy['max_user_files'],
+				'extensions' => $policy['extensions'],
+				'notice'     => $policy['notice_text'],
 			)
 		);
 	}
@@ -1249,7 +1283,13 @@ final class Controller {
 	 */
 	public function uploads( WP_REST_Request $request ): WP_REST_Response|WP_Error {
 		$owner  = get_current_user_id();
-		$folder = absint( $request->get_param( 'folder_id' ) );
+		$folder = $this->folder_param( $request->get_param( 'folder_id' ) );
+
+		if ( -1 === $folder ) {
+			return rest_ensure_response( new WP_Error( 'sufm_folder_invalid', __( '目标文件夹不正确。', 'sakura-imgopt' ), array( 'status' => 400 ) ) );
+		}
+
+		$folder = $folder ?? 0;
 		$key    = (string) $request->get_param( 'idempotency_key' );
 		$files  = $request->get_file_params();
 
@@ -1274,7 +1314,13 @@ final class Controller {
 	 */
 	public function create_folder( WP_REST_Request $request ): WP_REST_Response|WP_Error {
 		$owner  = get_current_user_id();
-		$parent = absint( $request->get_param( 'parent_id' ) );
+		$parent = $this->folder_param( $request->get_param( 'parent_id' ) );
+
+		if ( -1 === $parent ) {
+			return rest_ensure_response( new WP_Error( 'sufm_folder_invalid', __( '上级文件夹不正确。', 'sakura-imgopt' ), array( 'status' => 400 ) ) );
+		}
+
+		$parent = $parent ?? 0;
 		$name   = sanitize_text_field( (string) $request->get_param( 'name' ) );
 
 		$folder = $this->folders->create( $owner, $parent, $name );
@@ -1301,7 +1347,11 @@ final class Controller {
 		$owner = get_current_user_id();
 		$id    = (int) $request['id'];
 		$name  = $request->get_param( 'name' );
-		$move  = $request->get_param( 'folder_id' );
+		$move  = $this->folder_param( $request->get_param( 'folder_id' ) );
+
+		if ( -1 === $move ) {
+			return rest_ensure_response( new WP_Error( 'sufm_folder_invalid', __( '目标文件夹不正确。', 'sakura-imgopt' ), array( 'status' => 400 ) ) );
+		}
 
 		if ( null !== $name ) {
 			$done = $this->files->rename( $owner, $id, sanitize_text_field( (string) $name ) );
@@ -1311,7 +1361,7 @@ final class Controller {
 		}
 
 		if ( null !== $move ) {
-			$done = $this->files->move( $owner, $id, absint( $move ), $this->folders );
+			$done = $this->files->move( $owner, $id, $move, $this->folders );
 			if ( is_wp_error( $done ) ) {
 				return rest_ensure_response( $done );
 			}
@@ -1330,7 +1380,11 @@ final class Controller {
 		$owner = get_current_user_id();
 		$id    = (int) $request['id'];
 		$name   = sanitize_text_field( (string) $request->get_param( 'name' ) );
-		$parent = $request->get_param( 'parent_id' );
+		$parent = $this->folder_param( $request->get_param( 'parent_id' ) );
+
+		if ( -1 === $parent ) {
+			return rest_ensure_response( new WP_Error( 'sufm_folder_invalid', __( '上级文件夹不正确。', 'sakura-imgopt' ), array( 'status' => 400 ) ) );
+		}
 
 		if ( '' !== $name ) {
 			$done = $this->folders->rename( $owner, $id, $name );
@@ -1341,7 +1395,7 @@ final class Controller {
 		}
 
 		if ( null !== $parent ) {
-			$done = $this->folders->move( $owner, $id, absint( $parent ) );
+			$done = $this->folders->move( $owner, $id, $parent );
 
 			if ( is_wp_error( $done ) ) {
 				return rest_ensure_response( $done );
@@ -1364,10 +1418,14 @@ final class Controller {
 		$per_page = min( 50, max( 1, absint( $request->get_param( 'per_page' ) ?: 10 ) ) );
 
 		$result = $this->requests->list_for_owner( $owner, $status, $page, $per_page );
-		$rows   = array();
+		$ids   = array_map( static function ( $row ) { return (int) $row->id; }, $result['rows'] );
+		$items = $this->requests->items_for_requests( $ids );
+		$bytes = $this->requests->bytes_for_requests( $ids );
+		$rows  = array();
 
 		foreach ( $result['rows'] as $row ) {
-			$rows[] = $this->describe_request( $row );
+			$id = (int) $row->id;
+			$rows[] = $this->describe_request( $row, null, false, $items[ $id ] ?? array(), $bytes[ $id ] ?? 0 );
 		}
 
 		return rest_ensure_response(
@@ -1498,39 +1556,52 @@ final class Controller {
 			return rest_ensure_response( new WP_Error( 'sufm_empty', __( '请选择要操作的文件。', 'sakura-imgopt' ), array( 'status' => 400 ) ) );
 		}
 
-		$done    = array();
-		$skipped = array();
 		$name    = sanitize_text_field( (string) $request->get_param( 'name' ) );
-		$folder  = absint( $request->get_param( 'folder_id' ) );
+		$folder  = $this->folder_param( $request->get_param( 'folder_id' ) );
 
+		if ( -1 === $folder ) {
+			return rest_ensure_response( new WP_Error( 'sufm_folder_invalid', __( '目标文件夹不正确。', 'sakura-imgopt' ), array( 'status' => 400 ) ) );
+		}
+
+		$folder = $folder ?? 0;
+
+		if ( 'move' === $action ) {
+			$ids = array();
+			foreach ( array_slice( $raw, 0, 100 ) as $entry ) {
+				$id = absint( is_array( $entry ) ? ( $entry['id'] ?? 0 ) : $entry );
+				if ( $id > 0 ) { $ids[] = $id; }
+			}
+
+			if ( ! $ids ) { return rest_ensure_response( array( 'done' => array(), 'skipped' => array() ) ); }
+
+			$result = $this->files->move_batch( $owner, $ids, $folder, $this->folders );
+
+			if ( is_wp_error( $result ) ) {
+				$skipped = array();
+				foreach ( $ids as $id ) { $skipped[] = array( 'id' => $id, 'error' => $result->get_error_code() ); }
+				return rest_ensure_response( array( 'done' => array(), 'skipped' => $skipped ) );
+			}
+
+			return rest_ensure_response( $result );
+		}
+
+		$done = array(); $skipped = array();
 		foreach ( array_slice( $raw, 0, 100 ) as $entry ) {
 			$id = absint( is_array( $entry ) ? ( $entry['id'] ?? 0 ) : $entry );
 
-			if ( $id <= 0 ) {
-				continue;
-			}
+			if ( $id <= 0 ) { continue; }
 
-			$result = 'rename' === $action
-				? $this->files->rename( $owner, $id, $name )
-				: $this->files->move( $owner, $id, $folder, $this->folders );
+			$result = $this->files->rename( $owner, $id, $name );
 
 			if ( is_wp_error( $result ) ) {
-				$skipped[] = array(
-					'id'    => $id,
-					'error' => $result->get_error_code(),
-				);
+				$skipped[] = array( 'id' => $id, 'error' => $result->get_error_code() );
 				continue;
 			}
 
 			$done[] = $id;
 		}
 
-		return rest_ensure_response(
-			array(
-				'done'    => $done,
-				'skipped' => $skipped,
-			)
-		);
+		return rest_ensure_response( array( 'done' => $done, 'skipped' => $skipped ) );
 	}
 
 	/**
@@ -2754,8 +2825,11 @@ final class Controller {
 	 * @param bool                      $with_items Whether to load item rows.
 	 * @return array<string, mixed>
 	 */
-	private function describe_request( object $row, ?array $summary = null, bool $with_items = true ): array {
-		$items = $with_items ? $this->requests->items( (int) $row->id ) : array();
+	private function describe_request( object $row, ?array $summary = null, bool $with_items = true, ?array $items = null, ?int $bytes = null ): array {
+		$has_items = null !== $items;
+		$item_rows = $has_items ? $items : ( $with_items ? $this->requests->items( (int) $row->id ) : array() );
+		$has_bytes = null !== $bytes;
+		$explicit  = $has_bytes ? (int) $bytes : 0;
 
 		$owner_login = (string) ( $row->owner_login ?? '' );
 		$owner_name  = (string) ( $row->owner_name ?? '' );
@@ -2786,10 +2860,10 @@ final class Controller {
 						'bytes'       => (int) $item->charged_bytes,
 					);
 				},
-				$items
+				$item_rows
 			),
-			'item_count'          => $with_items ? count( $items ) : (int) ( $summary['item_count'] ?? 0 ),
-			'bytes'               => $with_items ? $this->requests->bytes( (int) $row->id ) : (int) ( $summary['bytes'] ?? 0 ),
+			'item_count'          => $has_items || $with_items ? count( $item_rows ) : (int) ( $summary['item_count'] ?? 0 ),
+			'bytes'               => $has_bytes ? $explicit : ( $with_items ? $this->requests->bytes( (int) $row->id ) : (int) ( $summary['bytes'] ?? 0 ) ),
 			'created_at'          => (string) $row->created_at,
 			'reviewed_at'         => (string) $row->reviewed_at,
 			'approval_revision'   => (int) $row->approval_revision,
@@ -2799,42 +2873,4 @@ final class Controller {
 		);
 	}
 
-	/**
-	 * Fixed reference notice text shown before a deletion request.
-	 *
-	 * @return string
-	 */
-	private function notice(): string {
-		return __( '删除后文章、商品、头像等位置的链接可能失效，请自行确认这些文件是否仍被使用。通过审核只代表申请被批准，管理员确认执行后才会真正删除。', 'sakura-imgopt' );
-	}
-
-	/**
-	 * Map allowed MIME types to the extensions shown in the file picker.
-	 *
-	 * @param array<int, string> $mimes Allowed MIME list.
-	 * @return array<int, string>
-	 */
-	private function extensions( array $mimes ): array {
-		$map = array(
-			'image/jpeg'      => 'jpg',
-			'image/png'       => 'png',
-			'image/webp'      => 'webp',
-			'image/gif'       => 'gif',
-			'application/pdf' => 'pdf',
-			'text/plain'      => 'txt',
-			'application/zip' => 'zip',
-			'video/mp4'       => 'mp4',
-			'audio/mpeg'      => 'mp3',
-		);
-
-		$out = array();
-
-		foreach ( $mimes as $mime ) {
-			if ( isset( $map[ $mime ] ) ) {
-				$out[] = $map[ $mime ];
-			}
-		}
-
-		return $out;
-	}
 }

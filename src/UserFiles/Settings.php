@@ -77,6 +77,113 @@ final class Settings {
 	);
 
 	/**
+	 * One MIME => extension list table for every surface.
+	 *
+	 * WordPress 7.1.5 recognises all of these extensions (verified with
+	 * wp_check_filetype()); Client_Policy, the uploader's wp_handle_upload()
+	 * allow-list and the picker's accept list all read this table. Keep the
+	 * core mapping, not the textbook MIME: WordPress maps m4v to video/mp4,
+	 * m4a to audio/mpeg, psd to octet-stream (not selectable), and avi to
+	 * video/avi.
+	 *
+	 * @var array<string, array<int,string>>
+	 */
+	private const MIME_EXTENSIONS = array(
+		'image/jpeg'       => array( 'jpg', 'jpeg', 'jpe' ),
+		'image/png'        => array( 'png' ),
+		'image/webp'       => array( 'webp' ),
+		'image/gif'        => array( 'gif' ),
+		'image/avif'       => array( 'avif' ),
+		'image/heic'       => array( 'heic' ),
+		'image/heif'       => array( 'heif' ),
+		'image/tiff'       => array( 'tiff', 'tif' ),
+		'image/bmp'        => array( 'bmp' ),
+		'image/x-icon'     => array( 'ico' ),
+		'application/pdf'  => array( 'pdf' ),
+		'text/plain'       => array( 'txt', 'srt' ),
+		'application/zip'  => array( 'zip' ),
+		'video/mp4'        => array( 'mp4', 'm4v' ),
+		'video/webm'       => array( 'webm' ),
+		'video/x-matroska' => array( 'mkv' ),
+		'video/quicktime'  => array( 'mov', 'qt' ),
+		'video/ogg'        => array( 'ogv' ),
+		'video/avi'        => array( 'avi' ),
+		'video/mpeg'       => array( 'mpeg', 'mpg', 'mpe' ),
+		'video/3gpp'       => array( '3gp', '3gpp' ),
+		'video/x-ms-wmv'   => array( 'wmv' ),
+		'video/x-flv'      => array( 'flv' ),
+		'audio/mpeg'       => array( 'mp3', 'm4a', 'm4b' ),
+		'audio/flac'       => array( 'flac' ),
+		'audio/ogg'        => array( 'ogg', 'oga' ),
+		'audio/wav'        => array( 'wav', 'x-wav' ),
+		'audio/aac'        => array( 'aac' ),
+		'audio/x-ms-wma'   => array( 'wma' ),
+		'audio/x-matroska' => array( 'mka' ),
+		'application/msword' => array( 'doc' ),
+		'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => array( 'docx' ),
+		'application/vnd.ms-excel' => array( 'xls' ),
+		'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' => array( 'xlsx' ),
+		'application/vnd.ms-powerpoint' => array( 'ppt', 'pot', 'pps' ),
+		'application/vnd.openxmlformats-officedocument.presentationml.presentation' => array( 'pptx' ),
+		'application/vnd.oasis.opendocument.text' => array( 'odt' ),
+		'application/vnd.oasis.opendocument.spreadsheet' => array( 'ods' ),
+		'application/vnd.oasis.opendocument.presentation' => array( 'odp' ),
+		'application/rtf'  => array( 'rtf' ),
+		'text/csv'         => array( 'csv' ),
+		'application/x-7z-compressed' => array( '7z' ),
+		'application/rar'  => array( 'rar' ),
+		'application/x-tar' => array( 'tar' ),
+		'application/x-gzip' => array( 'gz', 'gzip' ),
+	);
+
+	/**
+	 * Types enabled on a fresh install.
+	 *
+	 * Modern containers people actually upload now; legacy/rare containers
+	 * (BMP, OGV, 3GP, WMV, FLV, WMA, MKA, RTF, TAR, GZ) stay selectable but
+	 * off by default. Existing sites keep their stored list until saved.
+	 *
+	 * @var array<int,string>
+	 */
+	private const DEFAULT_ALLOWED_TYPES = array(
+		'image/jpeg',
+		'image/png',
+		'image/webp',
+		'image/gif',
+		'image/avif',
+		'image/heic',
+		'image/heif',
+		'image/tiff',
+		'image/x-icon',
+		'application/pdf',
+		'text/plain',
+		'application/zip',
+		'video/mp4',
+		'video/webm',
+		'video/x-matroska',
+		'video/quicktime',
+		'video/avi',
+		'video/mpeg',
+		'audio/mpeg',
+		'audio/flac',
+		'audio/ogg',
+		'audio/wav',
+		'audio/aac',
+		'application/msword',
+		'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+		'application/vnd.ms-excel',
+		'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+		'application/vnd.ms-powerpoint',
+		'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+		'application/vnd.oasis.opendocument.text',
+		'application/vnd.oasis.opendocument.spreadsheet',
+		'application/vnd.oasis.opendocument.presentation',
+		'text/csv',
+		'application/x-7z-compressed',
+		'application/rar',
+	);
+
+	/**
 	 * Settings stored in bytes but edited in megabytes.
 	 */
 	private const MB_FIELDS = array(
@@ -85,6 +192,17 @@ final class Settings {
 		'daily_upload_bytes',
 		'site_storage_budget_bytes',
 	);
+
+	/**
+	 * Keys that have been removed from the schema.
+	 *
+	 * sanitize() already rebuilds the array without them, but the upgrade
+	 * routine also deletes them from the stored option so exports and support
+	 * dumps do not show settings that no longer exist.
+	 *
+	 * @var array<int,string>
+	 */
+	private const REMOVED_KEYS = array( 'max_concurrent_uploads' );
 
 	/**
 	 * Every default, once.
@@ -102,7 +220,6 @@ final class Settings {
 			'max_folder_depth'            => 8,
 			'daily_upload_files'          => 100,
 			'daily_upload_bytes'          => 536870912,
-			'max_concurrent_uploads'      => 2,
 			'upload_requests_per_minute'  => 20,
 			'max_pending_delete_requests' => 20,
 			'max_delete_request_items'    => 1000,
@@ -112,17 +229,8 @@ final class Settings {
 			'theme_upload_limit_day'         => 0,
 			'theme_upload_limit_source'      => '',
 			'theme_upload_limit_synced_at'   => '',
-			'allowed_types'               => array(
-				'image/jpeg',
-				'image/png',
-				'image/webp',
-				'image/gif',
-				'application/pdf',
-				'text/plain',
-				'application/zip',
-				'video/mp4',
-				'audio/mpeg',
-			),
+			'allowed_types'               => self::DEFAULT_ALLOWED_TYPES,
+			'zibll_follow_sizes'          => true,
 			'reference_notice_version'    => self::NOTICE_VERSION,
 			'tree_style'                  => self::STYLE_WINDOWS,
 			'folder_accent'               => '',
@@ -130,7 +238,7 @@ final class Settings {
 	}
 
 	/**
-	 * MIME labels for the default allow list.
+	 * MIME labels for every selectable type (defaults are a subset).
 	 *
 	 * @return array<string, string>
 	 */
@@ -140,12 +248,108 @@ final class Settings {
 			'image/png'        => __( 'PNG 图片', 'sakura-imgopt' ),
 			'image/webp'       => __( 'WebP 图片', 'sakura-imgopt' ),
 			'image/gif'        => __( 'GIF 图片', 'sakura-imgopt' ),
+			'image/avif'       => __( 'AVIF 图片', 'sakura-imgopt' ),
+			'image/heic'       => __( 'HEIC 图片', 'sakura-imgopt' ),
+			'image/heif'       => __( 'HEIF 图片', 'sakura-imgopt' ),
+			'image/tiff'       => __( 'TIFF 图片', 'sakura-imgopt' ),
+			'image/bmp'        => __( 'BMP 图片', 'sakura-imgopt' ),
+			'image/x-icon'     => __( 'ICO 图标', 'sakura-imgopt' ),
+			'video/mp4'        => __( 'MP4 / M4V 视频', 'sakura-imgopt' ),
+			'video/webm'       => __( 'WebM 视频', 'sakura-imgopt' ),
+			'video/x-matroska' => __( 'MKV 视频', 'sakura-imgopt' ),
+			'video/quicktime'  => __( 'MOV 视频', 'sakura-imgopt' ),
+			'video/ogg'        => __( 'OGV 视频', 'sakura-imgopt' ),
+			'video/avi'        => __( 'AVI 视频', 'sakura-imgopt' ),
+			'video/mpeg'       => __( 'MPEG 视频', 'sakura-imgopt' ),
+			'video/3gpp'       => __( '3GP 视频', 'sakura-imgopt' ),
+			'video/x-ms-wmv'   => __( 'WMV 视频', 'sakura-imgopt' ),
+			'video/x-flv'      => __( 'FLV 视频', 'sakura-imgopt' ),
+			'audio/mpeg'       => __( 'MP3 / M4A 音频', 'sakura-imgopt' ),
+			'audio/flac'       => __( 'FLAC 音频', 'sakura-imgopt' ),
+			'audio/ogg'        => __( 'OGG / Opus 音频', 'sakura-imgopt' ),
+			'audio/wav'        => __( 'WAV 音频', 'sakura-imgopt' ),
+			'audio/aac'        => __( 'AAC 音频', 'sakura-imgopt' ),
+			'audio/x-ms-wma'   => __( 'WMA 音频', 'sakura-imgopt' ),
+			'audio/x-matroska' => __( 'MKA 音频', 'sakura-imgopt' ),
 			'application/pdf'  => __( 'PDF 文档', 'sakura-imgopt' ),
-			'text/plain'       => __( '纯文本', 'sakura-imgopt' ),
+			'text/plain'       => __( '纯文本 / SRT 字幕', 'sakura-imgopt' ),
 			'application/zip'  => __( 'ZIP 压缩包', 'sakura-imgopt' ),
-			'video/mp4'        => __( 'MP4 视频', 'sakura-imgopt' ),
-			'audio/mpeg'       => __( 'MP3 音频', 'sakura-imgopt' ),
+			'application/msword' => __( 'Word 文档（DOC）', 'sakura-imgopt' ),
+			'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => __( 'Word 文档（DOCX）', 'sakura-imgopt' ),
+			'application/vnd.ms-excel' => __( 'Excel 表格（XLS）', 'sakura-imgopt' ),
+			'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' => __( 'Excel 表格（XLSX）', 'sakura-imgopt' ),
+			'application/vnd.ms-powerpoint' => __( 'PowerPoint 演示（PPT）', 'sakura-imgopt' ),
+			'application/vnd.openxmlformats-officedocument.presentationml.presentation' => __( 'PowerPoint 演示（PPTX）', 'sakura-imgopt' ),
+			'application/vnd.oasis.opendocument.text' => __( 'ODT 文档', 'sakura-imgopt' ),
+			'application/vnd.oasis.opendocument.spreadsheet' => __( 'ODS 表格', 'sakura-imgopt' ),
+			'application/vnd.oasis.opendocument.presentation' => __( 'ODP 演示', 'sakura-imgopt' ),
+			'application/rtf'  => __( 'RTF 文档', 'sakura-imgopt' ),
+			'text/csv'         => __( 'CSV 表格', 'sakura-imgopt' ),
+			'application/x-7z-compressed' => __( '7Z 压缩包', 'sakura-imgopt' ),
+			'application/rar'  => __( 'RAR 压缩包', 'sakura-imgopt' ),
+			'application/x-tar' => __( 'TAR 归档', 'sakura-imgopt' ),
+			'application/x-gzip' => __( 'GZ 压缩包', 'sakura-imgopt' ),
 		);
+	}
+
+	/**
+	 * Selectable MIME => extension list. One table for Client_Policy, the
+	 * uploader and any admin diagnostic that needs to explain an extension.
+	 *
+	 * @return array<string, array<int,string>>
+	 */
+	public static function extensions_map(): array {
+		return self::MIME_EXTENSIONS;
+	}
+
+	/**
+	 * Types enabled on a fresh install.
+	 *
+	 * @return array<int,string>
+	 */
+	public static function default_allowed_types(): array {
+		return self::DEFAULT_ALLOWED_TYPES;
+	}
+
+	/**
+	 * Coarse group used by the policy card. Labels live in the card payload,
+	 * so a new type is grouped automatically by its MIME family.
+	 *
+	 * @param string $mime MIME type.
+	 * @return string
+	 */
+	public static function type_group( string $mime ): string {
+		$mime = strtolower( trim( $mime ) );
+
+		if ( str_starts_with( $mime, 'image/' ) ) {
+			return __( '图片', 'sakura-imgopt' );
+		}
+
+		if ( str_starts_with( $mime, 'video/' ) ) {
+			return __( '视频', 'sakura-imgopt' );
+		}
+
+		if ( str_starts_with( $mime, 'audio/' ) ) {
+			return __( '音频', 'sakura-imgopt' );
+		}
+
+		if ( in_array( $mime, array( 'application/zip', 'application/x-7z-compressed', 'application/rar', 'application/x-tar', 'application/x-gzip' ), true ) ) {
+			return __( '压缩包', 'sakura-imgopt' );
+		}
+
+		return __( '文档', 'sakura-imgopt' );
+	}
+
+	/**
+	 * User-facing reference-impact notice.
+	 *
+	 * One source for the first-paint bootstrap, the REST summary and the
+	 * delete dialog; the long and short variants used to diverge.
+	 *
+	 * @return string
+	 */
+	public static function reference_notice_text(): string {
+		return __( '删除后文章、商品、头像等位置的链接可能失效，请自行确认后再提交', 'sakura-imgopt' );
 	}
 
 	/**
@@ -158,6 +362,34 @@ final class Settings {
 		$stored = is_array( $stored ) ? $stored : array();
 
 		return self::sanitize( array_merge( self::defaults(), $stored ) );
+	}
+
+	/**
+	 * Delete removed keys from the stored option.
+	 *
+	 * @return bool Whether the option was rewritten.
+	 */
+	public static function drop_removed_keys(): bool {
+		$stored = get_option( self::OPTION, array() );
+
+		if ( ! is_array( $stored ) || ! $stored ) {
+			return false;
+		}
+
+		$changed = false;
+
+		foreach ( self::REMOVED_KEYS as $key ) {
+			if ( array_key_exists( $key, $stored ) ) {
+				unset( $stored[ $key ] );
+				$changed = true;
+			}
+		}
+
+		if ( $changed ) {
+			update_option( self::OPTION, $stored, false );
+		}
+
+		return $changed;
 	}
 
 	/**
@@ -240,7 +472,6 @@ final class Settings {
 		$out['max_folder_depth']             = self::clamp_int( self::pick( $value, 'max_folder_depth', $defaults['max_folder_depth'] ), 1, 32 );
 		$out['daily_upload_files']           = self::clamp_int( self::pick( $value, 'daily_upload_files', $defaults['daily_upload_files'] ), 1, 100000 );
 		$out['daily_upload_bytes']           = self::clamp_bytes( self::pick( $value, 'daily_upload_bytes', $defaults['daily_upload_bytes'] ), 1048576, 1099511627776 );
-		$out['max_concurrent_uploads']        = self::clamp_int( self::pick( $value, 'max_concurrent_uploads', $defaults['max_concurrent_uploads'] ), 1, 8 );
 		$out['upload_requests_per_minute']   = self::clamp_int( self::pick( $value, 'upload_requests_per_minute', $defaults['upload_requests_per_minute'] ), 1, 600 );
 		$out['max_pending_delete_requests']  = self::clamp_int( self::pick( $value, 'max_pending_delete_requests', $defaults['max_pending_delete_requests'] ), 1, 200 );
 		$out['max_delete_request_items']     = self::clamp_int( self::pick( $value, 'max_delete_request_items', $defaults['max_delete_request_items'] ), 1, 10000 );
@@ -270,6 +501,8 @@ final class Settings {
 		}
 
 		$out['allowed_types'] = array_values( $types );
+
+		$out['zibll_follow_sizes'] = ! empty( $value['zibll_follow_sizes'] );
 
 		$style                            = self::pick_string( $value, 'tree_style', $defaults['tree_style'] );
 		$out['tree_style']                = in_array( $style, array( self::STYLE_WINDOWS, self::STYLE_MAC ), true ) ? $style : self::STYLE_WINDOWS;

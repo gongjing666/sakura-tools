@@ -60,5 +60,7 @@ final class Deactivation {
 		// Remove the six capabilities the plugin granted. Activation re-grants
 		// them, so a deactivate/reactivate cycle restores the previous state.
 		\Nboke\UserFiles\Capabilities::revoke();
+		// 抽奖发奖 worker 不在通用 cron 清单里，停用必须单独清。
+		\Sakura\ImageOptimizer\Zibll\Lottery\Lifecycle::deactivate();
 	}
 }

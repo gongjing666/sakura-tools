@@ -2,17 +2,15 @@
 /**
  * Server-rendered shell for the editor panel.
  *
- * The panel owns its whole front end. These four are panel-only forks of the
- * user-centre files, so either side can change without dragging the other
- * along:
+ * The panel owns only its shell; the card inside is the same React cabinet as
+ * the user centre:
  *
- *   includes/views/editor-picker-app.php      markup
- *   assets/editor-picker.css                  styles (scoped to #sufm-picker)
- *   assets/editor-picker-manager.js           file-manager behaviour
- *   assets/editor-picker.js                   shell: placement, pick, insert
+ *   includes/views/editor-picker-app.php      empty host for the React cabinet
+ *   assets/editor-panel.css                   shell: placement, close, trigger
+ *   assets/editor-picker.js                   shell: placement, open/close, insert
  *
- * What the panel subtracts is CSS-only: the storage summary card, the 扩容
- * button and the 容量详情 button. What it adds is the “插入到正文” bar.
+ * The card, its PC layout and its dialogs come from assets/frontend/userfiles.js
+ * and assets/userfiles.css, so the editor and /user/files cannot drift.
  *
  * @package Sakura_Image_Optimizer
  */
@@ -91,11 +89,6 @@ final class Picker {
 		<aside class="<?php echo esc_attr( $classes ); ?>" id="sufm-picker"<?php echo '' !== $style ? ' style="' . esc_attr( $style ) . '"' : ''; ?> hidden aria-label="<?php echo esc_attr__( '文件空间', 'sakura-imgopt' ); ?>">
 			<button type="button" class="sufm-icon-btn sufm-picker-x" data-sufm-close aria-label="<?php echo esc_attr__( '收起文件空间', 'sakura-imgopt' ); ?>" title="<?php echo esc_attr__( '收起文件空间', 'sakura-imgopt' ); ?>"><svg class="sufm-icon" aria-hidden="true" focusable="false"><use href="#sufm-i-x"></use></svg></button>
 			<?php echo $markup; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Template output built and escaped by the plugin. ?>
-
-			<div class="sufm-picker-foot">
-				<span class="sufm-picker-picked" data-sufm-picked><?php esc_html_e( '单击选中，双击直接插入', 'sakura-imgopt' ); ?></span>
-				<button type="button" class="sufm-btn sufm-btn-primary" data-sufm-insert disabled><?php esc_html_e( '插入到正文', 'sakura-imgopt' ); ?></button>
-			</div>
 		</aside>
 		<?php
 	}

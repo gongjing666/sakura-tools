@@ -12,6 +12,7 @@ namespace Nboke\UserFiles\Repositories;
 use Nboke\UserFiles\Support\Db_Transaction;
 
 use Nboke\UserFiles\Schema;
+use Nboke\UserFiles\Services\Folder_Counters;
 use Nboke\UserFiles\Settings;
 use Nboke\UserFiles\Support\Time;
 use WP_Error;
@@ -81,24 +82,53 @@ final class Folders {
 	}
 
 	/**
-	 * Direct children of a folder together with their live file counts.
+	 * Direct children of a folder together with their maintained file counts.
 	 *
-	 * Folds the count pass into the child listing so a cabinet view costs one
-	 * query instead of two. The count subquery is restricted to the same owner
-	 * and lifecycle, so it can ride the (owner_id,folder_id,lifecycle,id) index.
+	 * Both numbers are columns on the folder row since 1.10.0: `files_direct` is
+	 * what sits in the folder itself, `files_total` adds every descendant. The
+	 * same row also carries `bytes_total` for the size column (1.11.0). One
+	 * indexed query per listing, independent of how many files the cabinet holds.
 	 *
 	 * @param int $owner_id  Owner.
 	 * @param int $parent_id Parent id (0 = root).
-	 * @return array<int, object> Folder rows with a `file_count` property.
+	 * @return array<int, object> Folder rows with `file_count` and `file_total`.
 	 */
 	public function children_with_counts( int $owner_id, int $parent_id ): array {
+		$children = $this->children( $owner_id, $parent_id );
+
+		if ( ! $children ) {
+			return array();
+		}
+
+		if ( Schema::folder_counts_ready() ) {
+			foreach ( $children as $child ) {
+				$child->file_count = (int) $child->files_direct;
+				$child->file_total = (int) $child->files_total;
+			}
+
+			return $children;
+		}
+
+		// The code can be newer than the schema for one request that races an
+		// in-place update; keep the old aggregation until install catches up.
+		return $this->count_children_legacy( $owner_id, $children );
+	}
+
+	/**
+	 * Pre-1.10.0 counts: one grouped read plus a bottom-up sum in PHP.
+	 *
+	 * @param int   $owner_id Owner.
+	 * @param array<int, object> $children Direct children already read.
+	 * @return array<int, object> The same rows with file_count/file_total.
+	 */
+	private function count_children_legacy( int $owner_id, array $children ): array {
 		global $wpdb;
 
 		$folders = Schema::table( 'folders' );
 		$files   = Schema::table( 'files' );
 		$rows    = $this->db_get_results(
 			$wpdb->prepare(
-				"SELECT d.*, COALESCE( c.total, 0 ) AS file_count
+				"SELECT d.id, d.parent_id, COALESCE( c.total, 0 ) AS files
 				FROM {$folders} d
 				LEFT JOIN (
 					SELECT f.folder_id, COUNT(*) AS total
@@ -106,15 +136,89 @@ final class Folders {
 					WHERE f.owner_id=%d AND f.lifecycle='active'
 					GROUP BY f.folder_id
 				) c ON c.folder_id = d.id
-				WHERE d.owner_id=%d AND d.parent_id=%d AND d.lifecycle='active'
-				ORDER BY d.name_key ASC, d.id ASC", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				WHERE d.owner_id=%d AND d.lifecycle='active'", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				$owner_id,
-				$owner_id,
-				$parent_id
+				$owner_id
 			)
 		);
 
-		return is_array( $rows ) ? $rows : array();
+		$parents = array();
+		$direct  = array();
+
+		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
+			$parents[ (int) $row->id ] = (int) $row->parent_id;
+			$direct[ (int) $row->id ]  = (int) $row->files;
+		}
+
+		$totals = self::subtree_totals( $parents, $direct );
+
+		foreach ( $children as $child ) {
+			$id                = (int) $child->id;
+			$child->file_count = $direct[ $id ] ?? 0;
+			$child->file_total = $totals[ $id ] ?? 0;
+		}
+
+		return $children;
+	}
+
+	/**
+	 * Recursive totals for every folder of one tenant, in one pass.
+	 *
+	 * Used for both the file count and the byte sum; the caller decides what the
+	 * direct values mean.
+	 *
+	 * @param array<int, int> $parents Folder id => parent id.
+	 * @param array<int, int> $direct  Folder id => value directly inside it.
+	 * @return array<int, int> Folder id => value in its subtree (self included).
+	 */
+	public static function subtree_sums( array $parents, array $direct ): array {
+		$children = array();
+
+		foreach ( $parents as $id => $parent ) {
+			$id     = (int) $id;
+			$parent = (int) $parent;
+
+			if ( $parent > 0 ) {
+				$children[ $parent ][] = $id;
+			}
+		}
+
+		$totals = array();
+		$sum    = static function ( int $id, int $depth ) use ( &$sum, &$totals, $children, $direct ): int {
+			if ( isset( $totals[ $id ] ) ) {
+				return $totals[ $id ];
+			}
+
+			// Record the direct count before descending: a corrupted parent cycle
+			// (A -> B -> A) then terminates instead of locking the request, and the
+			// same 64-level ceiling as the rest of the tree code applies.
+			$totals[ $id ] = (int) ( $direct[ $id ] ?? 0 );
+
+			if ( $depth < 64 ) {
+				foreach ( $children[ $id ] ?? array() as $child ) {
+					$totals[ $id ] += $sum( $child, $depth + 1 );
+				}
+			}
+
+			return $totals[ $id ];
+		};
+
+		foreach ( array_keys( $parents ) as $id ) {
+			$sum( (int) $id, 0 );
+		}
+
+		return $totals;
+	}
+
+	/**
+	 * Recursive file totals for every folder of one tenant, in one pass.
+	 *
+	 * @param array<int, int> $parents Folder id => parent id.
+	 * @param array<int, int> $direct  Folder id => files directly inside it.
+	 * @return array<int, int> Folder id => files in its subtree (self included).
+	 */
+	public static function subtree_totals( array $parents, array $direct ): array {
+		return self::subtree_sums( $parents, $direct );
 	}
 
 	/**
@@ -422,27 +526,58 @@ final class Folders {
 		$folders = Schema::table( 'folders' ); $files = Schema::table( 'files' ); $usage = Schema::table( 'usage' );
 		$marks = implode( ',', array_fill( 0, count( $owner_ids ), '%d' ) );
 		$rows = $load_tree ? (array) $this->db_get_results( $wpdb->prepare( "SELECT * FROM {$folders} WHERE lifecycle='active' AND owner_id IN ({$marks}) ORDER BY sort_order,id", $owner_ids ) ) : array(); // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- IN list and arguments both derive from $owner_ids.
-		$counts = (array) $this->db_get_results( $wpdb->prepare( "SELECT f.owner_id,f.folder_id,COUNT(*) AS c FROM {$files} f INNER JOIN {$wpdb->posts} p ON p.ID=f.attachment_id AND p.post_type='attachment' AND p.post_status NOT IN ('trash','auto-draft') WHERE f.lifecycle<>'purged' AND f.owner_id IN ({$marks}) GROUP BY f.owner_id,f.folder_id", $owner_ids ) ); // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- IN list and arguments both derive from $owner_ids.
-		$by_owner = array(); $owned = array(); $unassigned = array();
-		foreach ( $counts as $count ) {
-			$uid = (int) $count->owner_id; $owned[ $uid ] = ( $owned[ $uid ] ?? 0 ) + (int) $count->c;
-			if ( 0 === (int) $count->folder_id ) { $unassigned[ $uid ] = (int) $count->c; }
+		$ready    = Schema::folder_counts_ready();
+		$by_owner = array(); $unassigned = array(); $owned = array(); $counts = array();
+
+		if ( $ready ) {
+			// 1.10.0: the tree carries its own counts, so the page no longer groups
+			// the file table for every owner it displays. Only the "unfiled" bucket
+			// still needs a file read, and that one is restricted to folder_id = 0.
+			$unfiled_rows = (array) $this->db_get_results( $wpdb->prepare( "SELECT owner_id, COUNT(*) AS c FROM {$files} WHERE lifecycle='active' AND folder_id=0 AND owner_id IN ({$marks}) GROUP BY owner_id", $owner_ids ) ); // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- IN list and arguments both derive from $owner_ids.
+			foreach ( $unfiled_rows as $unfiled ) {
+				$unassigned[ (int) $unfiled->owner_id ] = (int) $unfiled->c;
+			}
+		} else {
+			// Code newer than the schema during an in-place update: old aggregation.
+			$counts = (array) $this->db_get_results( $wpdb->prepare( "SELECT f.owner_id,f.folder_id,COUNT(*) AS c FROM {$files} f INNER JOIN {$wpdb->posts} p ON p.ID=f.attachment_id AND p.post_type='attachment' AND p.post_status NOT IN ('trash','auto-draft') WHERE f.lifecycle<>'purged' AND f.owner_id IN ({$marks}) GROUP BY f.owner_id,f.folder_id", $owner_ids ) ); // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- IN list and arguments both derive from $owner_ids.
+			foreach ( $counts as $count ) {
+				$uid = (int) $count->owner_id; $owned[ $uid ] = ( $owned[ $uid ] ?? 0 ) + (int) $count->c;
+				if ( 0 === (int) $count->folder_id ) { $unassigned[ $uid ] = (int) $count->c; }
+			}
 		}
 		// One page-wide read of the maintained counters. The tree used to
 		// aggregate the file table twice here; the numbers now come from the
 		// same row that the sort uses, so display and order cannot disagree.
 		$usage_rows = (array) $this->db_get_results( $wpdb->prepare( "SELECT owner_id,last_upload_at,recent_7d,recent_30d,recent_365d,files_total,pending_requests FROM {$usage} WHERE owner_id IN ({$marks})", $owner_ids ) ); // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- IN list and arguments both derive from $owner_ids.
 		$counters = array(); foreach ( $usage_rows as $usage_row ) { $counters[ (int) $usage_row->owner_id ] = $usage_row; }
+		// A usage row should always exist after 1.8.0; fall back per missing owner
+		// instead of reintroducing the page-wide GROUP BY for the normal case.
+		$missing = array();
+		foreach ( $owner_ids as $uid ) { if ( ! isset( $counters[ (int) $uid ] ) ) { $missing[] = (int) $uid; } }
+		if ( $ready && $missing ) {
+			$mmarks = implode( ',', array_fill( 0, count( $missing ), '%d' ) );
+			$owned_rows = (array) $this->db_get_results( $wpdb->prepare( "SELECT owner_id, COUNT(*) AS c FROM {$files} WHERE lifecycle='active' AND owner_id IN ({$mmarks}) GROUP BY owner_id", $missing ) ); // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- IN list and arguments both derive from $missing.
+			foreach ( $owned_rows as $owned_row ) { $owned[ (int) $owned_row->owner_id ] = (int) $owned_row->c; }
+		}
 		$window_column = \Nboke\UserFiles\Services\Counters::column_for( $range );
 		foreach ( $rows as $row ) {
-			$direct = 0; foreach ( $counts as $count ) { if ( (int) $count->owner_id === (int) $row->owner_id && (int) $count->folder_id === (int) $row->id ) { $direct = (int) $count->c; break; } }
-			$by_owner[ (int) $row->owner_id ][ (int) $row->id ] = array( 'id' => (int) $row->id, 'owner_id' => (int) $row->owner_id, 'folder_id' => (int) $row->id, 'kind' => 'folder', 'name' => (string) $row->name, 'parent_id' => (int) $row->parent_id, 'sort_order' => (int) $row->sort_order, 'version' => (int) $row->version, 'locked' => (int) $row->pending_request_id > 0, 'count' => $direct, 'total' => $direct, 'depth' => 0, 'children' => array() );
+			$direct = $ready ? (int) $row->files_direct : 0;
+			$total  = $ready ? (int) $row->files_total : 0;
+
+			if ( ! $ready ) {
+				foreach ( $counts as $count ) {
+					if ( (int) $count->owner_id === (int) $row->owner_id && (int) $count->folder_id === (int) $row->id ) { $direct = (int) $count->c; break; }
+				}
+				$total = $direct;
+			}
+
+			$by_owner[ (int) $row->owner_id ][ (int) $row->id ] = array( 'id' => (int) $row->id, 'owner_id' => (int) $row->owner_id, 'folder_id' => (int) $row->id, 'kind' => 'folder', 'name' => (string) $row->name, 'parent_id' => (int) $row->parent_id, 'sort_order' => (int) $row->sort_order, 'version' => (int) $row->version, 'locked' => (int) $row->pending_request_id > 0, 'count' => $direct, 'total' => $total, 'depth' => 0, 'children' => array() );
 		}
 		$owners = array();
 		foreach ( $owner_ids as $uid ) {
 			$user = get_userdata( $uid ); $valid = $user && is_user_member_of_blog( $uid );
 			$nodes = $by_owner[ $uid ] ?? array();
-			$build = function ( int $parent_node, int $depth, bool $locked, array $seen ) use ( &$build, $nodes, $valid ): array {
+			$build = function ( int $parent_node, int $depth, bool $locked, array $seen ) use ( &$build, $nodes, $valid, $ready ): array {
 				$result = array();
 				foreach ( $nodes as $node ) {
 					if ( $node['parent_id'] !== $parent_node || isset( $seen[ $node['id'] ] ) || $depth > 64 ) { continue; }
@@ -450,7 +585,9 @@ final class Folders {
 					$node['depth'] = $depth; $node['locked'] = $locked || $node['locked'];
 					$node['can_drop'] = $valid && ! $node['locked'];
 					$node['children'] = $build( $node['id'], $depth + 1, $node['locked'], $next );
-					$node['total'] += array_sum( array_column( $node['children'], 'total' ) );
+					if ( ! $ready ) {
+						$node['total'] += array_sum( array_column( $node['children'], 'total' ) );
+					}
 					$result[] = $node;
 				}
 				return $result;
@@ -670,6 +807,8 @@ final class Folders {
 			return new WP_Error( 'sufm_folder_conflict', __( '移动文件夹失败，请重试。', 'sakura-imgopt' ), array( 'status' => 409 ) );
 		}
 
+		Folder_Counters::folder_moved( $owner_id, $folder_id, (int) $folder->parent_id, $parent_id );
+
 		return $this->get( $owner_id, $folder_id );
 	}
 
@@ -754,6 +893,8 @@ final class Folders {
 		if ( false === $ok ) {
 			return new WP_Error( 'sufm_folder_conflict', __( '删除文件夹失败，请重试。', 'sakura-imgopt' ), array( 'status' => 409 ) );
 		}
+
+		Folder_Counters::folder_deleted( $owner_id, $folder_id, (int) $folder->parent_id, $parent );
 
 		return true;
 	}
@@ -857,6 +998,7 @@ final class Folders {
 	}
 	private bool $write_lock = false;
 	private ?int $write_owner = null;
+	private static ?bool $innodb_ready = null;
 	public function create( int $owner_id, int $parent_id, string $name ) { return $this->write( $owner_id, fn() => $this->create_locked( $owner_id, $parent_id, $name ) ); }
 	public function rename( int $owner_id, int $folder_id, string $name ) { return $this->write( $owner_id, fn() => $this->rename_locked( $owner_id, $folder_id, $name ) ); }
 	public function move( int $owner_id, int $folder_id, int $parent_id ) { return $this->write( $owner_id, fn() => $this->move_locked( $owner_id, $folder_id, $parent_id ) ); }
@@ -880,10 +1022,13 @@ final class Folders {
 
 		for ( $attempt = 1; $attempt <= 3; $attempt++ ) {
 		try {
-			foreach ( array( 'folders', 'files', 'usage' ) as $name ) {
-				$engine = $wpdb->get_var( $wpdb->prepare( 'SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=%s', Schema::table( $name ) ) );
-				if ( 'INNODB' !== strtoupper( (string) $engine ) ) { return new WP_Error( 'sufm_transaction_required', __( '目录整理需要InnoDB事务表。', 'sakura-imgopt' ), array( 'status' => 503 ) ); }
+			if ( null === self::$innodb_ready ) {
+				$tables = array( Schema::table( 'folders' ), Schema::table( 'files' ), Schema::table( 'usage' ) );
+				$marks  = implode( ',', array_fill( 0, count( $tables ), '%s' ) );
+				$ready  = $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN ({$marks}) AND UPPER(ENGINE)='INNODB'", ...$tables ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+				self::$innodb_ready = count( $tables ) === (int) $ready;
 			}
+			if ( ! self::$innodb_ready ) { return new WP_Error( 'sufm_transaction_required', __( '目录整理需要InnoDB事务表。', 'sakura-imgopt' ), array( 'status' => 503 ) ); }
 			// Portable nesting guard: `SELECT @@in_transaction` is MariaDB-only and
 			// silently returns null on MySQL 8, which used to disable this check.
 			if ( Db_Transaction::depth() > 0 ) { return new WP_Error( 'sufm_transaction_busy', __( '目录整理不能嵌套到另一项数据库事务。', 'sakura-imgopt' ), array( 'status' => 409 ) ); }

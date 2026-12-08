@@ -55,6 +55,13 @@
 				"url": "https://example.test/wp-admin/admin.php?page=sakura-tools-zibll",
 				"route": "zibll-performance",
 				"active": false
+			},
+			{
+				"id": "lottery",
+				"label": "子比抽奖中心",
+				"url": "https://example.test/wp-admin/admin.php?page=sakura-tools-lottery",
+				"route": "lottery-environment",
+				"active": false
 			}
 		],
 		"tabs": [

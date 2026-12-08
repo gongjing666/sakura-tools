@@ -56,9 +56,16 @@ final class Space_Payload {
 			'head'    => UI\Page::head_data( $page ),
 			'chrome'  => Shell::header_data( 'files', Space_Page::TAB ),
 			'cards'   => $this->cards( $layout, $order, $sections ),
-			'strings' => $this->strings(),
+			'strings' => $this->strings() + \Sakura\ImageOptimizer\Admin\UI\Media_Picker::strings(),
 			'rest'    => $this->rest(),
-			'data'    => array( 'layout' => $layout ),
+			'data'    => array(
+				'layout'      => $layout,
+				'mediaLook'   => \Sakura\ImageOptimizer\Admin\UI\Media_Picker::look(),
+				'mediaPolicy' => \Sakura\ImageOptimizer\Admin\UI\Media_Picker::policy(),
+				'mediaStrings' => \Sakura\ImageOptimizer\Admin\UI\Media_Picker::strings(),
+				'mediaExpand'  => \Sakura\ImageOptimizer\Admin\UI\Media_Picker::expand(),
+				'mediaIcons'   => \Sakura\ImageOptimizer\Admin\UI\Media_Picker::icons(),
+			),
 		);
 	}
 
@@ -139,6 +146,8 @@ final class Space_Payload {
 		$rest['settings']  = array( 'url' => esc_url_raw( rest_url( 'sufm/v1/admin/space/settings' ) ) );
 		$rest['grants']    = array( 'url' => esc_url_raw( rest_url( 'sufm/v1/admin/space/grants' ) ) );
 		$rest['reconcile'] = array( 'url' => esc_url_raw( rest_url( 'sufm/v1/admin/space/reconcile' ) ) );
+		// 共享文件管理卡片（assets/ui/src/shared/cabinet/index.jsx，surface=picker）。
+		$rest['media']     = \Sakura\ImageOptimizer\Admin\UI\Media_Picker::rest();
 
 		return $rest;
 	}
@@ -180,7 +189,7 @@ final class Space_Payload {
 			'methodsTitle' => __( '已启用购买方式', 'sakura-imgopt' ),
 			'noMethods' => __( '当前没有启用任何购买方式。可在下方「支付方式」卡片勾选并保存。', 'sakura-imgopt' ),
 			'points' => __( '积分兑换', 'sakura-imgopt' ),
-			'methodsNote' => __( '现金通道只显示已勾选且主题当前提供的项目；积分兑换由本插件直接扣减，不经过主题支付。', 'sakura-imgopt' ),
+			'methodsNote' => __( '余额与积分都由本插件直接扣减；外部支付宝/微信只负责主题充值，不进入空间模块。', 'sakura-imgopt' ),
 			'breakdownTitle' => __( '我的派生容量', 'sakura-imgopt' ),
 			'base' => __( '基础', 'sakura-imgopt' ),
 			'levelBonus' => __( '等级加成', 'sakura-imgopt' ),
@@ -193,13 +202,8 @@ final class Space_Payload {
 			'mode' => __( '封顶语义', 'sakura-imgopt' ),
 			'modeCap' => __( '封顶（cap）· 实际容量 = min(单独设定, 计算值)', 'sakura-imgopt' ),
 			'modeReplace' => __( '替换（replace）· 单独设定直接覆盖计算值', 'sakura-imgopt' ),
-			'themeMethods' => __( '主题支付通道', 'sakura-imgopt' ),
-			'themeMethodsHint' => __( '余额由主题同步确认；二维码或跳转渠道必须确认能处理退款与超时订单后再勾选。', 'sakura-imgopt' ),
-			'noThemeMethods' => __( '未读取到主题支付通道。请确认已登录后台，且主题已开启对应的支付方式。', 'sakura-imgopt' ),
-			'balanceNote' => __( '同步到账，推荐启用。', 'sakura-imgopt' ),
-			'externalNote' => __( '外部支付渠道，可能出现未支付订单，需要人工对账。', 'sakura-imgopt' ),
 			'pointsEnabled' => __( '启用积分兑换', 'sakura-imgopt' ),
-			'pointsHint' => __( '积分由本插件直接扣减，不经过主题支付；与现金通道互不影响。', 'sakura-imgopt' ),
+			'pointsHint' => __( '积分由本插件直接扣减，不经过主题支付；与余额通道互不影响。', 'sakura-imgopt' ),
 			'pointsNote' => __( '关闭后前台隐藏积分入口，接口拒绝兑换；已售出的积分授权不受影响。', 'sakura-imgopt' ),
 			'entryEnabled' => __( '启用前台入口', 'sakura-imgopt' ),
 			'entryOn' => __( '当前：已启用', 'sakura-imgopt' ),
@@ -242,8 +246,8 @@ final class Space_Payload {
 			'bonusMb' => __( '加成（MB）', 'sakura-imgopt' ),
 			'total' => __( '加成合计：', 'sakura-imgopt' ),
 			'vipLevel' => __( 'VIP 等级', 'sakura-imgopt' ),
-			'cashPackages' => __( '现金套餐', 'sakura-imgopt' ),
-			'cashHint' => __( '用户在弹窗里看到的价格档位，按下单顺序展示；价格取主题支付通道。', 'sakura-imgopt' ),
+			'balancePackages' => __( '余额套餐', 'sakura-imgopt' ),
+			'balanceHint' => __( '用户在弹窗里看到的价格档位，按下单顺序展示；购买时直接扣减主题余额。', 'sakura-imgopt' ),
 			'pointsPackages' => __( '积分套餐', 'sakura-imgopt' ),
 			'pointsPackagesHint' => __( '积分兑换按「每 GB 所需积分」折算；等价现金用主题积分汇率（pay_points_rate）反算。', 'sakura-imgopt' ),
 			'perGb' => __( '每 GB 积分', 'sakura-imgopt' ),
@@ -263,17 +267,17 @@ final class Space_Payload {
 			'days' => __( '时长（天）', 'sakura-imgopt' ),
 			'active' => __( '上架', 'sakura-imgopt' ),
 			'remove' => __( '删除', 'sakura-imgopt' ),
-			'addCash' => __( '＋ 添加现金套餐', 'sakura-imgopt' ),
+			'addBalance' => __( '＋ 添加余额套餐', 'sakura-imgopt' ),
 			'addPoints' => __( '＋ 添加积分套餐', 'sakura-imgopt' ),
 			'labelPlaceholder' => __( '如 10GB 扩容包', 'sakura-imgopt' ),
 			'pointsLabelPlaceholder' => __( '留空自动生成', 'sakura-imgopt' ),
 			'chooseIcon' => __( '选择图标', 'sakura-imgopt' ),
 			'removeIcon' => __( '移除', 'sakura-imgopt' ),
 			'iconPlaceholder' => __( '选择或粘贴图标地址', 'sakura-imgopt' ),
-			'iconHint' => __( '对所有套餐生效（现金套餐与积分套餐共用）。建议 96×96（或 128×128）正方形 PNG/SVG，≤200 KB；留空使用默认的存储图标。图标会出现在后台订单列表、前台「我的订单」和订单详情弹窗。', 'sakura-imgopt' ),
-			'noCash' => __( '暂无可用现金套餐，无法比较。', 'sakura-imgopt' ),
+			'iconHint' => __( '对所有套餐生效（余额套餐与积分套餐共用）。建议 96×96（或 128×128）正方形 PNG/SVG，≤200 KB；留空使用默认的存储图标。图标会出现在后台订单列表、前台「我的订单」和订单详情弹窗。', 'sakura-imgopt' ),
+			'noCash' => __( '暂无可用余额套餐，无法比较。', 'sakura-imgopt' ),
 			/* translators: %s: lowest cash price per GB. */
-			'cheapest' => __( '最便宜现金套餐：%s 元/GB。', 'sakura-imgopt' ),
+			'cheapest' => __( '最便宜余额套餐：%s 元/GB。', 'sakura-imgopt' ),
 			'far' => __( '积分定价明显偏离现金价（超过 2 倍）。', 'sakura-imgopt' ),
 			/* translators: 1: GB already redeemed today, 2: daily GB cap, 3: number of redemptions. */
 			'today' => __( '今日已兑换 %1$s GB / 上限 %2$s GB（%3$d 笔）。', 'sakura-imgopt' ),

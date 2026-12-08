@@ -13,6 +13,7 @@ declare( strict_types=1 );
 namespace Nboke\UserFiles\Frontend;
 
 use Nboke\UserFiles\Settings;
+use Nboke\UserFiles\Support\Client_Policy;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -27,7 +28,7 @@ final class Tab {
 	 * @return string
 	 */
 	private static function reference_notice(): string {
-		return __( '删除后文章、商品、头像等位置的链接可能失效，请自行确认后再提交', 'sakura-imgopt' );
+		return Settings::reference_notice_text();
 	}
 
 	/**
@@ -237,7 +238,7 @@ final class Tab {
 		}
 
 		$css_version = \Nboke\UserFiles\Support\Assets::version( 'assets/userfiles.css' );
-		$js_version  = \Nboke\UserFiles\Support\Assets::version( 'assets/userfiles.js' );
+		$js_version  = \Nboke\UserFiles\Support\Assets::version( self::script_path() );
 
 		wp_enqueue_style(
 			'sufm-front',
@@ -248,7 +249,7 @@ final class Tab {
 
 		wp_enqueue_script(
 			'sufm-front',
-			SAKURA_TOOLS_URL . 'assets/userfiles.js',
+			SAKURA_TOOLS_URL . self::script_path(),
 			array(),
 			$js_version,
 			true
@@ -256,7 +257,42 @@ final class Tab {
 
 		wp_localize_script( 'sufm-front', 'sufmData', $this->script_data() );
 
+		wp_enqueue_script(
+			'sufm-preview',
+			SAKURA_TOOLS_URL . 'assets/sufm-preview.js',
+			array( 'sufm-front' ),
+			\Nboke\UserFiles\Support\Assets::version( 'assets/sufm-preview.js' ),
+			true
+		);
+
 		return true;
+	}
+
+	/**
+	 * Which bundle renders the user center tab.
+	 *
+	 * The React port can be switched on per request with `?sufm=react` (and
+	 * permanently through the `sakura_sufm_react` filter) so a site can fall
+	 * back to the legacy script without a deploy.
+	 *
+	 * @return string Path relative to the plugin root.
+	 */
+	public static function script_path(): string {
+		return 'assets/frontend/userfiles.js';
+	}
+
+	/**
+	 * Whether the React bundle should render this request.
+	 *
+	 * @return bool
+	 */
+	public static function use_react(): bool {
+		/*
+		 * The legacy script and the PHP skeleton were removed in 1.31.4: the React
+		 * bundle is the only implementation. The filter stays as an emergency off
+		 * switch for sites that patch in their own renderer.
+		 */
+		return (bool) apply_filters( 'sakura_sufm_react', true );
 	}
 
 	/**
@@ -294,6 +330,7 @@ final class Tab {
 			'audio',
 			'video',
 			'image',
+			'avif',
 			'photoshop',
 			'php',
 			'js',
@@ -349,9 +386,11 @@ final class Tab {
 			'restUrl'   => esc_url_raw( rest_url( 'sufm/v1/' ) ),
 			'nonce'     => wp_create_nonce( 'wp_rest' ),
 			'userId'    => get_current_user_id(),
+			'canExpand' => \Nboke\UserFiles\Space_Panel::has_panel(),
 			'fileIcons' => $this->file_icons(),
 			'strings'   => $this->strings(),
 			'notice'    => $this->notice(),
+			'policy'    => Client_Policy::build( Settings::get() ),
 		);
 	}
 
@@ -361,10 +400,8 @@ final class Tab {
 	 * @return array{version: string, text: string}
 	 */
 	private function notice(): array {
-		$settings = get_option( 'sufm_settings', array() );
-		$version  = is_array( $settings ) && isset( $settings['reference_notice_version'] )
-			? (string) $settings['reference_notice_version']
-			: self::NOTICE_VERSION_FALLBACK;
+		$settings = Settings::get();
+		$version  = (string) ( $settings['reference_notice_version'] ?? '' );
 
 		if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $version ) ) {
 			$version = self::NOTICE_VERSION_FALLBACK;
@@ -388,12 +425,89 @@ final class Tab {
 	}
 
 	/**
+	 * Cabinet copy for surfaces outside the front-end tab (the admin picker).
+	 *
+	 * The picker is the same React cabinet, so it must read the same keys; the
+	 * method exists instead of making the private table public.
+	 *
+	 * @return array<string, string>
+	 */
+	public function ui_strings(): array {
+		return $this->strings();
+	}
+
+	/**
+	 * File-type icon URLs for non-front surfaces (the admin picker).
+	 *
+	 * Same generator as the front-end tab; the picker was falling back to the
+	 * text badge because its payload never carried these URLs.
+	 *
+	 * @return array<string, string>
+	 */
+	public function ui_icons(): array {
+		return $this->file_icons();
+	}
+
+	/**
 	 * Front-end strings. Kept in one place so the JS carries no source copy.
 	 *
 	 * @return array<string, string>
 	 */
 	private function strings(): array {
 		return array(
+			'managerTitle'           => __( '文件管理', 'sakura-imgopt' ),
+			'managerSubtitle'        => __( '整理你的文件，让每一份灵感井井有条', 'sakura-imgopt' ),
+			'mySpace'                => __( '我的空间', 'sakura-imgopt' ),
+			'expand'                 => __( '扩容', 'sakura-imgopt' ),
+			'capacityLabel'          => __( '容量详情', 'sakura-imgopt' ),
+			'capacityTitle'          => __( '容量详情', 'sakura-imgopt' ),
+			'capacitySubtitle'       => __( '查看容量构成与到期时间', 'sakura-imgopt' ),
+			'capacityLoading'        => __( '正在读取容量明细…', 'sakura-imgopt' ),
+			'capacityTotal'          => __( '总容量', 'sakura-imgopt' ),
+			'capacityUsed'           => __( '已用', 'sakura-imgopt' ),
+			'capacityFree'           => __( '可用', 'sakura-imgopt' ),
+			'capacitySources'        => __( '容量来源', 'sakura-imgopt' ),
+			/* translators: %s: number of capacity sources */
+			'capacitySourceCount'    => __( '共 %s 项', 'sakura-imgopt' ),
+			'capacityExpand'         => __( '扩容容量', 'sakura-imgopt' ),
+			'clearSearch'            => __( '清空搜索', 'sakura-imgopt' ),
+			'viewSwitch'             => __( '视图切换', 'sakura-imgopt' ),
+			'fileTypeLabel'          => __( '文件类型', 'sakura-imgopt' ),
+			'maxFileLead'            => __( '单个文件最大', 'sakura-imgopt' ),
+			'maxFileTail'            => __( '，支持图片、文档、压缩包及音视频', 'sakura-imgopt' ),
+			'dropHint'               => __( '拖拽文件到这里，或', 'sakura-imgopt' ),
+			'pickFiles'              => __( '选择文件', 'sakura-imgopt' ),
+			'footerOwner'            => __( '文件按账号独立管理，管理员可在网站媒体库中维护。', 'sakura-imgopt' ),
+			'deleteIntro'            => __( '将把这些内容提交给管理员审核：', 'sakura-imgopt' ),
+			'deleteList'             => __( '待删除内容', 'sakura-imgopt' ),
+			/* translators: %s: number of items in the delete dialog */
+			'deleteCount'            => __( '共 %s 项', 'sakura-imgopt' ),
+			'deleteReasonOptional'   => __( '申请理由（可选）', 'sakura-imgopt' ),
+			'deleteAfterReview'      => __( '通过审核不代表立即删除：管理员仍需在后台再次确认执行。', 'sakura-imgopt' ),
+			'deleted'                => __( '已删除。', 'sakura-imgopt' ),
+			'moveFailed'             => __( '移动失败：文件可能已被删除或不属于当前账号。', 'sakura-imgopt' ),
+			/* translators: %s: number of items */
+			'moveCount'              => __( '移动 %s 项', 'sakura-imgopt' ),
+			/* translators: %s: request number */
+			'requestApproval'        => __( '授权修订 %s', 'sakura-imgopt' ),
+			'requestNotApproved'     => __( '尚未批准', 'sakura-imgopt' ),
+			'requestNotDeleted'      => __( '未删除', 'sakura-imgopt' ),
+			'requestReasonLabel'     => __( '理由', 'sakura-imgopt' ),
+			/* translators: %s: number of copied links */
+			'copiedLinks'            => __( '已复制 %s 个链接', 'sakura-imgopt' ),
+			'copyFailed'             => __( '复制失败，请手动复制链接。', 'sakura-imgopt' ),
+			'copyFoldersUnsupported' => __( '文件夹不能复制链接，请只选择文件。', 'sakura-imgopt' ),
+			'copyLink'               => __( '复制链接', 'sakura-imgopt' ),
+			'downloadFile'           => __( '下载', 'sakura-imgopt' ),
+			'open'                   => __( '打开', 'sakura-imgopt' ),
+			'newSubfolder'           => __( '新建子文件夹', 'sakura-imgopt' ),
+			'upOne'                  => __( '移到上一级', 'sakura-imgopt' ),
+			'batchUp'                => __( '移到上一级', 'sakura-imgopt' ),
+			'batchCopy'              => __( '复制链接', 'sakura-imgopt' ),
+			'refresh'                => __( '刷新', 'sakura-imgopt' ),
+			'delete'                 => __( '删除', 'sakura-imgopt' ),
+			'folderNamePlaceholder'  => __( '例如：设计稿', 'sakura-imgopt' ),
+			'renameHint'             => __( '文件类型由内容识别，显示名不需要带扩展名。', 'sakura-imgopt' ),
 			'upload'                 => __( '上传文件', 'sakura-imgopt' ),
 			'newFolder'              => __( '新建文件夹', 'sakura-imgopt' ),
 			'searchPlaceholder'      => __( '搜索我的文件', 'sakura-imgopt' ),
@@ -431,6 +545,8 @@ final class Tab {
 			'overQuota'              => __( '已超额，请申请管理员清理', 'sakura-imgopt' ),
 			'quotaExceeded'          => __( '已使用容量超过上限，请联系网站管理员扩容或删除多余文件！', 'sakura-imgopt' ),
 			'spaceFull'              => __( '空间已满，请申请管理员清理', 'sakura-imgopt' ),
+			'noTypesAllowed'         => __( '当前未开放任何文件类型，请联系管理员。', 'sakura-imgopt' ),
+			'policyStale'            => __( '页面数据已过期，请刷新后再试。', 'sakura-imgopt' ),
 			'folderLocked'           => __( '有待处理申请 · 修改已锁定', 'sakura-imgopt' ),
 			/* translators: 1: file count, 2: total size */
 			'folderMeta'             => __( '%s 个文件 · %s', 'sakura-imgopt' ), // phpcs:ignore WordPress.WP.I18n.UnorderedPlaceholdersText -- JS replaces %s/%d literally; ordering them would break the UI.

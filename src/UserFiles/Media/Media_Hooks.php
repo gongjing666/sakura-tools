@@ -248,7 +248,7 @@ final class Media_Hooks {
 		}
 
 		/* Keep our four next to the file name: appended at the end they sit
-		 * behind FileBird and S3 columns, off-screen on a normal laptop. */
+		 * behind the folder sidebar and S3 columns, off-screen on a normal laptop. */
 		$ours = array(
 			'sufm_source' => __( '文件来源', 'sakura-imgopt' ),
 			'sufm_owner'  => __( '所有者', 'sakura-imgopt' ),
@@ -970,14 +970,9 @@ final class Media_Hooks {
 			return (string) $classes;
 		}
 
-		/**
-		 * Whether the cabinet replaces third-party folder sidebars on the media screen.
-		 *
-		 * @param bool $takeover Take over.
-		 */
-		if ( apply_filters( 'sufm_media_folders_takeover', true ) ) {
-			$classes .= ' sufm-tree-active ';
-		}
+		// The cabinet always replaces third-party folder sidebars on this screen.
+		// The class also drives the layout offsets in media-folders.css.
+		$classes .= ' sufm-tree-active ';
 
 		// The look is a setting, so it rides on the body class instead of being
 		// baked into the stylesheet: switching style repaints without a rebuild.

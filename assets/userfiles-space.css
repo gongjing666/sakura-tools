@@ -201,33 +201,6 @@
 	color: var(--main-color);
 }
 
-/* ---- alipay QR ---- */
-
-#sufm-space-dialog .sufm-space-qr {
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	gap: 8px;
-	padding: 8px 0;
-}
-
-#sufm-space-dialog .sufm-space-qr[hidden] {
-	display: none;
-}
-
-#sufm-space-dialog .sufm-space-qr img {
-	width: 180px;
-	max-width: 100%;
-	height: auto;
-	border-radius: var(--main-radius);
-	background: var(--main-bg-color);
-}
-
-#sufm-space-dialog .sufm-space-qr p {
-	margin: 0;
-	text-align: center;
-}
-
 /* ---- points channel panel (third payment method) ---- */
 
 #sufm-space-dialog .sufm-space-redeem {

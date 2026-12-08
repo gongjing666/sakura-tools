@@ -653,6 +653,21 @@ final class Page {
 			'execute'    => 650,
 			'capability-matrix' => 650,
 			'log'        => 1200,
+			'env-checks'   => 460,
+			'env-versions' => 260,
+			'env-repair'   => 300,
+			'rules-status' => 260,
+			'rules-campaign' => 520,
+			'rules-risk'   => 420,
+			'rules-animation' => 780,
+			'rules-copy'   => 360,
+			'pool-shared'  => 660,
+			'board'        => 560,
+			'econ-games'   => 380,
+			'econ-dice'    => 460,
+			'fulfillment'  => 760,
+			'records'      => 640,
+			'audit'        => 540,
 		);
 
 		if ( isset( $known[ $card ] ) ) {

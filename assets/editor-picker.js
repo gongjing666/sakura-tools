@@ -1,7 +1,7 @@
 /**
  * Editor file panel — placement, entry card, insert.
  *
- * The file manager itself is assets/userfiles.js (the user-centre script): it
+ * The file manager itself is the user-centre manager: it
  * owns loading, upload, new folder, rename, move, delete-request, search and
  * paging. This file only
  *
@@ -35,27 +35,22 @@
 	var t = cfg.strings || {};
 
 	var MIN_WIDTH = Math.max( 960, Number( cfg.minWidth ) || 1360 );
+	var POSTS_SCREEN = 'posts' === cfg.screen;
 	var GAP = 16;
 	var EDGE = 16;
-	// Width is a share of the writing column, not a fixed pixel value: wide
-	// screens give the panel the whole free gutter, narrow ones keep a readable
-	// ~30% and move the article right by the difference.
-	var PANEL_MIN = 360;
-	// On a screen wide enough to keep the article at its full width, the panel
-	// owns every pixel the row leaves over. The share cap stops an ultra-wide
-	// monitor from turning the picker into a full-screen file manager.
+	// Focus mode: the panel and the writing column are one block that uses the
+	// viewport instead of the theme's content-width setting. 55/45, with the
+	// the user-centre sheet (1030px) as the panel ceiling.
+	var PANEL_MIN = 620;
 	var PANEL_SHARE = 0.55;
-	// Upper bound is the user center's content width (1030px): any wider and the
-	// panel stops reading as a column and starts reading as a page of its own.
 	var PANEL_MAX = 1030;
-
 	var state = {
-		mode: 'gutter',
-		shift: 0,
-		push: 0,
+		width: 0,
+		height: 0,
 		editor: null,
 		picked: null,
 		checked: [],
+		bookmark: null,
 		loading: 0
 	};
 
@@ -115,8 +110,10 @@
 	/* ---------- placement ---------- */
 
 	var wrap = null;
-	var row = null;
 	var layout = null;
+	var container = null;
+	var saved = null;
+	var cardObserver = null;
 
 	function findHosts() {
 		if ( wrap && layout && doc.contains( wrap ) && doc.contains( layout ) ) {
@@ -125,6 +122,9 @@
 
 		wrap = doc.querySelector( '.content-wrap' );
 		layout = doc.querySelector( '.content-layout' );
+		container = wrap && wrap.parentElement && wrap.parentElement.classList.contains( 'container' )
+			? wrap.parentElement
+			: ( wrap ? wrap.closest( '.container' ) : null );
 
 		if ( ! wrap || ! layout ) {
 			wrap = null;
@@ -141,17 +141,10 @@
 			return false;
 		}
 
-		// Host on <main>, never on .content-wrap: making the wrap `position:
-		// relative` lifted it above the floated sidebar, so a real click landed on
-		// the article wrapper instead of the trigger card living in that sidebar.
-		var host = findRow() || wrap;
-
-		if ( panel.parentNode !== host ) {
-			host.appendChild( panel );
-		}
-
-		if ( 'static' === window.getComputedStyle( host ).position ) {
-			host.style.position = 'relative';
+		// The panel is fixed to the viewport, so it must not live under a host the
+		// theme can transform; <body> is the only ancestor it never touches.
+		if ( panel.parentNode !== body ) {
+			body.appendChild( panel );
 		}
 
 		return true;
@@ -179,211 +172,195 @@
 		return Math.max( 16, Math.round( rect.bottom ) + 16 );
 	}
 
-	function findRow() {
-		if ( row && doc.contains( row ) ) {
-			return row;
-		}
-
-		row = layout ? layout.closest( 'main' ) : null;
-		row = row || ( wrap ? wrap.parentElement : null );
-
-		return row;
+	function findFrame() {
+		return doc.querySelector( 'main.container' ) || doc.querySelector( 'main' ) || ( wrap ? wrap.parentElement : null );
 	}
 
-	function measure() {
-		if ( ! findHosts() ) {
-			return { width: PANEL_MIN, fit: false, shift: 0, push: 0, fallback: true };
-		}
-
-		// Read the row as if we had not moved it yet: `state` holds last round's
-		// translate/margin, so subtracting them gives the theme's own geometry.
-		var lrect = layout.getBoundingClientRect();
-		var side = doc.querySelector( '.sidebar.show-sidebar' ) || doc.querySelector( '.sidebar' );
-		var srect = side ? side.getBoundingClientRect() : null;
-		var wrect = wrap.getBoundingClientRect();
-		var left0 = Math.round( lrect.left ) - ( state.shift || 0 ) - ( state.push || 0 );
-		var right0 = Math.round( srect ? srect.right : ( wrect.left + wrect.width ) ) - ( state.shift || 0 );
-		var column = Math.round( lrect.width ) + ( state.push || 0 );
-
-		// clientWidth, not innerWidth: once the page is scrollable the
-		// scrollbar eats ~15px and a translateX based on innerWidth overflows.
-		var viewport = doc.documentElement.clientWidth || window.innerWidth;
-
-		var row = Math.max( 1, right0 - left0 );
-		var rightSlack = Math.max( 0, viewport - EDGE - right0 );
-
-		// Everything the panel may own while the row still ends on the right
-		// margin: viewport minus both edges, the gap, and the row itself.
-		var free = viewport - 2 * EDGE - GAP - row;
-
-		if ( free >= PANEL_MIN ) {
-			// Wide screens: the row keeps its exact widths and moves right until it
-			// touches the right margin; the panel takes the rest, capped by a share
-			// of the viewport.
-			var cap = Math.min( PANEL_MAX, Math.max( PANEL_MIN, Math.round( viewport * PANEL_SHARE ) ) );
-			var want = Math.min( free, cap );
-			var shift = EDGE + want + GAP - left0;
-			var slack = free - want;
-
-			// A capped panel cannot reach the row, so centre the pair instead of
-			// dropping all the leftover space on one side.
-			if ( slack > 0 ) {
-				shift += Math.round( slack / 2 );
-			}
-
-			return {
-				width: want,
-				shift: Math.max( 0, shift ),
-				push: 0,
-				left: Math.max( EDGE, EDGE + Math.round( Math.max( 0, slack ) / 2 ) ),
-				fit: shift <= 0,
-				wide: true,
-				fallback: false
-			};
-		}
-
-		// Narrow screens: the panel keeps its minimum width, the row slides as far
-		// as it can and only the remainder is taken out of the article.
-		var need = EDGE + PANEL_MIN + GAP;
-		var shift = Math.max( 0, Math.min( rightSlack, need - left0 ) );
-		var push = Math.max( 0, need - left0 - shift );
-
-		return {
-			width: PANEL_MIN,
-			shift: shift,
-			push: push,
-			left: Math.max( EDGE, left0 + shift - GAP - PANEL_MIN ),
-			fit: 0 === shift && 0 === push,
-			wide: false,
-			fallback: false
-		};
-	}
-
-	function anchor() {
-		if ( ! findHosts() ) {
-			return 16;
-		}
-
-		var rect = wrap.getBoundingClientRect();
-		var style = window.getComputedStyle( wrap );
-
-		return rect.left + ( parseFloat( style.paddingLeft ) || 0 );
+	function panelWidth( available ) {
+		return Math.max( PANEL_MIN, Math.min( PANEL_MAX, Math.round( available * PANEL_SHARE ) ) );
 	}
 
 	function place() {
-		var mode = measure();
-
-		if ( ! mode.fallback && layout ) {
-			var rowEl = findRow();
-
-			if ( rowEl ) {
-				if ( mode.shift > 0 ) {
-					rowEl.style.transform = 'translateX(' + mode.shift + 'px)';
-				} else if ( rowEl.style.transform ) {
-					rowEl.style.transform = '';
-				}
-			}
-
-			if ( mode.push > 0 ) {
-				layout.style.marginLeft = mode.push + 'px';
-			} else if ( layout.style.marginLeft ) {
-				layout.style.marginLeft = '';
-			}
-
-			state.shift = mode.shift;
-			state.push = mode.push;
+		if ( panel.hidden || ! findHosts() ) {
+			return;
 		}
 
+		var frame = findFrame();
+
+		if ( ! saved ) {
+			saved = {
+				left: layout.style.marginLeft,
+				right: layout.style.marginRight,
+				frameWidth: frame ? frame.style.width : '',
+				frameMax: frame ? frame.style.maxWidth : '',
+				framePad: frame ? frame.style.padding : '',
+				wrapWidth: wrap.style.width,
+				wrapMax: wrap.style.maxWidth,
+				wrapPad: wrap.style.padding,
+				wrapMarginLeft: wrap.style.marginLeft,
+				wrapMarginRight: wrap.style.marginRight,
+				wrapFloat: wrap.style.float,
+				layoutWidth: layout.style.width,
+				containerWidth: container ? container.style.width : '',
+				containerMax: container ? container.style.maxWidth : '',
+				containerPad: container ? container.style.padding : '',
+				containerMarginLeft: container ? container.style.marginLeft : '',
+				containerMarginRight: container ? container.style.marginRight : '',
+				containerFloat: container ? container.style.float : '',
+				// The page's own writing-column width, measured before anything is
+				// changed: it is the ceiling after the panel opens.
+				writing: Math.round( layout.getBoundingClientRect().width )
+			};
+		}
+
+		body.classList.add( 'sufm-picker--focus' );
+
+		var viewportW = doc.documentElement.clientWidth || window.innerWidth;
+		var viewportH = doc.documentElement.clientHeight || window.innerHeight;
+		var available = Math.max( 960, viewportW - 2 * EDGE );
+		var width;
+
+		if ( POSTS_SCREEN ) {
+			// Zibll's post editor starts with a much wider writing column than the
+			// article editor. Keep that width whenever the viewport allows it and
+			// shrink the panel first; only the overflow comes out of the writing
+			// column.
+			var wish = saved.writing > 0 ? saved.writing : available - GAP - PANEL_MIN;
+			var roomForWriting = Math.max( 0, available - GAP - PANEL_MIN );
+			var maxPanel = Math.min( PANEL_MAX, Math.round( available * PANEL_SHARE ) );
+
+			width = Math.max( PANEL_MIN, Math.min( maxPanel, available - GAP - Math.min( wish, roomForWriting ) ) );
+		} else {
+			width = panelWidth( available );
+		}
+
+		var free = Math.max( 320, available - width - GAP );
+		var writing = Math.min( free, saved.writing > 0 ? saved.writing : free );
+		var total = width + GAP + writing;
+
+		// Break the theme's content-width setting: the pair owns the viewport.
+		// Some Zibll templates (the BBS post editor) wrap the content in an
+		// extra `.container` whose max-width/padding is what really clips the
+		// writing column; clearing only `main` leaves that inner box at 1400px.
+		if ( container ) {
+			container.style.width = '100%';
+			container.style.maxWidth = 'none';
+			container.style.padding = '0';
+			container.style.marginLeft = '0';
+			container.style.marginRight = '0';
+			container.style.float = 'none';
+		}
+
+		if ( frame ) {
+			frame.style.maxWidth = 'none';
+			frame.style.width = '100%';
+			frame.style.padding = '0';
+		}
+
+		wrap.style.maxWidth = 'none';
+		wrap.style.width = available + 'px';
+		wrap.style.padding = '0';
+		wrap.style.marginLeft = 'auto';
+		wrap.style.marginRight = 'auto';
+		wrap.style.float = 'none';
+
+		var wrapRect = wrap.getBoundingClientRect();
+		var offset = Math.max( 0, Math.round( ( wrapRect.width - total ) / 2 ) );
 		var card = doc.querySelector( '.editor-main-box' ) || layout;
-		var hostRect = ( findRow() || wrap ).getBoundingClientRect();
-		var lrect = layout.getBoundingClientRect();
-		var crect = card ? card.getBoundingClientRect() : lrect;
+		var crect = card.getBoundingClientRect();
+		var top = Math.max( headerOffset(), Math.round( crect.top ) );
+		var height = Math.max( 480, Math.round( crect.height ) );
 
-		// Anchored to the article wrapper: scrolls with the page, keeps the
-		// article's top edge and its full height, like the right-hand column.
-		panel.style.top = Math.max( 0, Math.round( crect.top - hostRect.top ) ) + 'px';
-		panel.style.left = Math.round( lrect.left - hostRect.left - GAP - mode.width ) + 'px';
-		panel.style.width = mode.width + 'px';
+		// The editor card is often taller than the viewport; in that case the
+		// panel grows to the fold so both cards visibly end on the same line.
+		if ( top + height > viewportH ) {
+			height = Math.max( 480, viewportH - top );
+		}
 
-		// Card grid: 5 columns at the 1030 cap, never fewer than 2, so the count
-		// follows the panel instead of the viewport.
-		var cols = Math.max( 2, Math.min( 5, Math.floor( ( mode.width - 50 ) / 190 ) ) );
-		panel.style.setProperty( '--sufm-cols', cols );
-		panel.classList.toggle( 'is-wide', mode.width >= 860 );
+		// The theme reserves the parameter column with margin-right on the layout;
+		// hiding the sidebar alone leaves that hole. Clear it and indent instead.
+		layout.style.width = writing + 'px';
+		layout.style.marginRight = '0px';
+		layout.style.marginLeft = ( offset + width + GAP ) + 'px';
 
-		// Docked under the header the panel cannot be taller than what the
-		// viewport shows, otherwise its footer (the insert button) is unreachable.
-		var room = ( doc.documentElement.clientHeight || window.innerHeight ) - headerOffset() - 16;
-		state.height = Math.max( 420, Math.min( Math.round( crect.height ), room ) );
-		panel.style.height = state.height + 'px';
+		panel.style.position = 'fixed';
+		panel.style.left = Math.max( EDGE, Math.round( wrapRect.left + offset ) ) + 'px';
+		panel.style.top = top + 'px';
+		panel.style.width = width + 'px';
+		panel.style.height = height + 'px';
+		panel.style.setProperty( '--sufm-cols', Math.max( 2, Math.min( 5, Math.floor( ( width - 50 ) / 190 ) ) ) );
+		panel.classList.toggle( 'is-wide', width >= 860 );
+		panel.classList.toggle( 'is-narrow', width < 700 );
 
-		dock();
-
-		return mode;
+		state.width = width;
+		state.height = height;
 	}
 
-	/*
-	 * Sticky, emulated: the panel is absolutely positioned inside the article
-	 * wrapper, so it would scroll away with the card. Pin its top under the fixed
-	 * header while the article is on screen, and let it stop at the wrapper's
-	 * bottom so it never floats over the footer.
-	 */
 	function dock() {
 		if ( panel.hidden || ! findHosts() ) {
 			return;
 		}
 
+		var viewportH = doc.documentElement.clientHeight || window.innerHeight;
 		var card = doc.querySelector( '.editor-main-box' ) || layout;
-		var wrect = wrap.getBoundingClientRect();
-		var hostRect = ( findRow() || wrap ).getBoundingClientRect();
 		var crect = card.getBoundingClientRect();
-		var stick = headerOffset();
-		var top = Math.max( crect.top, stick );
-		var base = state.height || panel.offsetHeight || 0;
+		var top = Math.max( headerOffset(), Math.round( crect.top ) );
 
-		// Bottom stop: the article wrapper ends where the footer begins, so the
-		// panel first gives back height (the list scrolls) and only slides up once
-		// it is down to its minimum -- either way it never covers the footer.
-		var room = wrect.bottom - top - 8;
-		var floor = Math.min( 300, base );
+		// The panel only owns the part of the writing card that is actually on
+		// screen: its bottom stops 8px above the card's bottom. When a long post
+		// scrolls to the footer, the panel shrinks with the card instead of
+		// hanging over the theme footer.
+		var bottom = Math.min( viewportH, Math.round( crect.bottom ) - 8 );
+		var height = Math.max( 320, bottom - top );
 
-		if ( room < base ) {
-			if ( room >= floor ) {
-				panel.style.height = Math.round( room ) + 'px';
-			} else {
-				panel.style.height = Math.round( floor ) + 'px';
-				top = Math.max( wrect.top + 8, wrect.bottom - floor - 8 );
-			}
-		} else if ( panel.style.height !== base + 'px' ) {
-			panel.style.height = base + 'px';
-		}
-
-		panel.style.top = Math.round( top - hostRect.top ) + 'px';
+		panel.style.top = top + 'px';
+		panel.style.height = height + 'px';
 	}
 
 	function release() {
-		body.classList.remove( 'sufm-picker--gutter', 'sufm-picker--shift' );
-		panel.classList.remove( 'is-away' );
+		body.classList.remove( 'sufm-picker--focus' );
 
-		var rowEl = findRow();
+		var frame = findFrame();
 
-		if ( rowEl && rowEl.style.transform ) {
-			rowEl.style.transform = '';
+		if ( layout ) {
+			layout.style.marginLeft = saved ? saved.left : '';
+			layout.style.marginRight = saved ? saved.right : '';
+			layout.style.width = saved ? saved.layoutWidth : '';
 		}
 
-		if ( layout && layout.style.marginLeft ) {
-			layout.style.marginLeft = '';
+		if ( container ) {
+			container.style.width = saved ? saved.containerWidth : '';
+			container.style.maxWidth = saved ? saved.containerMax : '';
+			container.style.padding = saved ? saved.containerPad : '';
+			container.style.marginLeft = saved ? saved.containerMarginLeft : '';
+			container.style.marginRight = saved ? saved.containerMarginRight : '';
+			container.style.float = saved ? saved.containerFloat : '';
 		}
 
-		state.shift = 0;
-		state.push = 0;
+		if ( frame ) {
+			frame.style.width = saved ? saved.frameWidth : '';
+			frame.style.maxWidth = saved ? saved.frameMax : '';
+			frame.style.padding = saved ? saved.framePad : '';
+		}
 
-		panel.style.top = '';
+		wrap.style.width = saved ? saved.wrapWidth : '';
+		wrap.style.maxWidth = saved ? saved.wrapMax : '';
+		wrap.style.padding = saved ? saved.wrapPad : '';
+		wrap.style.marginLeft = saved ? saved.wrapMarginLeft : '';
+		wrap.style.marginRight = saved ? saved.wrapMarginRight : '';
+		wrap.style.float = saved ? saved.wrapFloat : '';
+
+		saved = null;
+		state.width = 0;
+		state.height = 0;
+
+		panel.classList.remove( 'is-away', 'is-narrow' );
+		panel.style.position = '';
 		panel.style.left = '';
+		panel.style.top = '';
 		panel.style.width = '';
 		panel.style.height = '';
 	}
-
 	/* ---------- open / close ---------- */
 
 	function open( editor ) {
@@ -393,9 +370,13 @@
 
 		state.editor = editor || state.editor;
 
-		mount();
+		if ( ! mount() ) {
+			return;
+		}
+
 		panel.hidden = false;
 		place();
+		watchCard();
 		setExpanded( true );
 
 		// The list may have grown while the panel was closed (the theme uploads
@@ -403,8 +384,45 @@
 		document.dispatchEvent( new CustomEvent( 'sufm:panel-open' ) );
 	}
 
+	/*
+	 * The editor card changes height without a scroll or a resize: removing the
+	 * featured image, toggling a theme block, TinyMCE growing. Watch the card
+	 * itself so the panel re-places on every size change.
+	 */
+	function watchCard() {
+		if ( 'undefined' === typeof window.ResizeObserver ) {
+			return;
+		}
+
+		var card = doc.querySelector( '.editor-main-box' ) || layout;
+
+		if ( ! card || ( cardObserver && cardObserver.__target === card ) ) {
+			return;
+		}
+
+		if ( cardObserver ) {
+			cardObserver.disconnect();
+		}
+
+		cardObserver = new window.ResizeObserver( function () {
+			if ( panel.hidden ) {
+				return;
+			}
+
+			window.requestAnimationFrame( dock );
+		} );
+
+		cardObserver.__target = card;
+		cardObserver.observe( card );
+	}
+
 	function close() {
 		panel.hidden = true;
+
+		if ( cardObserver ) {
+			cardObserver.disconnect();
+			cardObserver = null;
+		}
 		state.picked = null;
 		markPicked( null );
 		updatePicked();
@@ -490,51 +508,6 @@
 		if ( triggerState ) {
 			triggerState.textContent = on ? ( t.collapse || '收起' ) : ( t.expand || '展开' );
 		}
-	}
-
-	/*
-	 * Wide screens have a free gutter, so the panel can open without costing the
-	 * article any width. Closing it manually there opts out until it is opened
-	 * by hand again; narrow screens never auto-open.
-	 */
-	var AUTO_KEY = 'sufm-picker-auto';
-
-	function autoAllowed() {
-		try {
-			return '0' !== window.localStorage.getItem( AUTO_KEY );
-		} catch ( e ) {
-			return true;
-		}
-	}
-
-	function setAuto( on ) {
-		try {
-			window.localStorage.setItem( AUTO_KEY, on ? '1' : '0' );
-		} catch ( e ) {
-			// Private mode: fall back to "auto on".
-		}
-	}
-
-	function autoOpen() {
-		if ( ! autoAllowed() || window.innerWidth < MIN_WIDTH ) {
-			return false;
-		}
-
-		if ( ! measure().fit ) {
-			return false;
-		}
-
-		open( null );
-
-		return true;
-	}
-
-	function userClose() {
-		if ( 'gutter' === state.mode ) {
-			setAuto( false );
-		}
-
-		close();
 	}
 
 	/* ---------- pick ---------- */
@@ -678,7 +651,11 @@
 		var box = doc.getElementById( 'sufm-toast' );
 
 		if ( ! box ) {
-			return;
+			box = doc.createElement( 'div' );
+			box.id = 'sufm-toast';
+			box.className = 'sufm-editor-toast';
+			box.hidden = true;
+			body.appendChild( box );
 		}
 
 		box.textContent = message;
@@ -757,20 +734,31 @@
 		api( request ).then( function ( payload ) {
 			var list = payload && payload.items ? payload.items : [ payload ];
 			var images = [];
+			var videos = [];
 			var others = [];
 
-			// Images first, then everything else, each group in tick order: a
-			// wall of pictures followed by the attachments reads better than a
-			// mixed stream, and matches how the editor renders them.
+			// Images, then videos, then attachments: each group keeps the picked
+			// order and the groups get one blank paragraph between them.
 			list.forEach( function ( item ) {
-				if ( 0 === String( item.mime || '' ).indexOf( 'image/' ) ) {
+				var mime = String( item.mime || '' );
+
+				if ( 0 === mime.indexOf( 'image/' ) ) {
 					images.push( item );
+				} else if ( 0 === mime.indexOf( 'video/' ) ) {
+					videos.push( item );
 				} else {
 					others.push( item );
 				}
 			} );
 
-			var html = images.concat( others ).map( buildHtml ).join( '' );
+			var html = [ images, videos, others ]
+				.filter( function ( group ) {
+					return group.length > 0;
+				} )
+				.map( function ( group ) {
+					return group.map( buildHtml ).join( '' );
+				} )
+				.join( '<p></p>' );
 
 			/*
 			 * Put the caret back inside the frame first. Without focus the command
@@ -784,8 +772,25 @@
 			if ( range ) {
 				editor.selection.setRng( range );
 			} else {
-				editor.selection.collapse();
+				var restored = false;
+
+				if ( state.bookmark ) {
+					try {
+						editor.selection.moveToBookmark( state.bookmark );
+						restored = true;
+					} catch ( e ) {
+						restored = false;
+					}
+				}
+
+				if ( ! restored ) {
+					// Never focused the body: append to the end.
+					editor.selection.select( editor.getBody(), true );
+					editor.selection.collapse( false );
+				}
 			}
+
+			state.bookmark = null;
 
 			editor.execCommand( 'mceInsertContent', false, html );
 
@@ -793,6 +798,7 @@
 			editor.nodeChanged();
 
 			clearChecked();
+			doc.dispatchEvent( new CustomEvent( 'sufm:editor-inserted' ) );
 
 			// A landed batch leaves no "current" file: drop the stale single
 			// pick so the footer falls back to the hint instead of showing one
@@ -1132,25 +1138,12 @@
 		updatePicked();
 	}, true );
 
-	doc.addEventListener( 'dblclick', function ( event ) {
-		var row = event.target.closest( '#sufm-picker [data-sufm-file]' );
-
-		if ( ! row ) {
-			return;
-		}
-
-		event.preventDefault();
-		pickNode( row );
-
-		insert( [ Number( row.getAttribute( 'data-sufm-file' ) || 0 ) ] );
-	} );
-
 	if ( el.insert ) {
 		el.insert.addEventListener( 'click', insert );
 	}
 
 	if ( el.close ) {
-		el.close.addEventListener( 'click', userClose );
+		el.close.addEventListener( 'click', close );
 	}
 
 	// Delegated: the card may be moved into the sidebar after this script runs.
@@ -1162,13 +1155,12 @@
 		event.preventDefault();
 
 		if ( panel.hidden ) {
-			setAuto( true );
 			open( activeEditor() );
 
 			return;
 		}
 
-		userClose();
+		close();
 	} );
 
 	doc.addEventListener( 'keydown', function ( event ) {
@@ -1195,7 +1187,7 @@
 			return;
 		}
 
-		userClose();
+		close();
 	} );
 
 	var mountTimer = 0;
@@ -1255,7 +1247,6 @@
 
 	mountTrigger();
 	updatePicked();
-	autoOpen();
 
 	window.addEventListener( 'load', function () {
 		if ( ! panel.hidden ) {
@@ -1268,6 +1259,15 @@
 	 * search). A file picked in the old scope is no longer on screen, so the
 	 * footer selection is dropped together with it.
 	 */
+	// The React cabinet owns selection; it asks the shell to insert by event.
+	doc.addEventListener( 'sufm:editor-insert', function ( event ) {
+		var ids = event.detail && Array.isArray( event.detail.ids ) ? event.detail.ids.map( Number ).filter( Boolean ) : [];
+
+		if ( ids.length ) {
+			insert( ids );
+		}
+	} );
+
 	document.addEventListener( 'sufm:list-reset', function () {
 		clearChecked();
 
@@ -1285,12 +1285,495 @@
 		updatePicked();
 	} );
 
+	doc.addEventListener( 'mousedown', function ( event ) {
+		if ( panel.hidden || ! panel.contains( event.target ) ) {
+			return;
+		}
+
+		var editor = activeEditor();
+
+		if ( ! editor ) {
+			return;
+		}
+
+		try {
+			state.bookmark = editor.selection.getBookmark( 2, true );
+		} catch ( e ) {
+			state.bookmark = null;
+		}
+	}, true );
+
+	doc.addEventListener( 'sufm:editor-preview', function ( event ) {
+		openPreview( event.detail );
+	} );
+
+	doc.addEventListener( 'sufm:editor-featured', function ( event ) {
+		setFeatured( event.detail );
+	} );
+
+	/* ---------- preview ---------- */
+
+	var preview = null;
+
+	function previewKey( event ) {
+		if ( ! preview || preview.hidden ) {
+			return;
+		}
+
+		if ( 'Escape' === event.key ) {
+			event.stopPropagation();
+			closePreview();
+			return;
+		}
+
+		if ( 'ArrowLeft' === event.key ) {
+			event.preventDefault();
+			event.stopPropagation();
+			previewGo( -1 );
+			return;
+		}
+
+		if ( 'ArrowRight' === event.key ) {
+			event.preventDefault();
+			event.stopPropagation();
+			previewGo( 1 );
+		}
+	}
+
+	function onPreviewWheel( event ) {
+		if ( ! preview || preview.hidden ) {
+			return;
+		}
+
+		// The preview owns the wheel: never let it chain to the writing area.
+		event.preventDefault();
+		event.stopPropagation();
+
+		if ( preview.loading ) {
+			return;
+		}
+
+		var delta = event.deltaY;
+
+		if ( 1 === event.deltaMode ) {
+			delta *= 16;
+		} else if ( 2 === event.deltaMode ) {
+			delta *= 100;
+		}
+
+		var now = Date.now();
+
+		if ( now < ( preview.wheelLock || 0 ) ) {
+			return;
+		}
+
+		preview.wheelAccum = ( preview.wheelAccum || 0 ) + delta;
+		window.clearTimeout( preview.wheelTimer );
+		preview.wheelTimer = window.setTimeout( function () {
+			preview.wheelAccum = 0;
+		}, 180 );
+
+		if ( Math.abs( preview.wheelAccum ) < 40 ) {
+			return;
+		}
+
+		var direction = preview.wheelAccum > 0 ? 1 : -1;
+
+		preview.wheelAccum = 0;
+		preview.wheelLock = now + 220;
+		previewGo( direction );
+	}
+
+	function stopPreviewMedia() {
+		if ( ! preview ) {
+			return;
+		}
+
+		var media = preview.querySelector( 'video, audio' );
+
+		if ( ! media ) {
+			return;
+		}
+
+		try {
+			media.pause();
+		} catch ( e ) {}
+
+		media.removeAttribute( 'src' );
+
+		try {
+			media.load();
+		} catch ( e ) {}
+	}
+
+	function closePreview() {
+		if ( ! preview ) {
+			return;
+		}
+
+		stopPreviewMedia();
+		preview.classList.remove( 'is-open', 'is-loading', 'is-single' );
+		preview.hidden = true;
+		preview.items = [];
+		preview.index = 0;
+		preview.loading = false;
+		preview.nextCursor = 0;
+		preview.source = null;
+		preview.wheelAccum = 0;
+		preview.wheelLock = 0;
+		window.clearTimeout( preview.wheelTimer );
+
+		if ( preview.frameDoc ) {
+			preview.frameDoc.removeEventListener( 'keydown', previewKey, true );
+			preview.frameDoc = null;
+		}
+	}
+
+	function previewGo( delta ) {
+		if ( ! preview || ! preview.items ) {
+			return;
+		}
+
+		var next = preview.index + delta;
+
+		if ( next < 0 ) {
+			return;
+		}
+
+		if ( next >= preview.items.length ) {
+			if ( delta > 0 && preview.nextCursor && ! preview.loading ) {
+				loadMorePreview().then( function () {
+					if ( preview.index < preview.items.length - 1 ) {
+						renderPreviewAt( preview.index + 1 );
+					}
+				} );
+			}
+
+			return;
+		}
+
+		renderPreviewAt( next );
+	}
+
+	function updatePreviewNav() {
+		if ( ! preview ) {
+			return;
+		}
+
+		var total = preview.items ? preview.items.length : 0;
+		var more = Boolean( preview.nextCursor );
+		var count = preview.querySelector( '[data-preview-count]' );
+		var prev = preview.querySelector( '[data-preview-prev]' );
+		var next = preview.querySelector( '[data-preview-next]' );
+
+		if ( count ) {
+			count.textContent = ( preview.index + 1 ) + ' / ' + total + ( preview.loading ? ' · 加载中…' : '' );
+		}
+
+		if ( prev ) {
+			prev.disabled = preview.index <= 0;
+		}
+
+		if ( next ) {
+			next.disabled = Boolean( preview.loading ) || ( preview.index >= total - 1 && ! more );
+		}
+
+		preview.classList.toggle( 'is-single', total < 2 && ! more );
+		preview.classList.toggle( 'is-loading', Boolean( preview.loading ) );
+	}
+
+	/*
+	 * Lazy gallery: one cursor page per boundary hit, filtered to media on the
+	 * client. Nothing is fetched on open or on normal prev/next.
+	 */
+	function loadMorePreview() {
+		if ( ! preview || preview.loading || ! preview.nextCursor ) {
+			return Promise.resolve( false );
+		}
+
+		if ( ! cfg.restUrl ) {
+			preview.nextCursor = 0;
+			updatePreviewNav();
+
+			return Promise.resolve( false );
+		}
+
+		var source = preview.source || {};
+		var start = preview.items.length;
+		var seen = {};
+		var attempts = 0;
+
+		preview.items.forEach( function ( item ) {
+			seen[ item.url ] = true;
+		} );
+
+		preview.loading = true;
+		updatePreviewNav();
+
+		function page() {
+			var params = new URLSearchParams();
+
+			params.set( 'folder_id', String( source.folder || 0 ) );
+
+			if ( source.filter && 'all' !== source.filter ) {
+				params.set( 'type', source.filter );
+			}
+
+			params.set( 'search', source.search || '' );
+			params.set( 'per_page', '40' );
+			params.set( 'cursor', String( preview.nextCursor || '' ) );
+
+			return fetch( cfg.restUrl + 'items?' + params.toString(), {
+				credentials: 'same-origin',
+				headers: { 'X-WP-Nonce': cfg.nonce }
+			} ).then( function ( response ) {
+				return response.json().then( function ( payload ) {
+					if ( ! response.ok ) {
+						throw new Error( ( payload && payload.message ) || 'error' );
+					}
+
+					return payload;
+				} );
+			} ).then( function ( payload ) {
+				( payload.files || [] ).forEach( function ( item ) {
+					var mime = String( item.mime || '' );
+
+					if ( ! item.url || seen[ item.url ] || ( 0 !== mime.indexOf( 'image/' ) && 0 !== mime.indexOf( 'video/' ) ) ) {
+						return;
+					}
+
+					seen[ item.url ] = true;
+					preview.items.push( { id: item.id, url: item.url, mime: item.mime, name: item.name } );
+				} );
+
+				preview.nextCursor = Number( payload.next ) || 0;
+				attempts++;
+
+				if ( preview.items.length === start && preview.nextCursor && attempts < 3 ) {
+					return page();
+				}
+
+				return preview.items.length > start;
+			} );
+		}
+
+		return page().catch( function ( failure ) {
+			toast( ( t.previewLoadFailed || '加载更多媒体失败' ) + ( failure && failure.message ? '：' + failure.message : '' ) );
+
+			return false;
+		} ).finally( function () {
+			preview.loading = false;
+			updatePreviewNav();
+		} );
+	}
+
+	function preloadPreview( index ) {
+		[ index - 1, index + 1 ].forEach( function ( i ) {
+			var item = preview && preview.items && preview.items[ i ];
+
+			if ( item && 0 === String( item.mime || '' ).indexOf( 'image/' ) ) {
+				var image = new Image();
+				image.src = item.url;
+			}
+		} );
+	}
+
+	function renderPreviewAt( index ) {
+		var item = preview && preview.items ? preview.items[ index ] : null;
+
+		if ( ! item ) {
+			return;
+		}
+
+		preview.index = index;
+		stopPreviewMedia();
+
+		var stage = preview.querySelector( '.sufm-editor-preview-body' );
+		var mime = String( item.mime || '' );
+
+		if ( 0 === mime.indexOf( 'image/' ) ) {
+			stage.innerHTML = '<img alt="">';
+
+			var image = stage.querySelector( 'img' );
+			image.draggable = false;
+			image.src = item.url;
+		} else {
+			stage.innerHTML = '<video controls autoplay playsinline></video>';
+			stage.querySelector( 'video' ).src = item.url;
+		}
+
+		preview.querySelector( '[data-preview-name]' ).textContent = item.name || '';
+		updatePreviewNav();
+		preloadPreview( index );
+	}
+
+	function openPreview( detail ) {
+		var data = detail || {};
+		var file = data.file || data;
+		var url = file.url;
+		var mime = String( file.mime || '' );
+		var editor;
+		var frame;
+		var frameDoc;
+
+		if ( ! url ) {
+			toast( t.previewFailed || '找不到可预览的地址' );
+			return;
+		}
+
+		if ( 0 !== mime.indexOf( 'image/' ) && 0 !== mime.indexOf( 'video/' ) ) {
+			window.open( url, '_blank', 'noopener' );
+			return;
+		}
+
+		var items = ( Array.isArray( data.items ) ? data.items : [] ).filter( function ( item ) {
+			return item && item.url && /^(image|video)\//.test( String( item.mime || '' ) );
+		} );
+		var index = -1;
+
+		items.forEach( function ( item, i ) {
+			if ( item.url === url ) {
+				index = i;
+			}
+		} );
+
+		if ( index < 0 ) {
+			items.unshift( { id: file.id, url: url, mime: mime, name: file.name } );
+			index = 0;
+		}
+
+		if ( ! preview ) {
+			preview = doc.createElement( 'div' );
+			preview.className = 'sufm-editor-preview';
+			preview.hidden = true;
+			preview.innerHTML = '<button type="button" class="sufm-editor-preview-close" data-preview-close aria-label="关闭">×</button>' +
+				'<button type="button" class="sufm-editor-preview-nav is-prev" data-preview-prev aria-label="上一项">‹</button>' +
+				'<button type="button" class="sufm-editor-preview-nav is-next" data-preview-next aria-label="下一项">›</button>' +
+				'<div class="sufm-editor-preview-body"></div>' +
+				'<div class="sufm-editor-preview-meta"><strong data-preview-name></strong><span data-preview-count></span></div>';
+			preview.addEventListener( 'click', function ( event ) {
+				if ( event.target.closest( '[data-preview-prev]' ) ) {
+					previewGo( -1 );
+					return;
+				}
+
+				if ( event.target.closest( '[data-preview-next]' ) ) {
+					previewGo( 1 );
+					return;
+				}
+
+				if ( event.target === preview || event.target.closest( '[data-preview-close]' ) ) {
+					closePreview();
+				}
+			} );
+
+			var swipe = null;
+			preview.addEventListener( 'pointerdown', function ( event ) {
+				if ( 0 !== event.button || event.target.closest( 'button' ) ) {
+					return;
+				}
+
+				swipe = { x: event.clientX, y: event.clientY, id: event.pointerId };
+
+				try {
+					preview.setPointerCapture( event.pointerId );
+				} catch ( e ) {}
+			} );
+			preview.addEventListener( 'pointerup', function ( event ) {
+				if ( ! swipe || event.pointerId !== swipe.id ) {
+					return;
+				}
+
+				var dx = event.clientX - swipe.x;
+				var dy = event.clientY - swipe.y;
+				swipe = null;
+
+				if ( Math.abs( dx ) >= 40 && Math.abs( dx ) > Math.abs( dy ) ) {
+					previewGo( dx < 0 ? 1 : -1 );
+				}
+			} );
+			preview.addEventListener( 'pointercancel', function () {
+				swipe = null;
+			} );
+			doc.addEventListener( 'keydown', previewKey, true );
+			doc.addEventListener( 'wheel', onPreviewWheel, { passive: false, capture: true } );
+			body.appendChild( preview );
+		}
+
+		preview.items = items;
+		preview.index = index;
+		preview.source = data.source || null;
+		preview.nextCursor = Number( data.source && data.source.next ) || 0;
+		preview.loading = false;
+		renderPreviewAt( index );
+
+		editor = activeEditor();
+		frame = editor && editorFrame( editor );
+		frameDoc = frame && frame.contentDocument;
+
+		if ( frameDoc && preview.frameDoc !== frameDoc ) {
+			if ( preview.frameDoc ) {
+				preview.frameDoc.removeEventListener( 'keydown', previewKey, true );
+			}
+
+			preview.frameDoc = frameDoc;
+			frameDoc.addEventListener( 'keydown', previewKey, true );
+		}
+
+		preview.hidden = false;
+		window.requestAnimationFrame( function () {
+			preview.classList.add( 'is-open' );
+		} );
+	}
+
+	/* ---------- theme featured image/video ---------- */
+
+	function setFeatured( detail ) {
+		var data = detail || {};
+		var $ = window.jQuery;
+
+		if ( 'close' === data.type ) {
+			var remove = doc.querySelector( '.featured-edit .btn-delete' );
+
+			if ( remove ) {
+				remove.click();
+				toast( t.featuredCleared || '已取消特色图/视频' );
+			} else {
+				toast( t.featuredNone || '当前没有可取消的特色图/视频' );
+			}
+
+			return;
+		}
+
+		if ( ! $ || ! $.fn || ! $.fn.featuredEdit ) {
+			toast( t.featuredUnsupported || '主题未加载特色图组件' );
+			return;
+		}
+
+		var $featured = $( '.featured-edit' );
+
+		if ( ! $featured.length ) {
+			toast( t.featuredUnsupported || '当前页面不支持特色图设置' );
+			return;
+		}
+
+		if ( ! data.url ) {
+			toast( t.featuredFailed || '文件没有可用地址' );
+			return;
+		}
+
+		$featured.off();
+		$featured.removeClass( 'image video featured-loaded' );
+		$featured.removeData( 'featured_data' );
+		$featured.attr( 'featured-args', JSON.stringify( { type: data.type, data: { url: data.url } } ) );
+		$featured.featuredEdit();
+		toast( 'video' === data.type ? ( t.featuredVideoSet || '已设为特色视频' ) : ( t.featuredSet || '已设为特色图' ) );
+	}
 	window.SUFMPicker = {
 		toggle: toggle,
 		open: open,
 		close: close,
 		place: place,
-		autoOpen: autoOpen,
 		insert: insert
 	};
 }() );

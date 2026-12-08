@@ -18,16 +18,10 @@
 	// Set once the purchase succeeded: closing the dialog then reloads the page.
 	var state = {
 		purchased: false,
-		lastFocus: null
-	};
-
-	// QR polling session. Reset on every open / close.
-	var poll = {
-		timer: null,
-		orderNum: '',
-		attempts: 0,
-		limit: 100,
-		failures: 0
+		lastFocus: null,
+		// Stable until the request settles, so a network retry reuses the
+		// server-side idempotency key instead of charging the balance twice.
+		requestId: ''
 	};
 
 	function readJsonTag() {
@@ -170,8 +164,6 @@
 
 		// Fresh session: no pending reload, no stale QR, usable confirm button.
 		state.purchased = false;
-		stopPolling();
-		hideQr();
 		clearMessages();
 		resetConfirm();
 		syncPointsMode();
@@ -227,8 +219,6 @@
 		if (!box.hasAttribute('open') && box.open !== true) {
 			return;
 		}
-
-		stopPolling();
 
 		box.classList.add('is-closing');
 
@@ -308,161 +298,6 @@
 		button.setAttribute('data-sufm-space-done', '1');
 	}
 
-	function qrBox() {
-		return node('[data-sufm-space-qr]');
-	}
-
-	/**
-	 * Switches the dialog to the scanning state.
-	 *
-	 * @param {Object} body Order response from POST /space/orders.
-	 * @return {void}
-	 */
-	function showQr(body) {
-		var box = qrBox();
-		var image = node('[data-sufm-space-qr-img]');
-		var link = node('[data-sufm-space-qr-open]');
-		var button = document.getElementById('sufm-space-confirm');
-
-		if (image && body.qr_image) {
-			image.src = body.qr_image;
-		}
-
-		if (link) {
-			var code = String(body.qr_code || '');
-
-			if (code.indexOf('http') === 0) {
-				link.href = code;
-				link.removeAttribute('hidden');
-			} else {
-				link.setAttribute('hidden', 'hidden');
-			}
-		}
-
-		if (box) {
-			box.removeAttribute('hidden');
-		}
-
-		// The button stays disabled while the QR is on screen: no double order.
-		if (button) {
-			button.disabled = true;
-			button.textContent = text('waiting', '等待支付…');
-		}
-
-		showResult(text('scanHint', '订单已创建，请在 5 分钟内完成扫码支付。'));
-	}
-
-	function hideQr() {
-		var box = qrBox();
-		var image = node('[data-sufm-space-qr-img]');
-		var link = node('[data-sufm-space-qr-open]');
-
-		if (box) {
-			box.setAttribute('hidden', 'hidden');
-		}
-
-		if (image) {
-			image.removeAttribute('src');
-		}
-
-		if (link) {
-			link.setAttribute('hidden', 'hidden');
-			link.removeAttribute('href');
-		}
-	}
-
-	function stopPolling() {
-		if (poll.timer) {
-			window.clearInterval(poll.timer);
-		}
-
-		poll.timer = null;
-		poll.orderNum = '';
-		poll.attempts = 0;
-		poll.failures = 0;
-	}
-
-	/**
-	 * Starts polling the order status every 3 seconds.
-	 *
-	 * @param {Object} body Order response carrying order_num / expires_in.
-	 * @return {void}
-	 */
-	function startPolling(body) {
-		stopPolling();
-
-		poll.orderNum = String(body.order_num || '');
-
-		var seconds = parseInt(String(body.expires_in || 300), 10);
-
-		if (!isFinite(seconds) || seconds <= 0) {
-			seconds = 300;
-		}
-
-		poll.limit = Math.max(1, Math.floor(seconds / 3));
-
-		if (!poll.orderNum || !cfg().restUrl) {
-			return;
-		}
-
-		poll.timer = window.setInterval(pollTick, 3000);
-	}
-
-	function pollTick() {
-		var config = cfg();
-
-		poll.attempts++;
-
-		if (poll.attempts > poll.limit) {
-			stopPolling();
-			hideQr();
-			resetConfirm();
-			showError(text('qrExpired', '二维码已过期，请重新发起。'));
-			return;
-		}
-
-		window.fetch(config.restUrl + 'space/orders/' + encodeURIComponent(poll.orderNum) + '/status', {
-			credentials: 'same-origin',
-			headers: { 'X-WP-Nonce': config.nonce || '' }
-		}).then(function (response) {
-			return response.json().then(function (body) {
-				if (!response.ok) {
-					throw new Error(body && body.message ? body.message : '');
-				}
-
-				return body;
-			});
-		}).then(function (body) {
-			poll.failures = 0;
-
-			if (body && body.paid) {
-				stopPolling();
-				hideQr();
-				state.purchased = true;
-				showResult(text('success', '已到账：%s').replace('%s', body.bytes_human || ''));
-				setDone();
-				return;
-			}
-
-			if (body && (body.state === 'closed' || body.state === 'refunded')) {
-				stopPolling();
-				hideQr();
-				resetConfirm();
-				showError(text('orderClosed', '订单已关闭，请重新发起。'));
-			}
-		}).catch(function () {
-			// Transient failures are tolerated: give up only after 3 in a row.
-			poll.failures++;
-
-			if (poll.failures >= 3) {
-				stopPolling();
-				hideQr();
-				resetConfirm();
-				showError(text('network', '网络异常，请稍后重试。'));
-			}
-		});
-	}
-
 	/**
 	 * Dialog level bindings, attached once per element.
 	 *
@@ -530,6 +365,12 @@
 
 		setBusy(true);
 
+		if (!state.requestId) {
+			state.requestId = (window.crypto && window.crypto.randomUUID)
+				? window.crypto.randomUUID()
+				: String(Date.now()) + String(Math.random()).slice(2, 8);
+		}
+
 		window.fetch(config.restUrl + 'space/orders', {
 			method: 'POST',
 			credentials: 'same-origin',
@@ -539,23 +380,17 @@
 			},
 			body: JSON.stringify({
 				plan_id: plan.value,
-				method: method ? method.value : ''
+				method: method ? method.value : '',
+				request_id: state.requestId
 			})
 		}).then(parseJson).then(function (body) {
 			setBusy(false);
 
 			if (body && body.payok) {
 				state.purchased = true;
+				state.requestId = '';
 				showResult(text('success', '已到账：%s').replace('%s', body.bytes_human || ''));
 				setDone();
-				return;
-			}
-
-			// Alipay: the theme returns a base64 QR image plus the qr.alipay.com
-			// payload. Show the QR and poll for the async notify.
-			if (body && body.qr_image) {
-				showQr(body);
-				startPolling(body);
 				return;
 			}
 

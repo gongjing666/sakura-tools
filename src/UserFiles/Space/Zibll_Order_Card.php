@@ -308,7 +308,11 @@ final class Zibll_Order_Card {
 	}
 
 	/**
-	 * Action buttons: pay/close while unpaid, a jump to the file panel once paid.
+	 * Action buttons: close while unpaid, a jump to the file panel once paid.
+	 *
+	 * Legacy unpaid orders deliberately do not render a cash pay link: the space
+	 * checkout no longer creates cash orders and must not reopen Alipay/WeChat.
+	 * Existing paid/refunded rows and their history remain visible.
 	 *
 	 * @param array<string,mixed> $order  Order row.
 	 * @param string              $status Order status.
@@ -320,10 +324,6 @@ final class Zibll_Order_Card {
 		if ( '0' === $status ) {
 			if ( function_exists( 'zibpay_get_order_close_link' ) ) {
 				$out .= zibpay_get_order_close_link( $order, 'but mr6', __( '关闭订单', 'sakura-imgopt' ) );
-			}
-
-			if ( function_exists( 'zibpay_get_order_pay_link' ) ) {
-				$out .= zibpay_get_order_pay_link( $order, 'but c-red', __( '立即支付', 'sakura-imgopt' ) );
 			}
 
 			return $out;

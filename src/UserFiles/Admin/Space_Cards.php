@@ -139,10 +139,10 @@ final class Space_Cards {
 			),
 			self::PAYMENT => array(
 				'kicker'      => 'PAYMENT',
-				'title'       => __( '支付方式', 'sakura-imgopt' ),
-				'description' => __( '只有勾选并保存的通道才会出现在前台收银台。默认只启用余额；支付宝、微信等外部渠道需自行确认对账与退款流程。', 'sakura-imgopt' ),
+				'title'       => __( '余额与积分', 'sakura-imgopt' ),
+				'description' => __( '空间套餐只消耗主题余额或积分。支付宝、微信等充值通道由子比主题负责；本模块不创建现金支付订单，也不接触外部网关。', 'sakura-imgopt' ),
 				'wide'        => true,
-				'save'        => __( '保存支付方式', 'sakura-imgopt' ),
+				'save'        => __( '保存余额/积分设置', 'sakura-imgopt' ),
 			),
 			self::ENTRY => array(
 				'kicker'      => 'ENTRY',
@@ -182,7 +182,7 @@ final class Space_Cards {
 			self::PLANS => array(
 				'kicker'      => 'PLANS',
 				'title'       => __( '空间套餐', 'sakura-imgopt' ),
-				'description' => __( '两种支付方式卖同一份空间：现金套餐（A 开头）走主题支付，积分套餐（P 开头）直接扣积分。下架或删除只影响新订单，已售出的授权按购买时的快照继续生效。', 'sakura-imgopt' ),
+				'description' => __( '两种方式卖同一份空间：余额套餐（A 开头）直接扣主题余额，积分套餐（P 开头）扣主题积分。支付宝/微信只用于主题充值，不再生成现金订单。下架或删除只影响新订单，已售出的授权按购买时的快照继续生效。', 'sakura-imgopt' ),
 				'wide'        => true,
 				'save'        => __( '保存套餐', 'sakura-imgopt' ),
 			),
@@ -219,7 +219,7 @@ final class Space_Cards {
 				return self::diagnostics( $diag, self::theme( $diag ), self::caps( $diag ), ( new Entry() )->status() );
 
 			case self::PAYMENT:
-				return self::payment( $bridge->diagnostics() );
+				return self::payment();
 
 			case self::ENTRY:
 				$diag = $bridge->diagnostics();
@@ -304,11 +304,7 @@ final class Space_Cards {
 
 		switch ( $card ) {
 			case self::PAYMENT:
-				$methods = isset( $fields['allowed_methods'] ) && is_array( $fields['allowed_methods'] ) ? $fields['allowed_methods'] : array();
-
-				$clean['allowed_methods']         = array_values( array_filter( array_map( 'strval', array_filter( $methods, 'is_scalar' ) ), static fn( string $method ): bool => '' !== $method ) );
-				$clean['allowed_methods_present'] = 1;
-				$clean['points']                  = array( 'enabled' => self::flag( $fields['points_enabled'] ?? 0 ) );
+				$clean['points'] = array( 'enabled' => self::flag( $fields['points_enabled'] ?? 0 ) );
 				break;
 
 			case self::ENTRY:
@@ -606,7 +602,7 @@ final class Space_Cards {
 	private static function notice_title( string $card ): string {
 		switch ( $card ) {
 			case self::PAYMENT:
-				return __( '支付方式已保存', 'sakura-imgopt' );
+				return __( '余额/积分设置已保存', 'sakura-imgopt' );
 			case self::ENTRY:
 				return __( '入口设置已保存', 'sakura-imgopt' );
 			case self::EDITOR:
@@ -633,7 +629,7 @@ final class Space_Cards {
 	private static function notice_message( string $card ): string {
 		switch ( $card ) {
 			case self::PAYMENT:
-				return __( '前台收银台会立即使用新的支付方式。', 'sakura-imgopt' );
+				return __( '前台收银台会立即使用新的余额/积分设置。', 'sakura-imgopt' );
 			case self::ENTRY:
 				return __( '前台入口与前台上传接口会立即按新设置生效。', 'sakura-imgopt' );
 			case self::EDITOR:
@@ -668,19 +664,6 @@ final class Space_Cards {
 			}
 		}
 
-		$methods = array();
-		$allowed = Space_Settings::allowed_methods();
-		$raw     = isset( $diag['payment_methods'] ) && is_array( $diag['payment_methods'] ) ? $diag['payment_methods'] : array();
-		foreach ( $raw as $id => $method ) {
-			if ( ! is_array( $method ) || ! in_array( (string) $id, $allowed, true ) ) {
-				continue;
-			}
-			$methods[] = array(
-				'id'   => (string) $id,
-				'name' => isset( $method['name'] ) ? (string) $method['name'] : (string) $id,
-			);
-		}
-
 		$breakdown = Space_Rules::breakdown( (int) get_current_user_id() );
 		$mode      = isset( $breakdown['mode'] ) ? (string) $breakdown['mode'] : 'cap';
 
@@ -689,7 +672,6 @@ final class Space_Cards {
 			'total'     => count( $caps ),
 			'theme'     => $theme,
 			'caps'      => $caps,
-			'methods'   => $methods,
 			'points_on' => Space_Settings::points_enabled(),
 			'entry'     => $entry,
 			'breakdown' => array(
@@ -708,29 +690,18 @@ final class Space_Cards {
 	/**
 	 * Payment card data.
 	 *
-	 * @param array<string,mixed> $diag Diagnostics.
 	 * @return array<string,mixed>
 	 */
-	private static function payment( array $diag ): array {
-		$raw     = isset( $diag['payment_methods'] ) && is_array( $diag['payment_methods'] ) ? $diag['payment_methods'] : array();
-		$allowed = Space_Settings::allowed_methods();
-		$methods = array();
-
-		foreach ( $raw as $id => $method ) {
-			if ( ! is_array( $method ) ) {
-				continue;
-			}
-			$id = (string) $id;
-			$methods[] = array(
-				'id'      => $id,
-				'name'    => isset( $method['name'] ) ? (string) $method['name'] : $id,
-				'note'    => 'balance' === $id ? 'balance' : 'external',
-				'checked' => in_array( $id, $allowed, true ),
-			);
-		}
-
+	private static function payment(): array {
 		return array(
-			'methods'   => $methods,
+			'methods'   => array(
+				array(
+					'id'      => 'balance',
+					'name'    => __( '余额支付', 'sakura-imgopt' ),
+					'note'    => 'balance',
+					'checked' => true,
+				),
+			),
 			'points_on' => Space_Settings::points_enabled(),
 		);
 	}
@@ -953,8 +924,7 @@ final class Space_Cards {
 			'level'       => __( '等级读取 zib_get_user_level', 'sakura-imgopt' ),
 			'vip'         => __( 'VIP 读取 zib_get_user_vip_level', 'sakura-imgopt' ),
 			'points'      => __( '积分函数 zibpay_update_user_points', 'sakura-imgopt' ),
-			'pay_methods' => __( '支付方式 zibpay_get_payment_methods', 'sakura-imgopt' ),
-			'pay_initiate'=> __( '发起支付 zibpay_initiate_pay', 'sakura-imgopt' ),
+			'balance'     => __( '余额函数 zibpay_get_user_balance', 'sakura-imgopt' ),
 			'orders'      => __( '订单类 ZibPay', 'sakura-imgopt' ),
 			'user_center' => __( '用户中心 zib_get_user_center_url', 'sakura-imgopt' ),
 		);

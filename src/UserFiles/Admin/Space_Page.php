@@ -110,12 +110,7 @@ final class Space_Page {
 			return;
 		}
 
-		$available = Zibll_Bridge::instance()->available();
-
-		if ( $available && function_exists( 'wp_enqueue_media' ) ) {
-			// The package card lets each plan pick its order icon from the library.
-			wp_enqueue_media();
-		}
+		// 选图标走共享 Cabinet surface=picker（sakura-tools/v1/media/*），不再入队 wp.media。
 
 		Assets::enqueue_page();
 	}

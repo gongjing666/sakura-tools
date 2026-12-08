@@ -191,6 +191,7 @@ final class Sync_Service {
 						)
 					);
 					$this->quota->adjust_used( (int) $file->owner_id, $delta );
+					Folder_Counters::bytes_changed( (int) $file->owner_id, (int) $file->folder_id, $delta );
 					$updated++;
 				}
 			}

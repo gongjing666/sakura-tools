@@ -18,6 +18,7 @@ use Nboke\UserFiles\Repositories\Sanctions;
 use Nboke\UserFiles\Rest\Controller;
 use Nboke\UserFiles\Services\Deletion;
 use Nboke\UserFiles\Services\Executor;
+use Nboke\UserFiles\Services\Folder_Counters;
 use Nboke\UserFiles\Services\Notifier;
 use Nboke\UserFiles\Services\Quota;
 use Nboke\UserFiles\Services\Rate_Limiter;
@@ -365,6 +366,18 @@ final class Module implements Module_Contract {
 		if ( Schema::VERSION === (string) get_option( Schema::VERSION_OPTION, '' ) ) {
 			if ( 0 === Files::backfill_tokens( 500 ) && get_option( 'sufm_tokens_pending' ) ) {
 				delete_option( 'sufm_tokens_pending' );
+			}
+		}
+
+		// 1.10.0 folder counters: drain the upgrade backfill first, then let the
+		// sweep repair one owner per minute so a missed write path self-heals.
+		// Guarded by the schema version: the tick can fire before an in-place
+		// update has added the columns.
+		if ( Schema::VERSION === (string) get_option( Schema::VERSION_OPTION, '' ) ) {
+			if ( Schema::folder_counts_pending() ) {
+				Schema::backfill_folder_counts( 3 );
+			} else {
+				Folder_Counters::sweep();
 			}
 		}
 	}

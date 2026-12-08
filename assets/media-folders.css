@@ -91,7 +91,6 @@ body.upload-php.sufm-tree-active .sufm-feedback.is-error{background:#8e232d}
 body.upload-php.sufm-tree-active .sufm-drag-ghost{position:fixed;left:-9999px;padding:12px 18px;border-radius:8px;background:#3858e9;color:#fff}
 body.upload-php.sufm-tree-active #sufm-tree-toggle,body.upload-php.sufm-tree-active #sufm-tree-close,body.upload-php.sufm-tree-active #sufm-tree-shade{display:none}
 body.upload-php.sufm-tree-active :is(.sufm-node,.sufm-tree-menu button,.sufm-target,.sufm-target-expand):focus-visible{outline:2px solid var(--sufm-blue);outline-offset:2px}
-body.upload-php.sufm-tree-active #filebird-root,body.upload-php.sufm-tree-active .fbv-filter,body.upload-php.sufm-tree-active #filebird-folder-tree{display:none!important}
 body.upload-php.sufm-tree-active .sufm-modal-folder[hidden]{display:none}
 /* --sufm-tree-width stays 300px at every desktop width (the 232px override used
    to sit here but was dead: the density block below re-declares 300px later). */
@@ -142,7 +141,7 @@ body.upload-php.sufm-tree-active.sufm-tree-collapsed #sufm-tree-expand { display
 	body.upload-php.sufm-tree-active #sufm-tree::before { display: none; }
 }
 
-/* FileBird-style density. */
+/* Dense list density. */
 body.upload-php.sufm-tree-active { --sufm-tree-width: 300px; }
 body.upload-php.sufm-tree-active .sufm-tree-head { align-items: center; padding: 0 6px; }
 body.upload-php.sufm-tree-active .sufm-tree-title { font-size: 16px; font-weight: 700; letter-spacing: .2px; }
@@ -193,7 +192,7 @@ body.upload-php.sufm-tree-active .wp-list-table .column-date,
 body.upload-php.sufm-tree-active .wp-list-table .column-sufm_source,
 body.upload-php.sufm-tree-active .wp-list-table .column-sufm_size { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* FileBird-style divider + floating collapse handle. */
+/* Divider + floating collapse handle. */
 /* One continuous column: the panel starts at the admin bar and paints the
    gutter to its left, so the divider is the only line instead of a white card
    floating on WordPress' grey page background (1.18.45). */

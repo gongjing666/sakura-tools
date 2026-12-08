@@ -247,16 +247,6 @@ $sufm_space_json_flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_
 		<p class="sufm-space-error" data-sufm-space-error role="alert" aria-live="polite"></p>
 		<p class="sufm-space-result" data-sufm-space-result role="status" aria-live="polite"></p>
 
-		<?php if ( $sufm_space_cash_ready ) : ?>
-		<div class="sufm-space-qr" data-sufm-space-qr hidden>
-			<img alt="<?php esc_attr_e( '支付宝二维码', 'sakura-imgopt' ); ?>"
-				data-sufm-space-qr-img
-				width="180"
-				height="180" />
-			<p class="muted-2-color em09" data-sufm-space-qr-hint><?php esc_html_e( '请用支付宝扫描二维码完成支付', 'sakura-imgopt' ); ?></p>
-			<a class="but but-sm" data-sufm-space-qr-open href="#" target="_blank" rel="noopener" hidden><?php esc_html_e( '在支付宝中打开', 'sakura-imgopt' ); ?></a>
-		</div>
-		<?php endif; ?>
 	</div>
 
 	<div class="sufm-space-dialog-foot">

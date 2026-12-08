@@ -157,7 +157,7 @@ final class Space_Rules {
 
 		$table = $wpdb->prefix . 'sufm_space_grants';
 		$sql   = $wpdb->prepare(
-			"SELECT COALESCE(SUM(bytes),0) FROM {$table} WHERE owner_id = %d AND state = 'active' AND ( expires_at IS NULL OR expires_at > %s )",
+			"SELECT COALESCE(SUM(bytes),0) FROM {$table} WHERE owner_id = %d AND state IN ('active','refund_pending') AND ( expires_at IS NULL OR expires_at > %s )",
 			$user_id,
 			self::now()
 		);

@@ -101,12 +101,49 @@ final class App_Manifest {
 			'module' => 'zibll',
 			'tab'    => 'performance',
 		),
+		'lottery-environment' => array(
+			'module' => 'lottery',
+			'tab'    => 'environment',
+		),
+		'lottery-rules'      => array(
+			'module' => 'lottery',
+			'tab'    => 'rules',
+		),
+		'lottery-pools'      => array(
+			'module' => 'lottery',
+			'tab'    => 'pools',
+		),
+		'lottery-board'      => array(
+			'module' => 'lottery',
+			'tab'    => 'board',
+		),
+		'lottery-fulfillment' => array(
+			'module' => 'lottery',
+			'tab'    => 'fulfillment',
+		),
+		'lottery-records'    => array(
+			'module' => 'lottery',
+			'tab'    => 'records',
+		),
+		'lottery-audit'      => array(
+			'module' => 'lottery',
+			'tab'    => 'audit',
+		),
+		'lottery-economics'  => array(
+			'module' => 'lottery',
+			'tab'    => 'economics',
+		),
 	);
 
 	/**
 	 * The allowlist.
 	 *
 	 * @return array<string, array{module:string, tab:string}>
+	 */
+	/**
+	 * The allowlist.
+	 *
+	 * @return array<string,array<string,mixed>>
 	 */
 	public static function routes(): array {
 		return self::ROUTES;
@@ -258,6 +295,30 @@ final class App_Manifest {
 
 			case 'zibll-performance':
 				return ( new Performance_Payload() )->build();
+
+			case 'lottery-environment':
+				return ( new \Sakura\ImageOptimizer\Zibll\Lottery\Admin\Environment_Payload() )->build();
+
+			case 'lottery-rules':
+				return ( new \Sakura\ImageOptimizer\Zibll\Lottery\Admin\Rules_Payload() )->build();
+
+			case 'lottery-pools':
+				return ( new \Sakura\ImageOptimizer\Zibll\Lottery\Admin\Pools_Payload() )->build();
+
+			case 'lottery-board':
+				return ( new \Sakura\ImageOptimizer\Zibll\Lottery\Admin\Board_Payload() )->build();
+
+			case 'lottery-fulfillment':
+				return ( new \Sakura\ImageOptimizer\Zibll\Lottery\Admin\Fulfillment_Payload() )->build();
+
+			case 'lottery-records':
+				return ( new \Sakura\ImageOptimizer\Zibll\Lottery\Admin\Records_Payload() )->build();
+
+			case 'lottery-audit':
+				return ( new \Sakura\ImageOptimizer\Zibll\Lottery\Admin\Audit_Payload() )->build();
+
+			case 'lottery-economics':
+				return ( new \Sakura\ImageOptimizer\Zibll\Lottery\Admin\Economics_Payload() )->build();
 		}
 
 		return null;

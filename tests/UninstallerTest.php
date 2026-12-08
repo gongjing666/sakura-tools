@@ -173,7 +173,7 @@ final class UninstallerTest extends TestCase {
 		$db->invoke( 'delete_ephemeral_data' );
 
 		$likes = $db->likes();
-		foreach ( array( '_transient_sakura_imgopt_%', '_transient_timeout_sakura_imgopt_%', '_transient_sufm_%', '_transient_timeout_sufm_%', 'sakura_imgopt_lock_%' ) as $like ) {
+		foreach ( array( '_transient_sakura_imgopt_%', '_transient_timeout_sakura_imgopt_%', '_transient_sakura_lottery_%', '_transient_timeout_sakura_lottery_%', '_transient_sufm_%', '_transient_timeout_sufm_%', 'sakura_imgopt_lock_%', 'sakura_lottery_budget_shards_%' ) as $like ) {
 			$this->assertContains( $like, $likes, $like . ' must be swept' );
 		}
 	}

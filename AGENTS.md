@@ -85,7 +85,7 @@ docs/                   文档（不进发布包）
 - 激活 `Activation::run()` :22 —— 默认 option → 建表 → 排程 7 处 → **最后才写版本号**（前面任一步失败时升级守卫下次请求还会重跑）
 - 升级 `Upgrade_Guard` —— `add_option()` 抢锁，300 秒过期可抢占
 - 停用 `Deactivation::run()` :22 —— 清 8 个具名 cron + `wp_unschedule_hook` 兜底 + 撤 7 个能力
-- 卸载 `uninstall.php` + `Uninstaller::run()` :31 —— `uninstall.php` **必须先 `require_once` 主文件**，否则 autoloader 没注册会 fatal
+- 卸载 `uninstall.php` + `Uninstaller::run()` :31 —— `uninstall.php` **必须先 `require_once` 主文件**，否则 autoloader 没注册会 fatal；抽奖的 16 张表 / 设置 / 瞬态委托给 `Zibll\Lottery\Lifecycle::uninstall()`，默认只清派生与临时状态，勾选「删除数据」才 drop
 
 **数据落在哪**：41 张自定义表、`Sync\Schema` / `UserFiles\Schema` / `S3\Upload_Metrics` / `S3\Delete_Jobs` / `S3\Url_Rewrite_Repository` 等 Schema 类。option 前缀 `sakura_imgopt_`，UserFiles 用 `sufm_`。表名一律走各 Schema 的 `table()`，不手拼。
 
@@ -98,7 +98,7 @@ docs/                   文档（不进发布包）
 3. `Admin\Menu` 永远最后装配。
 4. 一张卡一个表单一个 option group 切片；`Card_Form::guard_options()`（`src/Admin/Card_Form.php:112`）不能省，否则「保存一张卡清空另一张」。
 5. 新增 cron 必须同时写进 `Deactivation::run()`。
-6. 新增表 / option 必须同时进 `Uninstaller` 的清理清单。
+6. 新增表 / option 必须同时进 `Uninstaller` 或所属模块 Lifecycle 的清理清单（抽奖表/设置/瞬态由 `Zibll\Lottery\Lifecycle::uninstall()` 统一处理）。
 7. 版本号写在 `Activation::run()` 的最后。
 8. 颜色只用令牌，强调色只有 `--g-accent`（`#c7335b`，V2 令牌值）；视觉改动只写 `assets/ui/`。
 9. 业务代码不直接 `get_option()`，走 `Settings_Repository`；表名走 Schema 的 `table()`。

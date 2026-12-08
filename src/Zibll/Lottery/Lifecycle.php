@@ -91,13 +91,62 @@ final class Lifecycle {
 	}
 
 	/**
+	 * Options that only describe this plugin's own bookkeeping.
+	 *
+	 * They are meaningless (and misleading) after the plugin is gone, so they
+	 * are removed even when the owner asked to keep the actual data.
+	 *
+	 * @return array<int,string>
+	 */
+	public static function derived_options(): array {
+		return array(
+			Schema::ERROR_OPTION,
+			Frontend\Page::LEGACY_ROUTE_OPTION,
+		);
+	}
+
+	/**
+	 * Short-lived flags that carry no data worth keeping across an uninstall.
+	 *
+	 * Fixed names are deleted through the API because an external object cache
+	 * keeps them out of the options table, where the generic prefix sweep in
+	 * Uninstaller cannot see them.
+	 *
+	 * @return array<int,string>
+	 */
+	public static function ephemeral_transients(): array {
+		return array(
+			Schema::READY_TRANSIENT,
+			Frontend\Page::MISS_TRANSIENT,
+			'sakura_lottery_innodb_ok',
+			'sakura_lottery_economics_report',
+		);
+	}
+
+	/**
 	 * Uninstall path. Data is kept unless the owner opted in.
+	 *
+	 * Ephemeral and derived state always goes; only the opt-in branch removes
+	 * tables, settings and the page pointer. Tables are dropped by iterating
+	 * `Schema::tables()`, so a table added to `Schema::TABLES` is covered
+	 * without touching this method.
 	 *
 	 * @param bool $delete_data Whether the owner asked to delete lottery data.
 	 * @return void
 	 */
 	public static function uninstall( bool $delete_data ): void {
 		self::deactivate();
+
+		foreach ( self::ephemeral_transients() as $transient ) {
+			delete_transient( $transient );
+		}
+
+		foreach ( self::derived_options() as $option ) {
+			delete_option( $option );
+		}
+
+		Board_Service::flush_cached();
+		self::delete_budget_shard_pins();
 
 		if ( ! $delete_data ) {
 			return;
@@ -107,19 +156,36 @@ final class Lifecycle {
 
 		$schema = new Schema( $wpdb->prefix );
 		foreach ( $schema->tables() as $name ) {
-			$wpdb->query( "DROP TABLE IF EXISTS " . $name ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.NotPrepared -- Fixed table names.
+			$wpdb->query( "DROP TABLE IF EXISTS `{$name}`" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.NotPrepared -- Fixed table names from Schema.
 		}
 
 		delete_option( Settings::OPTION );
 		delete_option( Schema::VERSION_OPTION );
-		delete_option( 'sakura_lottery_schema_error' );
-		delete_option( 'sakura_lottery_rewrite_version' );
-		// The page itself is content and is left alone; only the pointer goes.
-		delete_option( Frontend\Page::OPTION );
-		delete_transient( Schema::READY_TRANSIENT );
-		delete_transient( 'sakura_lottery_innodb_ok' );
-		delete_transient( 'sakura_lottery_economics_report' );
-		Board_Service::flush_cached();
+		Frontend\Page::forget();
+	}
+
+	/**
+	 * Remove the per-campaign/period shard-count pins.
+	 *
+	 * `Budgets::period_shards()` writes one option per campaign/period/asset to
+	 * freeze the shard layout for that period. They are derived state, not user
+	 * data, so they go even when the owner keeps the tables.
+	 *
+	 * @return void
+	 */
+	private static function delete_budget_shard_pins(): void {
+		global $wpdb;
+
+		if ( ! isset( $wpdb->options ) ) {
+			return;
+		}
+
+		$wpdb->query(
+			$wpdb->prepare(
+				"DELETE FROM {$wpdb->options} WHERE option_name LIKE %s",
+				$wpdb->esc_like( 'sakura_lottery_budget_shards_' ) . '%'
+			)
+		);
 	}
 
 	/**

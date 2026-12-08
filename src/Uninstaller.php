@@ -375,6 +375,9 @@ final class Uninstaller {
 			'_transient_timeout_sakura_queue_',
 			'_transient_sakura_imgopt_',
 			'_transient_timeout_sakura_imgopt_',
+			// Lottery flags (runtime-ready, page-miss, economics report…).
+			'_transient_sakura_lottery_',
+			'_transient_timeout_sakura_lottery_',
 			'_transient_sufm_',
 			'_transient_timeout_sufm_',
 			// Per-job delete locks, e.g. sakura_imgopt_lock_sio_ul_4f2a....

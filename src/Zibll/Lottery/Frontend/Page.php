@@ -62,13 +62,13 @@ final class Page {
 	 * Marker left by the removed /lucky rewrite; its presence means the stored
 	 * rewrite rules still contain the plugin rule and must be rebuilt once.
 	 */
-	private const LEGACY_ROUTE_OPTION = 'sakura_lottery_rewrite_version';
+	public const LEGACY_ROUTE_OPTION = 'sakura_lottery_rewrite_version';
 
 	/**
 	 * Transient marking "no template page found", so admin requests do not run
 	 * the adoption query on every load.
 	 */
-	private const MISS_TRANSIENT = 'sakura_lottery_page_miss';
+	public const MISS_TRANSIENT = 'sakura_lottery_page_miss';
 
 	/**
 	 * Cached resolution: null = not resolved yet, 0 = no page.
@@ -305,6 +305,31 @@ final class Page {
 		$url = get_permalink( $id );
 
 		return is_string( $url ) ? $url : '';
+	}
+
+	/**
+	 * Drop the pointer and detach the template before the plugin disappears.
+	 *
+	 * The page itself is content: an editor may have put copy, blocks or
+	 * featured images in it, so uninstall never deletes or trashes it. Only the
+	 * option that points at it and the `_wp_page_template` reference (a file
+	 * that is about to vanish) belong to this plugin.
+	 *
+	 * @return void
+	 */
+	public static function forget(): void {
+		// Read the pointer directly: page_id() may hold a request-scoped 0 from
+		// an earlier resolve (for example a site where the page was trashed),
+		// and the uninstall path must still detach the template.
+		$id = (int) get_option( self::OPTION, 0 );
+
+		delete_option( self::OPTION );
+		delete_transient( self::MISS_TRANSIENT );
+		self::$resolved = null;
+
+		if ( $id > 0 && function_exists( 'delete_post_meta' ) ) {
+			delete_post_meta( $id, '_wp_page_template' );
+		}
 	}
 
 	/**

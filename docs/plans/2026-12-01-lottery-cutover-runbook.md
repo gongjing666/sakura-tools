@@ -15,7 +15,7 @@
 
 ```bash
 TS=$(date +%Y%m%d-%H%M%S)
-mkdir -p /root/backups/lottery-cutover
+mkdir -p /path/to/backups/lottery-cutover
 mysqldump -uUSER -p --single-transaction --skip-comments DB \
   wp_zse_lottery_requests wp_zse_lottery_daily wp_zse_lottery_claims \
   wp_zse_lottery_audit wp_zse_lottery_states wp_zse_lottery_campaigns \
@@ -23,11 +23,11 @@ mysqldump -uUSER -p --single-transaction --skip-comments DB \
   wp_zse_lottery_pool_items wp_zse_lottery_probability_snapshots wp_zse_lottery_budget_counters \
   wp_zse_lottery_grants wp_zse_lottery_request_events wp_zse_lottery_boards \
   wp_zse_lottery_board_tiles \
-  > /root/backups/lottery-cutover/old-tables-$TS.sql
-wp option get zse_options --format=json > /root/backups/lottery-cutover/zse-options-$TS.json
+  > /path/to/backups/lottery-cutover/old-tables-$TS.sql
+wp option get zse_options --format=json > /path/to/backups/lottery-cutover/zse-options-$TS.json
 for t in requests daily claims audit states campaigns prize_catalog pools inventory_buckets pool_items probability_snapshots budget_counters grants request_events boards board_tiles; do
   mysql -N -B -e "SELECT '$t',COUNT(*),COALESCE(MAX(id),0) FROM DB.wp_zse_lottery_$t"
-done > /root/backups/lottery-cutover/manifest-$TS.tsv
+done > /path/to/backups/lottery-cutover/manifest-$TS.tsv
 ```
 
 ## 2. 窗口开始与只读体检
@@ -122,7 +122,7 @@ wp sakura-lottery preflight
 wp plugin deactivate sakura-tools
 wp option delete sakura_imgopt_zibll_lottery
 # 把 step 3 的 RENAME 左右对调，一条语句执行
-mysql DB < /root/backups/lottery-cutover/old-tables-$TS.sql
+mysql DB < /path/to/backups/lottery-cutover/old-tables-$TS.sql
 ```
 
 回滚验收：manifest 行数/MAX(id) 与备份一致；`zse_options` SHA-256 前后一致；新表 0；重新启用旧插件抽奖模块后 `/lucky` 正常。

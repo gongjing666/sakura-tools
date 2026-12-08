@@ -39,7 +39,7 @@
 | 本机地址 | `http://127.0.0.1:5244` |
 | 公网地址 | `https://file.example.com`（nginx 反代，`proxy_pass http://127.0.0.1:5244`，`proxy_read_timeout 600s`） |
 | 令牌有效期 | `config.json` 的 `token_expires_in = 48`（小时） |
-| 管理员账号 | `3031379629@qq.com`（`x_users` id=1，role=2）。**密码不写在本页**，见运维凭据文件与记忆 |
+| 管理员账号 | `admin@example.com`（`x_users` id=1，role=2）。**密码不写在本页**，见运维凭据文件与记忆 |
 | 普通账号 | `example`（id=4，role=0，permission=32767），只够做 `/api/fs/*` |
 | 历史命名空间（已废弃） | `/sakura-tools/`（虚拟路径，不是挂载本身）。插件不再占用它，手工搬桶请用 §4.1 的 `/migrate/` 前缀 |
 

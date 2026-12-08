@@ -39,7 +39,7 @@
 | island/skeleton | 三个 payload 增 `island=>true` + `skeleton.cards` | 三页 raw HTML：`island=true`、`card--boot` 6/3/2 个 |
 | admin_init 权限 | `admin_init` 改走 `maybe_install_admin()`，仅 `manage_options` | 删 option 后订阅者调用：option 仍无；管理员调用：option 恢复 |
 | IP 反代 | 仅当 REMOTE_ADDR 为私网/回环时读第一个公网 XFF；支持 `sakura_lottery_client_ip` filter | 私网+伪造 XFF 与直连公网哈希相同；换真实转发 IP 哈希不同 |
-| drill 守卫 | 拒绝 demo/nboke/prod 库名与非标识符 | `DRILL_DB=demo`：`drilling on production/demo database`，exit 2 |
+| drill 守卫 | 拒绝 demo/prod 库名与非标识符 | `DRILL_DB=demo`：`drilling on production/demo database`，exit 2 |
 | import 差异输出 | 返回 `changed_count/unchanged_count/changed{from,to}` | 预览：`changed=9 unchanged=34` |
 | 设置区间/非法时间 | `dice_max_move_duration 1000-8000`、`compress_after 8-100`；非法日期保留旧值 | 50 → 1000；`not-a-date` 后旧结束时间保持不变 |
 | baseline 脚本 | 仅 demo.example.com + `LOTTERY_BASELINE_ALLOW=1` + 旧类存在才运行 | 未设置：exit 2 |
@@ -48,10 +48,7 @@
 
 ## 3. 1440 / 390 视觉
 
-三页 × 两宽度截图（fullPage）：
-
-- 桌面 1440：`fixtures/2026-12-01-lottery-visual/lottery-center-1440.png`、`lottery-pools-1440.png`、`lottery-records-1440.png`
-- 移动 390：`fixtures/2026-12-01-lottery-visual/lottery-center-390.png`、`lottery-pools-390.png`、`lottery-records-390.png`
+三页 × 两宽度截图（fullPage）。原始 PNG 里有管理员名与 demo 主机路径，已从公开仓库移除（只在发布机本地保留），以下为当时的检查结果。
 
 检查结果：
 

@@ -28,7 +28,7 @@
 
 - demo 另启用 Object Cache Pro 1.26.1、Query Monitor 4.1.2；object-cache.php dropin 在位。
 - 本会话对 demo 的唯一写操作：wp plugin activate zibll-site-enhance（09:12 左右）；未改任何代码、未改设置。
-- 启用前备份：/root/backups/demo-db-20261201-091034.sql（653,277 字节）。
+- 启用前备份：/path/to/backups/demo-db-20261201-091034.sql（653,277 字节）。
 - 生产只做了只读命令（grep/ls/stat/find），未跑 wp-cli、未连生产库。
 
 ## 2. demo 运行时基线
@@ -362,6 +362,6 @@ find /path/to/wordpress -xdev -newermt '2026-12-01 09:00:00' -type f | wc -l
 ## 附录 B：产物与证据
 
 - docs/plans/fixtures/2026-12-01-zse-lottery-schema.sql：16 张表 DDL 基线。
-- /root/backups/demo-db-20261201-091034.sql：启用增强插件前的 demo 库备份。
+- /path/to/backups/demo-db-20261201-091034.sql：启用增强插件前的 demo 库备份。
 - 本会话未提交任何代码改动；仓库仅新增本文件与 fixtures 下的 SQL。
 - 三份调查原始报告（临时，未入库）：/tmp/facts-zibll-theme.md、/tmp/facts-zse-lottery.md、/tmp/facts-sakura-tools。

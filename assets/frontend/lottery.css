@@ -89,7 +89,7 @@
 .sakura-lottery-prize-showcase{content-visibility:auto;contain-intrinsic-size:auto 240px}
 .sakura-lottery-probability-disclosure{content-visibility:auto;contain-intrinsic-size:auto 320px}
 
-/* /lucky is standalone: no theme header/hero/footer markup is rendered. */
-body.sakura-lottery-standalone{margin:0;padding:0!important;background:#f5f6f7;min-height:100vh}
-body.sakura-lottery-standalone #sakura-lottery-page{width:100%;margin:0 auto;padding-right:16px;padding-left:16px}
-body.sakura-lottery-standalone .float-right,body.sakura-lottery-standalone .theme-toolbar{display:none!important}
+/* /lucky keeps the theme header/footer; only its multi-function header
+   slider (hero, search box and icon cards) is suppressed. */
+body.sakura-lottery-page-body .header-slider-container{display:none!important}
+body.sakura-lottery-page-body .header.show-slide{--header-bg:var(--blur-bg)!important;--header-color:var(--main-color)!important;margin-bottom:20px}

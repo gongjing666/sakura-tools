@@ -4,7 +4,7 @@ Tags: image optimization, webp, avif, imagick, media library
 Requires at least: 6.4
 Tested up to: 7.1.5
 Requires PHP: 8.2
-Stable tag: 1.32.1
+Stable tag: 1.32.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -80,6 +80,12 @@ Access Key 和 Secret 会加密后存进数据库，页面和源码都不会显�
 插件目前没有接管这个跳转。等出现「既要防直链、又要保留购买校验」的需求时再研发，方向是在主题之前拦截下载请求，由插件代理输出或签发短时有效的预签名地址；若暂时需要这层保护，请关闭「上传后删除本地文件」，让文件保留在本地。
 
 == Changelog ==
+
+= 1.32.2 =
+
+* 修复：**`/lucky` 恢复主题页头与页脚**——上一版把整页改成独立外壳，导致站点 logo/导航和页脚消失。现在重新调用 `get_header()` / `get_footer()`，只通过 `body.sakura-lottery-page-body` 隐藏主题的「多功能页头组件」（首屏大图、搜索框、四张图标卡片）；导航与页脚保持显示。
+* 调整：**隐藏多功能组件后的页头配色**——主题仍会给页头加 `show-slide` 类；抽奖页把页头背景回落到主题的 `--blur-bg`、文字回落到 `--main-color`，避免白字压在浅色页面上。
+* 影响范围：仅抽奖前台视图与 `assets/frontend/lottery.css`；不改数据、路由、option 键与钩子语义。
 
 = 1.32.1 =
 

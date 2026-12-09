@@ -26,6 +26,27 @@ final class Notifier {
 	public const SENDER_OPTION = 'sufm_notification_sender';
 
 	/**
+	 * Request statuses whose titles this plugin owns.
+	 */
+	private const STATUSES = array(
+		'pending_review',
+		'approved',
+		'rejected',
+		'revoked',
+		'withdrawn',
+		'completed',
+		'partial_failed',
+		'failed',
+		'stopped',
+		'queued',
+		'executing',
+		'moderation',
+		'sanctioned',
+		'sanction_revoked',
+		'sanction_expired',
+	);
+
+	/**
 	 * Outbox.
 	 *
 	 * @var Notifications
@@ -295,13 +316,15 @@ final class Notifier {
 	 *
 	 * Rows written before `send_user = 'admin'` carry 0 (cron) or the reviewer's
 	 * id, so the theme prints "0" or a personal name under the title. Only rows
-	 * linked from our own outbox are touched; other plugins' messages are not
-	 * rewritten. Version-gated so the join runs once per site.
+	 * linked from our own outbox are touched first; messages delivered before
+	 * the outbox existed are matched by the plugin's own title set. Other
+	 * plugins' messages are not rewritten. Version-gated so this runs once per
+	 * site.
 	 *
 	 * @return void
 	 */
 	public static function upgrade_senders(): void {
-		if ( '1' === (string) get_option( self::SENDER_OPTION, '' ) ) {
+		if ( '2' === (string) get_option( self::SENDER_OPTION, '' ) ) {
 			return;
 		}
 
@@ -310,7 +333,7 @@ final class Notifier {
 		$messages = $wpdb->prefix . 'zib_message';
 
 		if ( $messages !== $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $messages ) ) ) ) {
-			update_option( self::SENDER_OPTION, '1', false );
+			update_option( self::SENDER_OPTION, '2', false );
 
 			return;
 		}
@@ -321,6 +344,23 @@ final class Notifier {
 			"UPDATE {$messages} AS m INNER JOIN {$outbox} AS n ON n.theme_message_id = m.id SET m.send_user = 'admin' WHERE n.theme_message_id > 0 AND m.send_user <> 'admin'" // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Both table names come from the schema/prefix.
 		);
 
-		update_option( self::SENDER_OPTION, '1', false );
+		$titles = array();
+
+		foreach ( self::STATUSES as $status ) {
+			$titles[] = self::title( $status );
+		}
+
+		$titles[] = __( '文件管理通知', 'sakura-imgopt' );
+		$titles   = array_values( array_unique( array_filter( $titles ) ) );
+		$holders  = implode( ',', array_fill( 0, count( $titles ), '%s' ) );
+
+		$wpdb->query(
+			$wpdb->prepare(
+				"UPDATE {$messages} SET send_user = 'admin' WHERE send_user <> 'admin' AND type = 'system' AND title IN ({$holders})", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Table name comes from the prefix; placeholders are built from the fixed status list.
+				...$titles
+			)
+		);
+
+		update_option( self::SENDER_OPTION, '2', false );
 	}
 }

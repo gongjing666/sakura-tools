@@ -4,7 +4,7 @@ Tags: image optimization, webp, avif, imagick, media library
 Requires at least: 6.4
 Tested up to: 7.1.5
 Requires PHP: 8.2
-Stable tag: 1.33.1
+Stable tag: 1.33.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -80,6 +80,11 @@ Access Key 和 Secret 会加密后存进数据库，页面和源码都不会显�
 插件目前没有接管这个跳转。等出现「既要防直链、又要保留购买校验」的需求时再研发，方向是在主题之前拦截下载请求，由插件代理输出或签发短时有效的预签名地址；若暂时需要这层保护，请关闭「上传后删除本地文件」，让文件保留在本地。
 
 == Changelog ==
+
+= 1.33.2 =
+
+* 修复：**1.33.1 的历史通知回填只覆盖了 outbox 关联行**——生产站早期（outbox 表还是空的时候）发出的「删除已完成」等站内通知没有 `theme_message_id` 可 join，仍显示发送者 `0`。回填改为先按 outbox 精确更新，再按本插件自己的通知标题集合补一轮；`sufm_notification_sender` 标记升到 `2`，已跑过 1.33.1 的站点会自动再跑一次。
+* 影响范围：仅 `Notifier::upgrade_senders()` 的一次性回填与标记值；不改表结构、option 键名、REST 路由与钩子语义。
 
 = 1.33.1 =
 

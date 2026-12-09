@@ -4,7 +4,7 @@ Tags: image optimization, webp, avif, imagick, media library
 Requires at least: 6.4
 Tested up to: 7.1.5
 Requires PHP: 8.2
-Stable tag: 1.33.1
+Stable tag: 1.33.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -83,6 +83,11 @@ The plugin does not intercept that redirect today. When a real need for both dir
 The plugin's screens are in Chinese at present. An English localisation is not shipped yet; the admin UI is rendered from server-side strings, so an English release is possible once a translation is contributed.
 
 == Changelog ==
+
+= 1.33.2 =
+
+* Fixed: the 1.33.1 sender backfill only covered rows linked from the outbox. Early notifications sent before the outbox existed (for example "删除已完成") had no `theme_message_id` to join, so they still showed sender `0`. The repair now updates outbox-linked rows first, then matches the plugin's own notification title set; the `sufm_notification_sender` marker moves to `2`, so sites that already ran 1.33.1 run it once more.
+* Scope: one-time sender backfill and its marker only; no table changes, option-key renames, REST routes or hook-semantics changes.
 
 = 1.33.1 =
 

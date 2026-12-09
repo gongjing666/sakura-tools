@@ -769,7 +769,7 @@ body.upload-php.sufm-tree-active.folded { --sufm-tree-left: 56px; }
 2. **只搬类解决不了问题**。`includes/` 目录仍会留着 14 个视图与 `SAKURA_TOOLS_INC`；要彻底清场得连视图一起搬，而 8 处 src 侧按路径 `include`（`src/S3/Sync_Center_Module.php:369`、`src/S3/Url_Rewrite_Panel.php:102`、`src/S3/Cost_Panel.php:79`、`src/UserFiles/Frontend/Tab.php:164`、`src/UserFiles/Admin/Space_Page.php:225`、`src/UserFiles/Admin/Page.php:389`、`src/UserFiles/Space_Panel.php:265`、`src/UserFiles/Editor/Picker.php:44`）、`System_Settings_Module.php:101`、视图嵌套（`editor-picker-app.php` → `userfiles-tab.php`）与 4 个测试断言都得跟着动，失败面从「类加载」扩到「每个页签的渲染」。
 3. **真风险集中在四处**：(a) autoloader 无 classmap，文件位置就是类契约；(b) `__DIR__` 相对视图路径 3 处（`class-image-optimizer-module.php:955` / `:1002` / `:1094`、`class-media-library-module.php:486`、`class-thumbnail-optimizer-module.php:404`）；(c) `tests/bootstrap.php` 手工 require 且不加载 autoloader，765 tests 全绿也证明不了映射；(d) PSR-4 大小写（`GD_Handler.php`、`S3_Doge_Cloud.php`）与 `bin/build-plugin-zip.sh:156` 的必需文件断言。
 4. **不做方案 C**。`Backup` 类与 `Sakura\ImageOptimizer\Backup` 命名空间、`Stats` 类与 `src/Stats/` 现已同名共存，子命名空间化必须给这两个高频类改名，牵动约 65 行 src 引用与约 75 行 tests 引用，换来的只是目录观感。
-5. **成本主要在文档与生成物**。`07-S3存储生命周期.md` 39 处 `includes/` 引用（含 20+ 个带行号的 `class-*.php:N`）；代码结构文档 239 处，且生成器 `docs/tools/build-code-structure.mjs:90-91` 与 `:222` 硬编码了模块标签与配色；另有 `docs/graph-preview/` 两个文件与 README / readme.txt / 本文件。代码改动半天能完，文档与验证还要一天。
+5. **成本主要在文档与生成物**。`07-S3存储生命周期.md` 39 处 `includes/` 引用（含 20+ 个带行号的 `class-*.php:N`）；当时的代码结构文档 239 处（已移除），生成器还硬编码了模块标签与配色；另有 3D 图谱两个文件（已移除）与 README / readme.txt / 本文件。代码改动半天能完，文档与验证还要一天。
 6. **失败怎么暴露决定验收方式**。`Thumbnail_Manager` / `Image_Processor` / `Thumbnail_Optimizer_Module` 在 `Plugin::build_modules()` 的 always 分支，错则整站 500；`Image_Optimizer_Module` / `Media_Library_Module` / `S3_Storage_Module` 仅后台加载；`Backup` 走每日清理 cron 与恢复服务；`S3_CLI` 只在 WP_CLI 由 `src/Plugin.php:104` 加载，可能潜伏一天。所以「后台 4 个模块逐页签 + 触发一次 cron + 跑一次 WP-CLI + 前台开一个页面」是必须的。
 
 **已知边界**：迁移不修任何现存缺陷——`includes/` 是活代码，1.28.x 仍在改 `S3_Storage_Module` / `S3_Doge_Cloud` / `Thumbnail_Optimizer_Module`；`.agents/worktrees/` 下还有 6 个副本，搬迁必须避开在途分支，否则冲突会落在 rename 上。
@@ -1454,7 +1454,7 @@ REST 迁移后，页面配置里 8 个 camelCase nonce（`scan`/`test`/`page`/`p
 
 ## 删除队列批量调度（2026-11-27，1.29.0-beta-35）
 
-按 [docs/plans/2026-11-27-delete-queue-batching.md](plans/2026-11-27-delete-queue-batching.md) 实现，React 卡片 + REST 保存，无 PHP 直出、无 admin-ajax。
+按当时的「删除队列发车」方案实现，React 卡片 + REST 保存，无 PHP 直出、无 admin-ajax。
 
 **四层改动**：
 
@@ -1498,7 +1498,7 @@ REST 迁移后，页面配置里 8 个 camelCase nonce（`scan`/`test`/`page`/`p
 
 ## 文件夹计数物化（2026-12-04，1.31.4-beta-92，schema 1.10.0）
 
-按 [docs/plans/2026-12-04-folder-count-scaling.md](plans/2026-12-04-folder-count-scaling.md) 落地。触发点：单用户 20 万文件时目录浏览 56.8ms、100 万外推 280ms；后台媒体库一页 50 人 × 20 万 ≈ 2.7s；16 并发压测下当前方案 82ms/请求、物化计数 0.22ms。
+按当时的「文件夹物化计数」方案落地。触发点：单用户 20 万文件时目录浏览 56.8ms、100 万外推 280ms；后台媒体库一页 50 人 × 20 万 ≈ 2.7s；16 并发压测下当前方案 82ms/请求、物化计数 0.22ms。
 
 **表**：`sufm_folders` 加 `files_direct`、`files_total`（`int unsigned`，默认 0）。不新建表：每行 8 字节，目录列表一次查询直接带出。
 
@@ -2176,7 +2176,7 @@ demo 真实 HTTP 并发压测发现：库存/扣费/预算/卡密锁在 8 路并
 
 **验证**（demo，真实登录）：同 UUID 5 并发 → 5 个响应全部带同一 `request_id` 与完整奖品，DB 只有 1 条 request/1 次扣费；6 并发（2 用户 × 3）→ 6/6 成功，修复前同类请求会出现 409/500。日志仍会记录 1020（第一次查询失败），但重试后请求成功，最终库存/积分/每日次数一致。`composer test` 1216 tests / 6090 assertions / 5 skipped（新增 `LotteryDbErrorsTest` 与「已结算请求重放带完整奖品」）；PHPStan、PHPCS、PHPCompatibility、`npm run build` 全过。测试账号与测试数据已删除，库存/卡密/预算/设置/快照指针已恢复。
 
-**尚未修**：卡密表 `CAST(other AS CHAR)` 的全表锁热点、Recovery 覆盖写、快照冻结/骰子棋盘、预算跨零点、事件序号竞争；详见 `docs/plans/2026-12-07-lottery-concurrency-audit.md` 第 4、7 节。
+**尚未修**：卡密表 `CAST(other AS CHAR)` 的全表锁热点、Recovery 覆盖写、快照冻结/骰子棋盘、预算跨零点、事件序号竞争；详见当时的抽奖并发压测记录第 4、7 节。
 
 ## 卡密表恢复索引 + Recovery 失败守卫（2026-12-07，1.31.4-beta-174）
 

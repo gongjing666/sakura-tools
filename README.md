@@ -4,7 +4,7 @@
 
 **把 WordPress 媒体处理拆成可组合的模块**
 
-图片压缩 · 缩略图治理 · S3 对象存储 · 同步索引 · 用户文件空间
+图片压缩 · 缩略图治理 · S3 对象存储 · 同步索引 · 用户文件空间 · 抽奖中心
 
 [![版本](https://img.shields.io/badge/version-1.33.2-e85d8b?style=flat-square)](https://github.com/gongjing666/sakura-tools/releases/latest)
 [![PHPUnit](https://img.shields.io/badge/PHPUnit-10.5-4c1?style=flat-square)](https://github.com/gongjing666/sakura-tools/actions/workflows/tests.yml)
@@ -30,7 +30,7 @@
 - **同步索引**：扫描本地与远端对象，维护可断点续跑的索引、动作队列与校验结果。
 - **用户文件空间**：给投稿者提供虚拟文件夹、容量配额、上传权限和删除审核。
 
-所以可以只开图片压缩，不启用云存储；也可以只用文件空间，不改变现有图片处理方式。后台按「系统设置、图片优化、对象存储、文件空间、子比增强」五个模块组织；1.31.0 起 15 个后台页签的内容区全部由 React 19 岛渲染。
+所以可以只开图片压缩，不启用云存储；也可以只用文件空间，不改变现有图片处理方式。后台按「系统设置、图片优化、对象存储、文件空间、子比增强、抽奖中心」六个模块组织；23 个后台页签的内容区全部由 React 19 岛渲染。
 
 **适合这些场景**
 
@@ -75,7 +75,7 @@ flowchart LR
     S3 --> IDX["同步索引<br/>扫描 · 校验"]
     UF["用户文件空间<br/>配额 · 审核 · Zibll"] --> S3
     UF --> UP
-    ADMIN["后台五个模块"] -.-> IMG
+    ADMIN["后台六个模块"] -.-> IMG
     ADMIN -.-> THUMB
     ADMIN -.-> S3
     ADMIN -.-> IDX
@@ -89,22 +89,22 @@ flowchart LR
 | 入口与生命周期 | `sakura-tools.php`、`uninstall.php` | 常量、自动加载、启用 / 停用 / 卸载 |
 | 组合根 | `src/Plugin.php` | 创建仓储与模块，统一交给 `Hook_Loader` 注册 |
 | 业务子系统 | `src/Image`、`src/Thumbnail`、`src/S3`、`src/Sync`、`src/UserFiles`、`src/Zibll` | 图片、缩略图、对象存储、索引、文件空间、子比增强 |
-| 后台信息架构 | `src/Admin/Registry.php`、`src/Admin/Menu.php` | 五个模块、15 个页签、权限与 renderer 分发 |
-| 后台 UI 栈 | `src/Admin/UI.php`、`src/Admin/UI/`、`src/Admin/Page_Assets.php`、`assets/ui/`、`assets/ui/src/` | 页面骨架、卡片与控件、外观令牌、按页加载资源；15 页内容区由 React 岛渲染 |
-| 兼容层 | `includes/`、`includes/views/` | 旧实现与后台视图/岛挂载壳，仍由启动流程加载，不能盲删；bundle 不可读时回退 |
+| 后台信息架构 | `src/Admin/Registry.php`、`src/Admin/Menu.php` | 六个模块、23 个页签、权限与 renderer 分发 |
+| 后台 UI 栈 | `src/Admin/UI.php`、`src/Admin/UI/`、`src/Admin/Page_Assets.php`、`assets/ui/`、`assets/ui/src/` | 页面骨架、卡片与控件、外观令牌、按页加载资源；23 个路由的内容区由 React 岛渲染 |
+| 视图层 | `includes/views/` | 各页 PHP 视图（岛壳与首帧数据），不含类 |
 
 <details>
-<summary><strong>代码规模与仓库结构（1.31.1）</strong></summary>
+<summary><strong>代码规模与仓库结构（1.33.2）</strong></summary>
 
 | 指标 | 数值 |
 | --- | --- |
-| 生产 PHP | 263 文件 / 90,431 行 |
-| 类与接口 | 263（`src/` 静态计数） |
-| 注册钩子 | 212（`add_action`/`add_filter` 静态计数） |
-| 自定义表 | 25 |
-| 后台模块 | 5（15 个页签，1 个 React bundle） |
-| 后台 CSS/JS | 99 文件 / 30,784 行（含 `assets/ui/src/` 与提交进仓库的 `assets/ui/dist/`） |
-| 测试 | 138 文件 / 25,042 行；1021 tests / 4,638 assertions / 5 skipped |
+| 生产 PHP | 375 文件 / 117,101 行（`src/` + `includes/` + 三个根入口） |
+| 类与接口 | 347（`src/` 静态计数） |
+| 注册钩子 | 230（`add_action`/`add_filter` 静态计数） |
+| 自定义表 | 41 |
+| 后台模块 | 6（23 个页签，1 个 React bundle） |
+| 后台 CSS/JS | 126 文件 / 46,656 行（含 `assets/ui/src/` 与提交进仓库的 `assets/ui/dist/`） |
+| 测试 | 166 文件 / 32,344 行；1242 tests / 6,347 assertions / 5 skipped |
 
 ```text
 sakura-tools/
@@ -113,19 +113,23 @@ sakura-tools/
 ├── src/
 │   ├── Plugin.php            # 组合根
 │   ├── Admin/                # 后台信息架构、菜单、UI 内核与资源加载
+│   ├── Modules/              # 后台功能模块（实现 Module）
+│   ├── Contracts/            # Module 与资源接口
+│   ├── Settings/             # 设置仓储
 │   ├── Image/                # 图片处理
 │   ├── Thumbnail/            # 缩略图策略
 │   ├── S3/                   # 对象存储
 │   ├── Sync/                 # 同步索引
 │   ├── UserFiles/            # 用户文件空间
-│   └── Zibll/                # 子比主题增强（授权缓存、性能优化）
-├── includes/                 # 兼容层与后台视图（仍承重）
+│   ├── Backup/ Filesystem/   # 备份与文件系统
+│   └── Zibll/                # 子比主题增强与抽奖
+├── includes/views/           # 各页 PHP 视图（岛壳与首帧数据）
 ├── assets/
 │   ├── ui/                   # 后台唯一样式栈：令牌、组件、页面 CSS、dist bundle
-│   ├── ui/src/               # React 岛源码（15 个页面，单入口 admin-app.js）
+│   ├── ui/src/               # React 岛源码（23 个路由，单入口 admin-app.js）
 │   ├── css/ js/              # 前台与媒体库资源
 │   └── wp-media/             # 媒体库扩展样式
-├── docs/                     # 代码结构文档、UI 规则与静态图谱
+├── docs/                     # 规则、生成物、历史（不进发布包）
 ├── tests/                    # PHPUnit
 └── vendor/s3/                # 内置、命名空间隔离的 AWS SDK
 ```
@@ -188,6 +192,7 @@ git clone https://github.com/gongjing666/sakura-tools.git
 | 对象存储 | 连接配置、同步中心、删除队列、链接改写、费用估算 |
 | 文件空间 | 样式与策略、用户与审核、最近操作、子比专属（Zibll 可用时） |
 | 子比增强 | 性能优化（仅 Zibll 主题可用） |
+| 抽奖中心 | 环境自检、规则、奖池、看板、履约、记录、审计、经济模型（子比主题可用时） |
 
 「文件空间」需要审核或执行权限；「子比专属」只在主题可用时出现。需要命令行维护时：
 
@@ -260,17 +265,17 @@ git clone https://github.com/gongjing666/sakura-tools.git
 
 ## 文档
 
-完整索引见 [docs/README.md](docs/README.md)。最常用的三个入口：
+完整索引见 [docs/README.md](docs/README.md)。常用入口：
 
 | 文档 | 内容 |
 | --- | --- |
+| [AGENTS.md](AGENTS.md) | 给 AI 会话的工作指南：项目概述、前后端架构、硬约束、验证命令（规则正文见开发规则） |
 | [开发规则索引](docs/开发规则/00-索引.md) | **改代码从这里开始**：五分钟上手路径、按任务找文档、十条铁律 |
-| [代码结构文档](docs/sakura-tools-代码结构-1.28.3.md) | 文件树、类职责、依赖矩阵、钩子分布；生成物停在 1.28.3，1.28.4–1.31.1 新增类以 `src/` 为准 |
 | [DECISIONS.md](DECISIONS.md) | 关键设计取舍与已知边界，记录「为什么」而不是「现在有什么」 |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | 环境、提交前必跑的命令、提交信息与 PR 要求 |
 | [README.en.md](README.en.md) | 英文版 README：功能、安装、数据与安全边界、开发与贡献 |
 
-十四篇开发规则各自覆盖一块，边界不重叠：
+十三篇开发规则（08 已废弃）各自覆盖一块，边界不重叠：
 
 | 文档 | 覆盖 |
 | --- | --- |
@@ -281,17 +286,17 @@ git clone https://github.com/gongjing666/sakura-tools.git
 | [04 数据与存储](docs/开发规则/04-数据与存储.md) | option、`Card_Form`、建表、迁移、卸载、文件、队列、多站点 |
 | [05 测试与质量](docs/开发规则/05-测试与质量.md) | PHPUnit / PHPStan / PHPCS / PHPCompatibility 口径、CI、手工验收 |
 | [06 发布流程](docs/开发规则/06-发布流程.md) | 版本号、changelog、门禁、打包、Release、部署、回滚 |
-| [07 S3 存储生命周期](docs/开发规则/07-S3存储生命周期.md) | 连接、启用/切换、绑定锁定、删除、R1–R20 与生产验收 |
-| [08 OpenList 迁移通道](docs/开发规则/08-OpenList迁移通道.md) | 跨厂商搬桶边界、OpenList API 取证与人工迁移 |
+| [07 S3 存储生命周期](docs/开发规则/07-S3存储生命周期.md) | 连接、启用/切换、绑定锁定、删除、R1–R19 与生产验收 |
 | [09 删除与结算](docs/开发规则/09-删除与结算.md) | 删除顺序、容量退还、媒体库直删、P1–P4 |
 | [10 静态资源手册](docs/开发规则/10-静态资源手册.md) | CSS/JS 文件地图、加载顺序、覆盖方式、前台样式坑 |
 | [11 违规处置与用户处罚](docs/开发规则/11-违规处置与用户处罚.md) | 下架后处罚、通知、禁上传、期限、撤销、子比小黑屋 |
 | [12 React 代码规范](docs/开发规则/12-React代码规范.md) | 岛结构、状态与保存、副作用、Actions、性能、DOM 契约、禁止清单 |
 | [13 PHP 代码规范](docs/开发规则/13-PHP代码规范.md) | PHP 8.2–8.4 语法边界、8.4 弃用、向下兼容、自查清单 |
+| [14 后台页面契约](docs/开发规则/14-后台页面契约.md) | payload 六键、REST 动作、禁整页刷新、共享 Dialog、契约测试 |
 
-另有两类补充：3D 图谱静态页（[docs/graph-preview/index.html](docs/graph-preview/index.html)，GitHub 不执行页面脚本，克隆后用浏览器打开）；以及 [docs/history/](docs/history/) 里的归档文档（`DEVELOPMENT.md`、1.25.9 / 1.27.5 / 1.27.6 的分析产物、后台 UI 重构方案），**开头的声明都写着「不代表现状」**，只管追溯「当时为什么这么做」。
+> **08 已废弃**：OpenList 搬桶方案在 2026-11-18 决定不做，文档已删除，编号不复用；换桶见 07 §6。
 
-代码规模、节点数与钩子数会随版本变化；文档里的数字都以当轮扫描结果为准。
+文档只保留当前有效内容：历史归档与已完成的方案不再留档，**为什么这么做**看 [DECISIONS.md](DECISIONS.md)，**当时改了什么**看 git log。代码规模、节点数与钩子数会随版本变化；需要结构时直接读 `src/`。
 
 ## 开发
 
@@ -307,7 +312,7 @@ composer lint:compat
 npm run build          # 重打单一 admin-app.js 并提交 assets/ui/dist/
 ```
 
-项目使用 PHPUnit 10.5、PHPStan 2.x（level 5）与 WPCS 3.4.1；PHP 语法下限 8.2，生产按 8.4 验证。CI 运行 Tests 与 PHPStan 两个 workflow；提交前至少跑一遍测试、静态分析、代码规范与 PHP 版本兼容检查。当前基线：1021 tests / 4,638 assertions / 5 skipped。
+项目使用 PHPUnit 10.5、PHPStan 2.x（level 5）与 WPCS 3.4.1；PHP 语法下限 8.2，生产按 8.4 验证。CI 运行 Tests 与 PHPStan 两个 workflow；提交前至少跑一遍测试、静态分析、代码规范与 PHP 版本兼容检查。当前基线：1242 tests / 6,347 assertions / 5 skipped。
 
 ### 代码约定
 
@@ -320,7 +325,7 @@ npm run build          # 重打单一 admin-app.js 并提交 assets/ui/dist/
 
 最常被违反的四条，先记住：
 
-- 新业务代码放 `src/`（PSR-4）；`includes/` 是兼容层，仍在承重，删除前先确认没有运行时引用。
+- 新业务代码放 `src/`（PSR-4）；`includes/` 只剩 `includes/views/` 的页面视图（岛壳与首帧数据），不再放类或其它文件。
 - 模块实现 `register_hooks(Hook_Loader $hooks): void`，构造里不挂钩子；`Admin\Menu` 永远最后装配。
 - 新增后台页签要同时改 `src/Admin/Registry.php`（模块与页签）与 `src/Admin/Layout.php` 的 `PAGES`（卡片位置）。
 - 新增 cron 要写进 `Deactivation::run()`，新增表 / option 要写进 `Uninstaller` 的清理清单。
@@ -332,7 +337,7 @@ npm run build          # 重打单一 admin-app.js 并提交 assets/ui/dist/
 本地构建（默认当前 HEAD）：
 
 ```bash
-bin/build-plugin-zip.sh --version 1.31.1 --out dist
+bin/build-plugin-zip.sh --version 1.33.2 --out dist
 ```
 
 补建历史版本包：

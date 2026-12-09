@@ -4,7 +4,7 @@
 
 **WordPress media handling, split into modules you can switch on separately**
 
-Image compression · Thumbnail control · S3 object storage · Sync index · User file space
+Image compression · Thumbnail control · S3 object storage · Sync index · User file space · Lottery
 
 [![Version](https://img.shields.io/badge/version-1.33.2-e85d8b?style=flat-square)](https://github.com/gongjing666/sakura-tools/releases/latest)
 [![PHPUnit](https://img.shields.io/badge/PHPUnit-10.5-4c1?style=flat-square)](https://github.com/gongjing666/sakura-tools/actions/workflows/tests.yml)
@@ -30,7 +30,7 @@ The plugin splits media handling into five subsystems. Each has its own settings
 - **Sync index** — scan local and remote objects, maintain a resumable index, an action queue and verification results.
 - **User file space** — virtual folders, storage quotas, upload permissions and a deletion review flow for contributors.
 
-So you can run image compression alone without cloud storage, or use the file space without touching your existing image pipeline. The admin is organised into five modules — System, Image, Object storage, File space, Zibll enhancements — and since 1.31.0 the content area of all 15 admin tabs is rendered by React 19 islands.
+So you can run image compression alone without cloud storage, or use the file space without touching your existing image pipeline. The admin is organised into six modules — System, Image, Object storage, File space, Zibll enhancements and Lottery — and the content area of all 23 admin tabs is rendered by React 19 islands.
 
 **Good fit if you**
 
@@ -75,7 +75,7 @@ flowchart LR
     S3 --> IDX["Sync index<br/>scan · verify"]
     UF["User file space<br/>quota · review · Zibll"] --> S3
     UF --> UP
-    ADMIN["Five admin modules"] -.-> IMG
+    ADMIN["Six admin modules"] -.-> IMG
     ADMIN -.-> THUMB
     ADMIN -.-> S3
     ADMIN -.-> IDX
@@ -89,22 +89,22 @@ This is one typical path; the modules do not have to be enabled together. The co
 | Entry and lifecycle | `sakura-tools.php`, `uninstall.php` | Constants, autoloading, activate / deactivate / uninstall |
 | Composition root | `src/Plugin.php` | Creates repositories and modules, hands every hook to `Hook_Loader` |
 | Subsystems | `src/Image`, `src/Thumbnail`, `src/S3`, `src/Sync`, `src/UserFiles`, `src/Zibll` | Images, thumbnails, object storage, index, file space, Zibll |
-| Admin information architecture | `src/Admin/Registry.php`, `src/Admin/Menu.php` | Five modules, 15 tabs, capabilities and renderer dispatch |
-| Admin UI stack | `src/Admin/UI.php`, `src/Admin/UI/`, `src/Admin/Page_Assets.php`, `assets/ui/`, `assets/ui/src/` | Page chrome, cards and controls, appearance tokens, per-page assets; 15 content areas rendered by React islands |
-| Compatibility layer | `includes/`, `includes/views/` | Legacy implementation and admin view / island shells; still loaded, do not delete blindly |
+| Admin information architecture | `src/Admin/Registry.php`, `src/Admin/Menu.php` | Six modules, 23 tabs, capabilities and renderer dispatch |
+| Admin UI stack | `src/Admin/UI.php`, `src/Admin/UI/`, `src/Admin/Page_Assets.php`, `assets/ui/`, `assets/ui/src/` | Page chrome, cards and controls, appearance tokens, per-page assets; 23 route content areas rendered by React islands |
+| View layer | `includes/views/` | Per-page PHP views (island shell and first paint); no classes |
 
 <details>
-<summary><strong>Code size and repository layout (1.31.1)</strong></summary>
+<summary><strong>Code size and repository layout (1.33.2)</strong></summary>
 
 | Metric | Value |
 | --- | --- |
-| Production PHP | 263 files / 90,432 lines |
-| Classes and interfaces | 263 (static count under `src/`) |
-| Registered hooks | 212 (`add_action` / `add_filter` static count) |
-| Custom tables | 25 |
-| Admin modules | 5 (15 tabs, 1 React bundle) |
-| Admin CSS/JS | 99 files / 30,784 lines (including `assets/ui/src/` and the committed `assets/ui/dist/`) |
-| Tests | 138 files / 25,042 lines; 1021 tests / 4,638 assertions / 5 skipped |
+| Production PHP | 375 files / 117,101 lines (`src/` + `includes/` + three root entries) |
+| Classes and interfaces | 347 (static count under `src/`) |
+| Registered hooks | 230 (`add_action` / `add_filter` static count) |
+| Custom tables | 41 |
+| Admin modules | 6 (23 tabs, 1 React bundle) |
+| Admin CSS/JS | 126 files / 46,656 lines (including `assets/ui/src/` and the committed `assets/ui/dist/`) |
+| Tests | 166 files / 32,344 lines; 1242 tests / 6,347 assertions / 5 skipped |
 
 ```text
 sakura-tools/
@@ -113,19 +113,23 @@ sakura-tools/
 ├── src/
 │   ├── Plugin.php            # Composition root
 │   ├── Admin/                # Admin information architecture, menu, UI core, assets
+│   ├── Modules/              # Admin feature modules (implement Module)
+│   ├── Contracts/            # Module and resource interfaces
+│   ├── Settings/             # Settings repository
 │   ├── Image/                # Image processing
 │   ├── Thumbnail/            # Thumbnail policy
 │   ├── S3/                   # Object storage
 │   ├── Sync/                 # Sync index
 │   ├── UserFiles/            # User file space
-│   └── Zibll/                # Zibll enhancements (license cache, performance)
-├── includes/                 # Compatibility layer and admin views (still load-bearing)
+│   ├── Backup/ Filesystem/   # Backup and filesystem
+│   └── Zibll/                # Zibll enhancements and lottery
+├── includes/views/           # Per-page PHP views (island shell and first paint)
 ├── assets/
 │   ├── ui/                   # The only admin style stack: tokens, components, page CSS, dist bundle
-│   ├── ui/src/               # React island sources (15 pages, single admin-app.js entry)
+│   ├── ui/src/               # React island sources (23 routes, single admin-app.js entry)
 │   ├── css/ js/              # Front-end and media library assets
 │   └── wp-media/             # Media library extension styles
-├── docs/                     # Code structure, UI rules, static graph
+├── docs/                     # Rules, active plans, design reference (not shipped)
 ├── tests/                    # PHPUnit
 └── vendor/s3/                # Bundled, namespace-isolated AWS SDK
 ```
@@ -195,7 +199,7 @@ Read this before exposing the file space or cloud storage to real users.
 | --- | --- |
 | [docs/开发规则/00-索引.md](docs/开发规则/00-索引.md) | Rules index — **start here before changing code** (Chinese) |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Environment, pre-commit commands, commit messages, PR requirements (Chinese) |
-| [AGENTS.md](AGENTS.md) | Skeleton, boot order, ten hard rules, verification commands (Chinese) |
+| [AGENTS.md](AGENTS.md) | AI working guide: project overview, backend/frontend architecture, hard rules, verification commands (Chinese) |
 | [DECISIONS.md](DECISIONS.md) | Design trade-offs and known boundaries — the "why", not the "what" |
 | [SECURITY.md](SECURITY.md) | How to report a vulnerability privately |
 | [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | Community expectations |
@@ -218,11 +222,11 @@ composer lint:compat
 npm run build          # rebuilds the single admin-app.js into assets/ui/dist/
 ```
 
-The project uses PHPUnit 10.5, PHPStan 2.x (level 5) and WPCS 3.4.1; the PHP syntax floor is 8.2 and production is verified on 8.4. CI runs the Tests and PHPStan workflows. Current baseline: 1021 tests / 4,638 assertions / 5 skipped.
+The project uses PHPUnit 10.5, PHPStan 2.x (level 5) and WPCS 3.4.1; the PHP syntax floor is 8.2 and production is verified on 8.4. CI runs the Tests and PHPStan workflows. Current baseline: 1242 tests / 6,347 assertions / 5 skipped.
 
 ### Conventions in brief
 
-- New business code goes in `src/` (PSR-4); `includes/` is the compatibility layer and still load-bearing — confirm nothing references it before deleting.
+- New business code goes in `src/` (PSR-4); `includes/` holds only page views under `includes/views/` — no classes, no new non-view files.
 - A module implements `register_hooks(Hook_Loader $hooks): void` and never registers hooks in its constructor; `Admin\Menu` is always assembled last.
 - A new admin tab touches `src/Admin/Registry.php` (module and tabs) *and* `src/Admin/Layout.php` (`PAGES`, card placement).
 - New cron events go into `Deactivation::run()`; new tables and options go into `Uninstaller`'s cleanup list.
@@ -234,7 +238,7 @@ The full rules live under [`docs/开发规则/`](docs/开发规则/00-索引.md)
 Version numbers must agree in three places: `Version` in `sakura-tools.php`, the `SAKURA_TOOLS_VERSION` constant, and `Stable tag` in `readme.txt`. Add the matching changelog entry to `readme.txt` before releasing.
 
 ```bash
-bin/build-plugin-zip.sh --version 1.31.1 --out dist
+bin/build-plugin-zip.sh --version 1.33.2 --out dist
 ```
 
 Pushing to `main` triggers `.github/workflows/release.yml`, which reads the version, validates `Stable tag`, and — when no `v<version>` release exists yet — builds the plugin zip and creates the tag and release. The artefact is `sakura-tools-<version>.zip` plus a matching `.sha256`. The zip keeps `vendor/s3/` and excludes `tests/`, `docs/`, `.github/`, `bin/`, Composer / PHPCS / PHPStan / PHPUnit configuration and development documents.

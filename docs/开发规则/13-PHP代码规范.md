@@ -3,7 +3,7 @@
 本页管 **PHP 这一侧怎么写**：语言特性能用哪些、哪些禁用、8.3/8.4 的写法在 8.2 上怎么办、提交前怎么自查。**不管**三道关怎么跑（见 [05-测试与质量](05-测试与质量.md)）、不管目录与装配（见 [01-架构与装配](01-架构与装配.md)）、不管 option / SQL / 数据落点的细节（见 [04-数据与存储](04-数据与存储.md) 与 [02-新增功能](02-新增功能.md)）。
 
 - 兼容基线：**PHP 8.2 – 8.4**。下限写在插件头 `sakura-tools.php:8` 的 `Requires PHP: 8.2`。
-- 生产实际：`/path/to/panel/vhost/nginx/path.example.com.conf` 指向 `php-84`；同机 `/path/server/php/` 下 `82`、`83`、`84` 三套 FPM 并存（2026-11-26 核对）。面板默认 `php` 是 8.2.36（该 build 的 `disable_functions` 见 [05-测试与质量](05-测试与质量.md) §1），跑测试与三关时把 8.4.28 放进 PATH。
+- 生产实际：`/path/to/panel/vhost/nginx/path.example.com.conf` 指向 `php-84`；同机 `/path/server/php/` 下 `82`、`83`、`84` 三套 FPM 并存（2026-11-26 核对）。面板默认 `php` 已切到 **8.4.28**（2026-12-09 核对）；测试与三关直接用默认即可，若某个 shell 仍指向 8.2，再把它放进 PATH（该 build 的 `disable_functions` 见 [05-测试与质量](05-测试与质量.md) §1）。
 - 官方依据（本篇所有版本差异只从这里来，不凭印象）：
   - PHP 手册：[8.2 迁移](https://path.php.net/manual/en/migration82.php)（[弃用](https://path.php.net/manual/en/migration82.deprecated.php)）、[8.3 迁移](https://path.php.net/manual/en/migration83.php)（[弃用](https://path.php.net/manual/en/migration83.deprecated.php)）、[8.4 迁移](https://path.php.net/manual/en/migration84.php)（[弃用](https://path.php.net/manual/en/migration84.deprecated.php)）
   - php-src 的 UPGRADING 原文：[PHP-8.2](https://github.com/php/php-src/blob/PHP-8.2/UPGRADING)、[PHP-8.3](https://github.com/php/php-src/blob/PHP-8.3/UPGRADING)、[PHP-8.4](https://github.com/php/php-src/blob/PHP-8.4/UPGRADING)
@@ -12,7 +12,7 @@
 ## 0. 先记住四条前提
 
 1. **语法超版本不是「少个功能」，是整站白屏。** PHP 先编译后执行，8.3 的语法在 8.2 上是 `ParseError`，同一文件里的 `if ( PHP_VERSION_ID >= 80300 )` 救不了自己。所以「语法」和「API」必须分开管：语法硬禁，API 可守卫。
-2. **弃用不是「以后再说」。** 生产跑的就是 8.4，弃用提示会进 `debug.log`，而部署验收要求「debug.log 无新增条目」（AGENTS.md §5）。8.4 的弃用项按「现在就改」处理。
+2. **弃用不是「以后再说」。** 生产跑的就是 8.4，弃用提示会进 `debug.log`，而部署验收要求「debug.log 无新增条目」（`06-发布流程.md` §7）。8.4 的弃用项按「现在就改」处理。
 3. **不为版本分叉业务。** 同一份代码在不同站点跑出不同行为，是排障灾难。`PHP_VERSION_ID` 只用于「新 API 可选能力」，必须有回落、有注释、有测试。
 4. **下限只升不降，由开发者拍板。** 想用 8.3 语法，等于把 `Requires PHP` 提到 8.3 并同步 WP.org 与文档；不要偷偷用。
 
@@ -298,14 +298,14 @@ public function keys( array $files ): array {
 
 ## 6. 让静态检查兜住版本
 
-### 6.1 现在谁管什么（2026-11-26 实测）
+### 6.1 现在谁管什么（2026-12-09 复核）
 
 | 检查 | 实际行为 | 管什么 |
 |---|---|---|
 | `composer phpstan` | `phpstan.neon` 已写 `phpVersion: 80200`，本地按 8.2 的函数 / 类表判断 | 8.3+ 的 API 在本地也会报 unknown；当前 0 处，`[OK] No errors` |
 | `composer lint:strict` | `WordPress-Extra`（`phpcs.xml.dist`），只管 WP 惯例与安全 | 8.3 语法、8.4 弃用都不管 |
 | `composer lint:compat` | `phpcs-compat.xml.dist` + PHPCompatibility，`testVersion 8.2-8.4` | 版本相关的语法 / 函数 / 弃用；当前 0 error / 0 warning |
-| `php -l` | 只查语法；本机 `82`/`83`/`84` 三套都在（默认 `php` 是 8.2.36，三关用 8.4.28） | 用 8.4 的二进制不能证明 8.2 可解析；要证明就显式跑 `/path/server/php/82/bin/php -l` |
+| `php -l` | 只查语法；本机 `82`/`83`/`84` 三套都在，默认 `php` 已是 8.4.28 | 用 8.4 的二进制不能证明 8.2 可解析；要证明就显式跑 `/path/server/php/82/bin/php -l` |
 | GitHub Actions `tests.yml` | matrix **8.2 / 8.3 / 8.4** 跑 PHPUnit | 只有被测试真正加载到的文件才会在 8.2 下解析；WP-CLI、视图、Zibll 桥等覆盖不到的文件仍可能带 8.3 语法漏到生产 |
 
 本地能给出「8.2 写、8.4 跑」结论的是 `composer lint:compat`；CI 的 8.2 job 仍是最后防线。
@@ -379,7 +379,7 @@ grep -rnE '\b(fputcsv|fgetcsv|str_getcsv)[[:space:]]*\(' src includes
 | `WP_Error` / `throw` / 自定义异常 | 217 / 51 / 3 | 边界返回错误对象、内部抛异常已是现状 |
 | `round()` / `range()` / `unserialize()` | 66 / 0 / 2（两处直接调用都带 `allowed_classes => false`） | 8.4 round 重写要抽样核对 |
 | `php -l` 全仓 | 0 语法错误（8.2.36 与 8.4.28 各扫一遍） | 8.2 与 8.4 都能解析 |
-| 生产 / CI / 本地 PHP | 生产 8.4；CI matrix 8.2/8.3/8.4，phpstan CI 固定 8.2；本地默认 8.2.36、三关用 8.4.28 | 默认 CLI 守语法下限，8.4 才查得出弃用 |
+| 生产 / CI / 本地 PHP | 生产 8.4；CI matrix 8.2/8.3/8.4，phpstan CI 固定 8.2；本地默认 8.4.28（82/83 仍并存） | 语法下限用 `/path/server/php/82/bin/php -l` 显式验证；8.4 查弃用 |
 
 ## 8. 提交自检
 
@@ -392,7 +392,7 @@ grep -rnE '\b(fputcsv|fgetcsv|str_getcsv)[[:space:]]*\(' src includes
 - [ ] 8.4 行为变化影响面已核对（`round()`、`strtolower()`、`unserialize()` 等，见 §1.4）。
 - [ ] WP 交叉点：`wp_unslash` + sanitize、nonce / capability、`prepare()` 占位符数量、i18n、`time()/gmdate()`、序列化白名单（§5）。
 - [ ] 三道关 + `php -l` + `git diff --check`（[05-测试与质量](05-测试与质量.md)）。
-- [ ] 只改 `.md` 时不动版本号、不写 changelog、不跑代码测试（AGENTS.md §5.1）。
+- [ ] 只改 `.md` 时不动版本号、不写 changelog、不跑代码测试（`06-发布流程.md` §1）。
 
 ## 附录 A　官方变更摘要（按版本）
 

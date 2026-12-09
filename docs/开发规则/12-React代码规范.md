@@ -305,7 +305,7 @@ git diff --check
 
 ## 12. 持久壳实验：hydration 契约（2026-11-26，1.29.0-beta-1）
 
-23 个后台页面统一加载 `assets/ui/src/admin-app/` 打出的 `admin-app.js`：PHP 照旧打印顶栏与页签条，React 用 `hydrateRoot()` 就地接管这两个节点，内容区另开 `createRoot()`。**没有开关，也没有第二套渲染路径**（1.29.0-beta-5 起拆掉了实验开关与 per-page bundle）。方案与勘误见 `docs/plans/2026-11-26-admin-persistent-shell.md`。
+23 个后台页面统一加载 `assets/ui/src/admin-app/` 打出的 `admin-app.js`：PHP 照旧打印顶栏与页签条，React 用 `hydrateRoot()` 就地接管这两个节点，内容区另开 `createRoot()`。**没有开关，也没有第二套渲染路径**（1.29.0-beta-5 起拆掉了实验开关与 per-page bundle）。hydration 契约见本篇 §12。
 
 ### 12.1 三条硬规则（违反就整树重绘）
 
@@ -400,7 +400,7 @@ React 19 的 hydration 比对的是**节点和文本**，不是字符串内容�
 
 **④ 19 起的 Compiler 会接管这件事**（`memo.md` 开头 Note）：
 
-> [React Compiler](/learn/react-compiler) automatically applies the equivalent of `memo` to all components, reducing the need for manual memoization.
+> [React Compiler](https://react.dev/learn/react-compiler) automatically applies the equivalent of `memo` to all components, reducing the need for manual memoization.
 
 我们目前没上 Compiler（esbuild 链，需要 Babel/SWC 插件），但这决定了「将来要不要手写 memo」的答案会变成「不用」。
 

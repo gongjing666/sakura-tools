@@ -242,11 +242,9 @@ function AuditPage( { card, rest, strings } ) {
 			{ detail ? (
 				<Dialog
 					tone="info"
-					kicker="Audit"
 					title={ strings.detailTitle }
 					message={ '#' + detail.id }
 					confirmLabel={ strings.closeLabel }
-					mascot={ strings.mascot }
 					onConfirm={ () => setDetail( null ) }
 					onClose={ () => setDetail( null ) }
 					returnFocus={ openerRef }

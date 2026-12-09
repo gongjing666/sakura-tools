@@ -81,7 +81,6 @@ final class Ledger_Strings {
 			'cancel'         => __( '取消', 'sakura-imgopt' ),
 			'button'         => __( '知道了', 'sakura-imgopt' ),
 			'closeIcon'      => Modal::close_icon(),
-			'mascot'         => Modal::mascot(),
 			/*
 			 * 中奖记录 / 审计日志把活动时间窗弹窗当作「自定义时间范围」筛选：
 			 * 一个弹窗同时选开始与结束。文案与规则页共用，只覆盖标题与 kicker。

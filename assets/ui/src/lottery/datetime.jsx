@@ -287,7 +287,6 @@ function WindowDialog( { idBase, value, strings, onApply, onClose, returnFocus, 
 	return (
 		<Dialog
 			tone="info"
-			kicker={ strings.windowKicker || '时间窗' }
 			title={ strings.windowTitle || '活动时间窗' }
 			message={ strings.windowHint || '先选开始，再选结束。也可以填天数直接算出结束。' }
 			size="wide"

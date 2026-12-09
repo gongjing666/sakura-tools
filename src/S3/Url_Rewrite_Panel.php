@@ -132,7 +132,6 @@ final class Url_Rewrite_Panel implements Module {
 				'close'            => __( '关闭', 'sakura-imgopt' ),
 				'dismiss'          => __( '知道了', 'sakura-imgopt' ),
 				'closeIcon'        => Modal::close_icon(),
-				'mascot'           => Modal::mascot(),
 				'noticeKicker'     => 'LINK REWRITE',
 				'noticeTitle'      => __( '改写任务', 'sakura-imgopt' ),
 				'noticeErrorTitle' => __( '操作没有完成', 'sakura-imgopt' ),

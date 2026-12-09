@@ -5,7 +5,7 @@ import { useCardSave, useDraft } from './save.js';
 
 export function Entry( { card, rest, strings, onSections, onNotice } ) {
 	const data = card.data || {};
-	const [ enabled, setEnabled ] = useDraft( Boolean( data.enabled ), Boolean );
+	const [ enabled, setEnabled, dirty ] = useDraft( Boolean( data.enabled ), Boolean );
 	const [ failure, save, pending ] = useCardSave( { cardId: 'space_entry', rest, strings, onSections, onNotice } );
 
 	const submit = ( event ) => {
@@ -20,7 +20,7 @@ export function Entry( { card, rest, strings, onSections, onNotice } ) {
 
 	return (
 		<Card card={ card } titleProps={ cardTitleProps }>
-			<Form label={ card.save } saving={ strings.saving } pending={ pending } failure={ failure } onSubmit={ submit }>
+			<Form label={ card.save } saving={ strings.saving } pending={ pending } failure={ failure } onSubmit={ submit } dirty={ dirty }>
 				<FieldRow label={ strings.entryEnabled }>
 					<label className="check">
 						<input type="checkbox" checked={ enabled } onChange={ ( event ) => setEnabled( event.target.checked ) } />
@@ -46,7 +46,7 @@ export function Entry( { card, rest, strings, onSections, onNotice } ) {
 
 export function Editor( { card, rest, strings, onSections, onNotice } ) {
 	const data = card.data || {};
-	const [ enabled, setEnabled ] = useDraft( Boolean( data.enabled ), Boolean );
+	const [ enabled, setEnabled, dirty ] = useDraft( Boolean( data.enabled ), Boolean );
 	const [ failure, save, pending ] = useCardSave( { cardId: 'space_editor', rest, strings, onSections, onNotice } );
 
 	const submit = ( event ) => {
@@ -61,7 +61,7 @@ export function Editor( { card, rest, strings, onSections, onNotice } ) {
 
 	return (
 		<Card card={ card } titleProps={ cardTitleProps }>
-			<Form label={ card.save } saving={ strings.saving } pending={ pending } failure={ failure } onSubmit={ submit }>
+			<Form label={ card.save } saving={ strings.saving } pending={ pending } failure={ failure } onSubmit={ submit } dirty={ dirty }>
 				<FieldRow label={ strings.editorEnabled }>
 					<label className="check">
 						<input type="checkbox" checked={ enabled } onChange={ ( event ) => setEnabled( event.target.checked ) } />

@@ -481,7 +481,6 @@ final class Image_Controller {
 				'payload' => ( new Stats_Payload( $stats ) )->build(),
 				'notice'  => array(
 					'tone'    => 'ok',
-					'kicker'  => 'STATISTICS / RESET',
 					'title'   => __( '统计已重置', 'sakura-imgopt' ),
 					'message' => __( '汇总数字已清零，每张图片的处理记录仍保留在下面的历史里。', 'sakura-imgopt' ),
 				),

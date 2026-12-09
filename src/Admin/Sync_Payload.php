@@ -817,16 +817,13 @@ final class Sync_Payload {
 			'close'        => __( '关闭', 'sakura-imgopt' ),
 			'dismiss'      => __( '知道了', 'sakura-imgopt' ),
 			'closeIcon'    => Modal::close_icon(),
-			'mascot'       => Modal::mascot(),
 			'savedNotice'  => array(
 				'tone'    => 'ok',
-				'kicker'  => 'EXCLUSIONS / SAVED',
 				'title'   => __( '忽略规则已保存', 'sakura-imgopt' ),
 				'message' => __( '新规则会从下一次核对开始生效。', 'sakura-imgopt' ),
 			),
 			'failedNotice' => array(
 				'tone'    => 'bad',
-				'kicker'  => 'EXCLUSIONS / ERROR',
 				'title'   => __( '忽略规则未保存', 'sakura-imgopt' ),
 				'message' => __( '保存失败，请稍后重试。', 'sakura-imgopt' ),
 			),

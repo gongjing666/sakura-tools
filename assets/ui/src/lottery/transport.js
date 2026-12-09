@@ -72,12 +72,10 @@ export function errorMessage( result, strings ) {
 export function promptFor( strings, tone, title, message ) {
 	return {
 		tone,
-		kicker: strings.kicker || '',
 		title,
 		message,
 		button: strings.button,
 		closeLabel: strings.closeLabel,
 		closeIcon: strings.closeIcon,
-		mascot: strings.mascot,
 	};
 }

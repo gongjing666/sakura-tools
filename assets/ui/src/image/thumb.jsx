@@ -239,6 +239,19 @@ function CardFields( { card, draft, setDraft } ) {
 				}
 
 				if ( 'scene' === field.type ) {
+					/*
+					 * A scene field is one leaf of a map: `name` is the dotted
+					 * path into the option ("scenes.thumb") and `key` is the leaf
+					 * ("thumb"). Using the leaf as if it were the map bound the
+					 * control to `draft.thumb.thumb`, so it always read empty and
+					 * looked stuck on "follow the theme"; the save then posted a
+					 * `thumb` key the server does not own, which is why every
+					 * scene came back empty after saving.
+					 */
+					const [ group ] = name.split( '.' );
+					const leaf = field.key || name.slice( group.length + 1 ) || name;
+					const current = draft[ group ] || {};
+
 					return (
 						<div className="field field--select" key={ name }>
 							<div className="field__main">
@@ -250,10 +263,13 @@ function CardFields( { card, draft, setDraft } ) {
 							<div className="field__control">
 								<Select
 									id={ field.id }
-									value={ ( draft[ key ] || {} )[ field.key ] || '' }
+									value={ current[ leaf ] || '' }
 									options={ field.options }
 									onChange={ ( value ) =>
-										set( key, { ...( draft[ key ] || {} ), [ field.key ]: value } )
+										setDraft( ( latest ) => ( {
+											...latest,
+											[ group ]: { ...( latest[ group ] || {} ), [ leaf ]: value },
+										} ) )
 									}
 								/>
 							</div>

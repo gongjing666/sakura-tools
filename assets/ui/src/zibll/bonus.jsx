@@ -10,11 +10,12 @@ function copyRows( rows ) {
 export function Level( { card, rest, strings, onSections, onNotice } ) {
 	const data = card.data || {};
 	const ruleData = data.rule || {};
-	const [ rule, setRule ] = useDraft( Boolean( ruleData.enabled ), Boolean );
-	const [ points, setPoints ] = useDraft( String( ruleData.points ?? '1000' ), String );
-	const [ bytes, setBytes ] = useDraft( String( ruleData.bytes_mb ?? '100' ), String );
-	const [ rows, setRows ] = useDraft( data.rows, copyRows );
+	const [ rule, setRule, ruleDirty ] = useDraft( Boolean( ruleData.enabled ), Boolean );
+	const [ points, setPoints, pointsDirty ] = useDraft( String( ruleData.points ?? '1000' ), String );
+	const [ bytes, setBytes, bytesDirty ] = useDraft( String( ruleData.bytes_mb ?? '100' ), String );
+	const [ rows, setRows, rowsDirty ] = useDraft( data.rows, copyRows );
 	const [ failure, save, pending ] = useCardSave( { cardId: 'space_level', rest, strings, onSections, onNotice } );
+	const dirty = ruleDirty || pointsDirty || bytesDirty || rowsDirty;
 	const total = rows.reduce( ( sum, row ) => sum + ( Number( row.mb ) || 0 ), 0 );
 
 	const update = ( level, value ) => setRows( ( current ) => current.map( ( row ) => ( row.level === level ? { ...row, mb: value } : row ) ) );
@@ -49,7 +50,7 @@ export function Level( { card, rest, strings, onSections, onNotice } ) {
 
 	return (
 		<Card card={ card } titleProps={ cardTitleProps }>
-			<Form label={ card.save } saving={ strings.saving } pending={ pending } failure={ failure } onSubmit={ submit }>
+			<Form label={ card.save } saving={ strings.saving } pending={ pending } failure={ failure } onSubmit={ submit } dirty={ dirty }>
 				<div className="field-list">
 					<div className="field field--full">
 						<div className="field__control">
@@ -126,7 +127,7 @@ export function Level( { card, rest, strings, onSections, onNotice } ) {
 
 export function Vip( { card, rest, strings, onSections, onNotice } ) {
 	const data = card.data || {};
-	const [ rows, setRows ] = useDraft( data.rows, copyRows );
+	const [ rows, setRows, dirty ] = useDraft( data.rows, copyRows );
 	const [ failure, save, pending ] = useCardSave( { cardId: 'space_vip', rest, strings, onSections, onNotice } );
 	const total = rows.reduce( ( sum, row ) => sum + ( Number( row.mb ) || 0 ), 0 );
 
@@ -150,7 +151,7 @@ export function Vip( { card, rest, strings, onSections, onNotice } ) {
 
 	return (
 		<Card card={ card } titleProps={ cardTitleProps }>
-			<Form label={ card.save } saving={ strings.saving } pending={ pending } failure={ failure } onSubmit={ submit }>
+			<Form label={ card.save } saving={ strings.saving } pending={ pending } failure={ failure } onSubmit={ submit } dirty={ dirty }>
 				<div className="zibll-vip-grid">
 					{ rows.map( ( row ) => (
 						<div className="zibll-vip-card" key={ row.vip }>

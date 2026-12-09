@@ -46,12 +46,10 @@ export default function App( { boot } ) {
 
 		setNotice( {
 			tone: data.tone || "ok",
-			kicker: data.kicker || "",
 			title: data.title || "",
 			message: data.message || "",
 			closeLabel: strings.close || "",
 			closeIcon: strings.closeIcon || "",
-			mascot: strings.mascot || "",
 			button: strings.dismiss || "",
 		} );
 	};

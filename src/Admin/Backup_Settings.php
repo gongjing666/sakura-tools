@@ -97,7 +97,6 @@ final class Backup_Settings {
 		if ( $adjusted ) {
 			return array(
 				'tone'    => 'warn',
-				'kicker'  => 'SETTINGS / CHECK',
 				'title'   => __( '已保存，部分数值按规则调整', 'sakura-imgopt' ),
 				'message' => __( '保留天数与容量上限不能是负数，已按 0 写入。', 'sakura-imgopt' ),
 			);
@@ -111,7 +110,6 @@ final class Backup_Settings {
 
 		return array(
 			'tone'    => 'ok',
-			'kicker'  => 'SETTINGS / SAVED',
 			'title'   => __( '设置已保存', 'sakura-imgopt' ),
 			'message' => implode( ' ', $messages ),
 		);

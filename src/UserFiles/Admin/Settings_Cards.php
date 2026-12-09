@@ -474,7 +474,6 @@ final class Settings_Cards {
 		if ( self::differs( $card, $requested, $stored ) ) {
 			return array(
 				'tone'    => 'warn',
-				'kicker'  => 'SAVED',
 				'title'   => $title,
 				'message' => __( '部分值超出允许范围，已按边界保存。', 'sakura-imgopt' ),
 			);
@@ -482,7 +481,6 @@ final class Settings_Cards {
 
 		return array(
 			'tone'    => 'ok',
-			'kicker'  => 'SAVED',
 			'title'   => $title,
 			'message' => self::APPEARANCE === $card
 				? __( '媒体库与前台文件管理会立即使用新的样式。', 'sakura-imgopt' )

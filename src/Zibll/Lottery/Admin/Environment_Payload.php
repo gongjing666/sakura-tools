@@ -147,7 +147,6 @@ final class Environment_Payload {
 				'fixLabel'     => __( '可用修复', 'sakura-imgopt' ),
 				'closeLabel'   => __( '关闭', 'sakura-imgopt' ),
 				'closeIcon'    => Modal::close_icon(),
-				'mascot'       => Modal::mascot(),
 				'button'       => __( '知道了', 'sakura-imgopt' ),
 			),
 			'rest'    => $rest,

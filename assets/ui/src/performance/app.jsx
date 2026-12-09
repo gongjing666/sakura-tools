@@ -48,6 +48,13 @@ function LicenseCache( { card, strings, rest, onSection, onHead } ) {
 		setAck( false );
 	}
 
+	// The save bar follows the same rule as every other card: nothing changed,
+	// nothing to save. Duration is stored as an int but edited as a string.
+	const dirty =
+		enabled !== !! data.enabled ||
+		unit !== ( data.unit || 'forever' ) ||
+		String( duration ) !== String( data.duration ?? 1 );
+
 	const openNotice = ( payload ) => {
 		const fallback = 'bad' === ( payload && payload.tone ) ? strings.failedNotice : strings.savedNotice;
 		const copy = fallback || {};
@@ -57,7 +64,6 @@ function LicenseCache( { card, strings, rest, onSection, onHead } ) {
 			...( payload || {} ),
 			closeLabel: strings.close || '',
 			closeIcon: strings.closeIcon || '',
-			mascot: strings.mascot || '',
 			button: strings.dismiss || '',
 		} );
 	};
@@ -95,6 +101,23 @@ function LicenseCache( { card, strings, rest, onSection, onHead } ) {
 			} );
 
 			apply( payload );
+
+			/*
+			 * Re-seed the draft from the section the server just stored. The
+			 * key-based reset above only fires when the stored tuple changed;
+			 * a value the sanitizer clamped back to the previous one (for
+			 * example an empty duration becoming 1) would otherwise leave the
+			 * card dirty with no way to clear it except typing again.
+			 */
+			const section = payload && payload.sections ? payload.sections['license-cache'] : null;
+
+			if ( section && section.data ) {
+				setEnabled( !! section.data.enabled );
+				setUnit( section.data.unit || 'forever' );
+				setDuration( String( section.data.duration ?? 1 ) );
+				setAck( false );
+			}
+
 			openNotice( payload.notice );
 		} catch ( error ) {
 			openNotice( { tone: 'bad', message: error.message || ( strings.failedNotice && strings.failedNotice.message ) || '' } );
@@ -246,7 +269,7 @@ function LicenseCache( { card, strings, rest, onSection, onHead } ) {
 				) : null }
 
 				<div className="card__savebar">
-					<button ref={ saveRef } type="submit" className="btn btn--primary" disabled={ saving }>
+					<button ref={ saveRef } type="submit" className="btn btn--primary" disabled={ saving || ! dirty }>
 						{ card.save || strings.save || '' }
 					</button>
 				</div>

@@ -69,7 +69,6 @@ export default function App( { boot } ) {
 				...result.notice,
 				closeLabel: boot.strings.close,
 				closeIcon: boot.strings.closeIcon,
-				mascot: boot.strings.mascot,
 				button: boot.strings.dismiss,
 			} );
 		} catch ( error ) {
@@ -78,7 +77,6 @@ export default function App( { boot } ) {
 				message: error && error.message ? String( error.message ) : boot.strings.failedNotice.message,
 				closeLabel: boot.strings.close,
 				closeIcon: boot.strings.closeIcon,
-				mascot: boot.strings.mascot,
 				button: boot.strings.dismiss,
 			} );
 		} finally {

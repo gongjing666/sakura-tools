@@ -167,7 +167,6 @@ final class Space_Payload {
 			'close' => __( '关闭', 'sakura-imgopt' ),
 			'dismiss' => __( '知道了', 'sakura-imgopt' ),
 			'closeIcon' => UI\Modal::close_icon(),
-			'mascot' => UI\Modal::mascot(),
 			'confirmTitle' => __( '请确认', 'sakura-imgopt' ),
 			'confirm' => __( '确认', 'sakura-imgopt' ),
 			'cancel' => __( '取消', 'sakura-imgopt' ),

@@ -151,7 +151,7 @@ useEffect( () => {
 - **弹窗只能挂在 `.sakura-admin` 内**（CSS 选择器带该前缀），不能用 `document.body` portal；打开时写 `data-sakura-modal-open="1"`，关闭走 140ms 退场。
 - 可聚焦元素：弹窗内 Tab 循环（首尾相接），关闭后焦点回触发元素，找不到就回落到卡片标题；一律 `focus( { preventScroll: true } )`。
 - 表单控件必须有 `id`，`label[for]` 要指得到；自造 id 的拼法：`field.id` 优先，缺省 `sakura_imgopt_{键}`，多选组追加 `_{item.key}`。
-- `dangerouslySetInnerHTML` **只允许**注入服务端已转义/已净化的字符串：品牌 SVG、`head.tagline`（`wp_kses` 过滤）、弹窗图标与吉祥物。其余一律用文本节点。
+- `dangerouslySetInnerHTML` **只允许**注入服务端已转义/已净化的字符串：品牌 SVG、`head.tagline`（`wp_kses` 过滤）、弹窗关闭图标。其余一律用文本节点。
 - 只读信息用 `role="status"`，失败用 `role="alert"`；装饰性骨架用 `aria-hidden="true"`。
 
 ## 8. 错误与加载态
@@ -189,7 +189,7 @@ git diff --check
 浏览器里逐条过（开发者指定的环境）：
 
 - [ ] 首屏：骨架在、挂载前后页头/卡片位置零位移（`main` 的入场动画只播一次）
-- [ ] 保存：不导航、`scrollY` 不变、卡片几何不变、弹窗出现且图标/吉祥物/关闭按钮齐全
+- [ ] 保存：不导航、`scrollY` 不变、卡片几何不变、弹窗出现且标题/关闭按钮齐全
 - [ ] 保存后：输入框、状态列、摘要、页头状态卡**都**是落库值
 - [ ] 页签切换：顶栏/页签节点引用不变、`performance` 的 navigation 条目仍为 1
 - [ ] 键盘：Tab 不出弹窗、Esc 关闭、焦点回触发元素
@@ -207,7 +207,7 @@ git diff --check
 | `useRef` / `useCallback` | 65 / 13 | 合理个例 |
 | `useMemo` / `memo` / `createContext` | 2 / 0 / 0 | 仅为稳定引用与大列表渲染；未引入 Compiler |
 | `forwardRef` / `PropTypes` / `defaultProps` / class 组件 | 0 / 0 / 0 / 1 | 唯一 class 是 `shared/error-boundary.jsx` 的 `ErrorBoundary`（错误边界只能 class） |
-| `dangerouslySetInnerHTML` | 6 | 全部是服务端字符串（品牌 SVG、tagline、弹窗图标、吉祥物） |
+| `dangerouslySetInnerHTML` | 6 | 全部是服务端字符串（品牌 SVG、tagline、弹窗关闭图标） |
 | 下标作 key | 6 | 全部是静态字符串列表（hint / warning / note / card.desc / 告警行） |
 | React 19 Actions（`useActionState` / `useOptimistic`） | 6 / 0（3 个文件、3 处调用） | `files/policy.jsx`、`files/appearance.jsx`、`zibll/save.js` 已用 `useActionState` 接管保存的 pending/failure；其余页签仍手写 `saving`，按 §5 逐个页签迁移 |
 | 打包产物 | `admin-app.js` 约 642 KB（2026-12-05 复核 662,241 B，含共享文件柜；构建后会变，以 `stat` 为准）/ 开发期 gzip 约 181 KB | React 19.3.1 minified，23 个路由页面共用一个产物；拆分前的 per-page 数据（19.3.1 单页 227–267 KB）已随 1.29.0-beta-5 作废。后台选图器复用柜体后比 2026-11-27 的 489,276 B 增加约 168 KB，换掉的是第二套 812 行文件浏览器 |
@@ -357,7 +357,7 @@ React 19 的 hydration 比对的是**节点和文本**，不是字符串内容�
 | 6 | `useContext` + `useReducer` 管全局状态，避免 props 透传 | **不用** | 现在 0 个 context。payload 从 `app` 逐层传到卡，深度只有 2–3 层；引入 context 后「哪张卡会重渲」变得不可预测。跨卡共享只有页头 status 与 usage KPI，`app.jsx` 两条 state 足够。`useReducer` 只在**单卡 ≥ 3 个互相约束字段**时考虑（典型是尺寸表的行 + 校验 + 脏值） |
 | 7 | 虚拟列表（`react-window` / `react-virtualized`） | **不用** | 统计页上限 100 行且分页 25/50/100；虚拟化会破坏窄屏 `td[data-label]` 折行与打印 |
 | 8 | 路由懒加载（`React.lazy` + `Suspense`） | **不用** | 后台只有 `admin-app.js`，当前15个页面已在首屏加载；页签切换是换数据，懒加载等于多一次往返 |
-| 9 | 组件懒加载（弹窗、抽屉等非首屏） | **不用** | 我们的提示框是 `Prompt`，几十行，且图标/吉祥物是服务端给的字符串；拆包收益为负 |
+| 9 | 组件懒加载（弹窗、抽屉等非首屏） | **不用** | 我们的提示框是 `Prompt`，几十行，且关闭图标是服务端给的字符串；拆包收益为负 |
 | 10 | 优化资源打包（按需引入 UI 库、gzip、图片 WebP + 懒加载） | **部分已在用** | 已做：esbuild `minify` + `define NODE_ENV=production`、单一 `admin-app.js` 产物、SVG 内联。不做/不适用：没有 UI 库可「按需引入」；gzip 由 Web 服务器负责；后台没有大图可懒加载 |
 | 11 | 预加载关键资源（preload / preconnect） | **有等价物，暂缓** | 我们的等价做法是「悬停/空闲预取页签载荷」（感知卡顿多在网络往返），2026-11-24 讨论后决定暂缓；`preload`/`preconnect` 对同源静态文件收益很小 |
 | 12 | 及时清理定时器与事件监听 | **已在用** | 6 个 effect 全带清理（含 `Prompt` 的 40ms 聚焦定时器）；每个 `addEventListener` 都有对应 `removeEventListener` |

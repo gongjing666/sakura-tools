@@ -155,7 +155,9 @@ final class ConfigNoticePausedTest extends TestCase {
 		$this->assertStringContainsString( 'id="sakura-s3-paused-modal"', $html );
 		$this->assertStringContainsString( 'id="sakura-s3-paused-title"', $html );
 		$this->assertStringContainsString( 'id="sakura-s3-paused-desc"', $html );
-		$this->assertStringContainsString( 'OBJECT STORAGE / PAUSED', $html );
+		$this->assertStringContainsString( 'class="sakura-modal__head"', $html );
+		$this->assertStringNotContainsString( 'sakura-modal__kicker', $html );
+		$this->assertStringNotContainsString( 'sakura-modal__mascot', $html );
 		$this->assertStringContainsString( 'data-config-primary', $html );
 		$this->assertStringContainsString( 'data-config-dont-remind', $html );
 		$this->assertStringContainsString( 'admin.php?page=sakura-tools-storage', $html );

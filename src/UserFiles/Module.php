@@ -266,6 +266,7 @@ final class Module implements Module_Contract {
 	 */
 	public function maybe_install(): void {
 		Schema::maybe_install();
+		Notifier::upgrade_senders();
 		Capabilities::upgrade_media_caps();
 		Capabilities::upgrade_sanction_caps();
 		Capabilities::upgrade_capability_split();

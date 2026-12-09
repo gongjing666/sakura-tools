@@ -184,7 +184,6 @@ export default function App( { boot } ) {
 					tone="warn"
 					title={ strings.confirmTitle }
 					message={ strings.confirmBody }
-					mascot={ strings.mascot }
 					confirmLabel={ strings.confirm }
 					cancelLabel={ strings.cancel }
 					busy={ Boolean( busy ) }

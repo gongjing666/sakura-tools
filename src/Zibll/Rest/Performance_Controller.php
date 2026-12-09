@@ -187,7 +187,6 @@ final class Performance_Controller {
 		} elseif ( 'warn' === $tone ) {
 			$notice = array(
 				'tone'    => 'warn',
-				'kicker'  => 'LICENSE / NOTICE',
 				'title'   => __( '需要确认', 'sakura-imgopt' ),
 				'message' => '',
 			);

@@ -182,7 +182,6 @@ final class Page {
 				'return_to' => '.page-body .btn--primary',
 				'tone'    => $tone,
 				'size'    => 'compact',
-				'kicker'  => 'SETTINGS / SAVED',
 				'title'   => 'ok' === $tone ? __( '设置已保存', 'sakura-imgopt' ) : ( 'warn' === $tone ? __( '已保存，但有需要注意的地方', 'sakura-imgopt' ) : __( '设置未保存', 'sakura-imgopt' ) ),
 				'message' => implode( ' ', $messages ),
 			)

@@ -52,7 +52,6 @@ final class Monitoring_Panel {
 							'return_to' => '.monitor-savebar .btn',
 							'tone'    => $notice_tone,
 							'size'    => 'compact',
-							'kicker'  => 'MONITORING / RESULT',
 							'title'   => 'ok' === $notice_tone ? __( '操作已完成', 'sakura-imgopt' ) : ( 'bad' === $notice_tone ? __( '没有完成', 'sakura-imgopt' ) : __( '已处理', 'sakura-imgopt' ) ),
 							'message' => (string) $notice['message'],
 						)

@@ -137,9 +137,36 @@ final class PageContractTest extends TestCase {
 			self::assertNotSame( '', (string) ( $raw['rest']['url'] ?? '' ), $page . ': rest.url' );
 			self::assertNotSame( '', (string) ( $raw['rest']['nonce'] ?? '' ), $page . ': rest.nonce' );
 
+			$active_tabs = array_values(
+				array_filter(
+					(array) ( $raw['chrome']['tabs'] ?? array() ),
+					static fn( array $tab ): bool => ! empty( $tab['active'] )
+				)
+			);
+			self::assertCount( 1, $active_tabs, $page . ': exactly one tab must be active' );
+			self::assertSame(
+				(string) $routes[ $page ]['tab'],
+				(string) $active_tabs[0]['id'],
+				$page . ': the active tab must be the route tab'
+			);
+
 			$normalised = Payload_Contract::normalize( $raw, (string) $page );
 			self::assertNotSame( '', (string) $normalised['rest']['refresh'], $page . ': rest.refresh' );
 		}
+	}
+
+	/**
+	 * The review tab keeps the legacy `files-queue` page id.
+	 *
+	 * Its page id suffix is "queue", not the tab id, so deriving the tab from
+	 * the id string left the tab strip with no active item on 用户与审核.
+	 *
+	 * @return void
+	 */
+	public function test_files_queue_reports_the_review_tab(): void {
+		$raw = App_Manifest::raw_payload( 'files-queue' );
+
+		self::assertSame( 'review', $raw['page']['tab'] ?? '' );
 	}
 
 	/**

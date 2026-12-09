@@ -47,6 +47,7 @@ export default function App( { boot } ) {
 	const [ busyProfile, setBusyProfile ] = useState( '' );
 	const [ savingCard, setSavingCard ] = useState( '' );
 	const [ resetToken, setResetToken ] = useState( 0 );
+	const [ savedTicks, setSavedTicks ] = useState( {} );
 	const promptFocus = useRef( null );
 
 	const strings = payload.strings || {};
@@ -109,6 +110,10 @@ export default function App( { boot } ) {
 			const answer = await post( rest, '/cards/' + card, body, strings );
 
 			merge( answer );
+			// Bumped only after a successful write: the card re-seeds its draft
+			// from the server value even when the sanitizer clamped it back to
+			// the one it already had.
+			setSavedTicks( ( current ) => ( { ...current, [ card ]: ( current[ card ] || 0 ) + 1 } ) );
 
 			if ( answer.notice ) {
 				showNotice( answer.notice );
@@ -116,7 +121,6 @@ export default function App( { boot } ) {
 		} catch ( failure ) {
 			showNotice( {
 				tone: 'bad',
-				kicker: kickers.storage,
 				title: strings.saveFailed,
 				message: failure.message,
 			} );
@@ -146,7 +150,6 @@ export default function App( { boot } ) {
 			if ( ! answer.switch ) {
 				showNotice( {
 					tone: 'ok',
-					kicker: kickers.storage,
 					title: off ? strings.toggledOff : strings.toggledOn,
 					message: '',
 				} );
@@ -159,7 +162,6 @@ export default function App( { boot } ) {
 		} catch ( failure ) {
 			showNotice( {
 				tone: 'bad',
-				kicker: kickers.storage,
 				title: strings.toggleFailed,
 				message: failure.message,
 			} );
@@ -197,7 +199,6 @@ export default function App( { boot } ) {
 			setDialog( null );
 			showNotice( {
 				tone: 'ok',
-				kicker: kickers.storage,
 				title: answer.message,
 				message: '',
 			} );
@@ -205,7 +206,6 @@ export default function App( { boot } ) {
 			setDialog( null );
 			showNotice( {
 				tone: 'bad',
-				kicker: kickers.storage,
 				title: strings.saveFailed,
 				message: failure.message,
 			} );
@@ -235,7 +235,6 @@ export default function App( { boot } ) {
 
 		showNotice( {
 			tone: verdict.ok ? 'ok' : 'bad',
-			kicker: kickers.storage,
 			title: verdict.ok ? title : strings.probeTitleBad,
 			message,
 		} );
@@ -280,7 +279,6 @@ export default function App( { boot } ) {
 				apply( data.match );
 				showNotice( {
 					tone: 'ok',
-					kicker: kickers.doge,
 					title: strings.dogeFilled,
 					message: data.message || '',
 				} );
@@ -296,14 +294,12 @@ export default function App( { boot } ) {
 
 			showNotice( {
 				tone: 'bad',
-				kicker: kickers.doge,
 				title: strings.dogeFailed,
 				message: data.message || '',
 			} );
 		} catch ( failure ) {
 			showNotice( {
 				tone: 'bad',
-				kicker: kickers.doge,
 				title: strings.dogeFailed,
 				message: failure.message,
 			} );
@@ -431,7 +427,6 @@ export default function App( { boot } ) {
 									setDialog( null );
 									showNotice( {
 										tone: 'ok',
-										kicker: kickers.doge,
 										title: strings.dogeFilled,
 										message: '',
 									} );
@@ -501,6 +496,7 @@ export default function App( { boot } ) {
 							<ResilienceCard
 								card={ resilience }
 								saving={ 'resilience' === savingCard }
+								savedTick={ savedTicks.resilience || 0 }
 								onSave={ ( body ) => saveCard( 'resilience', body ) }
 							/>
 						) : null }
@@ -533,7 +529,6 @@ export default function App( { boot } ) {
 						...notice,
 						closeLabel: strings.closeLabel,
 						closeIcon: strings.closeIcon,
-						mascot: strings.mascot,
 						button: strings.closeDialog,
 					} }
 					onClose={ () => setNotice( null ) }

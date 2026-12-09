@@ -178,7 +178,6 @@ final class Storage_Payload {
 		if ( $this->options->credentials_unreadable() ) {
 			$alerts[] = array(
 				'tone'    => 'bad',
-				'kicker'  => 'SECURITY',
 				'title'   => __( '已保存的访问密钥无法解密', 'sakura-imgopt' ),
 				'message' => __( '可能更换了固定密钥或站点安全密钥。请重新填写 Access Key 和 Secret；旧密钥不会显示出来。', 'sakura-imgopt' ),
 			);
@@ -187,7 +186,6 @@ final class Storage_Payload {
 		if ( defined( 'S3_UPLOADS_USE_CONSTANTS' ) && true === S3_UPLOADS_USE_CONSTANTS ) {
 			$alerts[] = array(
 				'tone'    => 'warn',
-				'kicker'  => 'CONSTANTS',
 				'title'   => __( '连接参数由站点常量覆盖', 'sakura-imgopt' ),
 				'message' => __( '站点配置文件里写死了云存储参数，非空的常量会覆盖这里填写的连接信息。', 'sakura-imgopt' ),
 			);
@@ -283,7 +281,6 @@ final class Storage_Payload {
 			'network'             => __( '网络请求失败，服务器没有响应。', 'sakura-imgopt' ),
 			'closeLabel'          => __( '关闭', 'sakura-imgopt' ),
 			'closeIcon'           => UI\Modal::close_icon(),
-			'mascot'              => UI\Modal::mascot(),
 			// Dialog kickers live here so no JSX file carries copy of its own.
 			'kickers'             => array(
 				'storage'       => 'OBJECT STORAGE',

@@ -264,7 +264,7 @@ final class S3_Storage_Page {
 	 * @param string $from   Previous profile name.
 	 * @param string $to     New profile name.
 	 * @param bool   $frozen Whether the behaviour switches are frozen.
-	 * @return array{tone:string,kicker:string,title:string,message:string,items:string[],button:string,cancel:string,url:string}
+	 * @return array{tone:string,title:string,message:string,items:string[],button:string,cancel:string,url:string}
 	 */
 	public static function switch_notice( string $from, string $to, bool $frozen ): array {
 		$items = array();
@@ -283,7 +283,6 @@ final class S3_Storage_Page {
 
 		return array(
 			'tone'    => 'warn',
-			'kicker'  => 'OBJECT STORAGE / SWITCHED',
 			'title'   => $title,
 			'message' => __( '已启用这份配置。下面几处需要重新确认：', 'sakura-imgopt' ),
 			'items'   => $items,
@@ -314,7 +313,6 @@ final class S3_Storage_Page {
 				'id'        => 'sakura-s3-switch-modal',
 				'return_to' => '#sakura-s3-save-form [data-sakura-action="toggle-profile"]',
 				'tone'      => $notice['tone'],
-				'kicker'    => $notice['kicker'],
 				'title'     => $notice['title'],
 				'message'   => $notice['message'],
 				'body'      => $body,

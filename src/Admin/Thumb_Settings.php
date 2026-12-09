@@ -186,7 +186,6 @@ final class Thumb_Settings {
 		if ( $messages ) {
 			return array(
 				'tone'    => 'warn',
-				'kicker'  => 'SETTINGS / CHECK',
 				'title'   => __( '已保存，但有需要注意的地方', 'sakura-imgopt' ),
 				'message' => implode( ' ', $messages ),
 			);
@@ -195,7 +194,6 @@ final class Thumb_Settings {
 		if ( 'sizes' === $card && ! $this->same_rows( $stored, $requested ) ) {
 			return array(
 				'tone'    => 'warn',
-				'kicker'  => 'SETTINGS / CHECK',
 				'title'   => __( '已保存，部分数值按规则调整', 'sakura-imgopt' ),
 				'message' => __( '尺寸的宽高或质量超出允许范围，已按最近的合法值写入。', 'sakura-imgopt' ),
 			);
@@ -203,7 +201,6 @@ final class Thumb_Settings {
 
 		return array(
 			'tone'    => 'ok',
-			'kicker'  => 'SETTINGS / SAVED',
 			'title'   => __( '设置已保存', 'sakura-imgopt' ),
 			'message' => __( '这一张卡的设置已经写入，页面其它卡片不受影响。', 'sakura-imgopt' ),
 		);
@@ -266,7 +263,6 @@ final class Thumb_Settings {
 	private function failed(): array {
 		return array(
 			'tone'    => 'bad',
-			'kicker'  => 'SETTINGS / ERROR',
 			'title'   => __( '设置未保存', 'sakura-imgopt' ),
 			'message' => __( '这一张卡不能单独保存，请刷新页面后重试。', 'sakura-imgopt' ),
 		);

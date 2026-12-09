@@ -668,7 +668,6 @@ final class Thumb_Payload {
 		delete_transient( 'sakura_imgopt_thumb_switch_notice' );
 
 		return array(
-			'kicker'  => 'THUMBNAIL URL ENGINE / SWITCHED',
 			'title'   => __( '存储桶换了，缩略图地址改写已关闭', 'sakura-imgopt' ),
 			'message' => __( '图片域名变了，之前缓存的缩略图地址已经作废。确认下面的域名是新的之后，再重新打开「改写图片地址」。', 'sakura-imgopt' ),
 			'host'    => '' === $host ? __( '未找到图片域名', 'sakura-imgopt' ) : $host,
@@ -708,7 +707,6 @@ final class Thumb_Payload {
 			'dismiss'  => __( '知道了', 'sakura-imgopt' ),
 			'close'    => __( '关闭', 'sakura-imgopt' ),
 			'closeIcon' => \Sakura\ImageOptimizer\Admin\UI\Modal::close_icon(),
-			'mascot'    => \Sakura\ImageOptimizer\Admin\UI\Modal::mascot(),
 			'failed'   => __( '设置未保存，请稍后重试。', 'sakura-imgopt' ),
 			'network'  => __( '网络请求失败，服务器没有响应。', 'sakura-imgopt' ),
 		);

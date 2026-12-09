@@ -531,7 +531,6 @@ final class Image_Payload {
 			'dismiss'   => __( '知道了', 'sakura-imgopt' ),
 			'close'     => __( '关闭', 'sakura-imgopt' ),
 			'closeIcon' => \Sakura\ImageOptimizer\Admin\UI\Modal::close_icon(),
-			'mascot'    => \Sakura\ImageOptimizer\Admin\UI\Modal::mascot(),
 			'scanning'  => __( '正在扫描…', 'sakura-imgopt' ),
 			'scan'      => __( '扫描裁剪配置', 'sakura-imgopt' ),
 			'scanFail'  => __( '扫描失败，请稍后重试。', 'sakura-imgopt' ),

@@ -69,25 +69,6 @@
 	}
 
 	/**
-	 * 视觉稿里弹窗左上角那只小鲸鱼（docs/设计稿/s3-sync-center-sakura.html 的
-	 * .modal__mascot）。2026-11-20 起所有确认框都用它，插件里的弹窗因此只有
-	 * 一种样子；调用方传 mascot:false 可以要求纯文字。
-	 */
-	function mascotSvg() {
-		var wrap = document.createElement( 'div' );
-		wrap.className = 'dialog__mascot';
-		wrap.setAttribute( 'aria-hidden', 'true' );
-		wrap.innerHTML = '<svg width="46" height="46" viewBox="0 0 46 46" aria-hidden="true" focusable="false">'
-			+ '<circle cx="23" cy="24" r="17" fill="#ffd9e6"/>'
-			+ '<path d="M9 15c2 2 4 3.2 6.5 3.4C18 11 28 11 30.5 18.4 33 18.2 35 17 37 15c1.4 2.2 1.8 4.6 1.4 7-2.6-.6-4.8-.2-6.6 1.2.7 6.7-4.4 12.4-11.3 12.4S8.9 30.1 9.6 23.4c-1.8-1.4-4-1.8-6.6-1.2-.4-2.4 0-4.8 1.4-7z" fill="#ffb3d1"/>'
-			+ '<circle cx="18.4" cy="24" r="1.9" fill="#3a2333"/><circle cx="27.6" cy="24" r="1.9" fill="#3a2333"/>'
-			+ '<path d="M20.4 28.6c1.7 1.5 3.5 1.5 5.2 0" stroke="#3a2333" stroke-width="1.6" fill="none" stroke-linecap="round"/>'
-			+ '<circle cx="15.2" cy="27.4" r="2.4" fill="#ff8fb8" opacity=".55"/><circle cx="30.8" cy="27.4" r="2.4" fill="#ff8fb8" opacity=".55"/>'
-			+ '</svg>';
-		return wrap;
-	}
-
-	/**
 	 * 清单行首的小纸片图标：图片粉、视频蓝、压缩包琥珀、其它暖灰。
 	 */
 	function fileGlyph( name ) {
@@ -133,14 +114,6 @@
 
 			var body = document.createElement( 'div' );
 			body.className = 'dialog__body';
-
-			/* 要删东西的对话框带头像；纯提示（已保存、连接成功）不加。 */
-			// 2026-11-20：所有确认框都带这只小鲸鱼——开发者要求「插件的所有弹窗
-			// 提示统一成文件核对的删除弹窗」。传 mascot:false 可以只剩文字。
-			if ( settings.mascot !== false ) {
-				dialog.setAttribute( 'data-mascot', '1' );
-				body.appendChild( mascotSvg() );
-			}
 
 			var textWrap = document.createElement( 'div' );
 			textWrap.className = 'dialog__text';
@@ -1898,9 +1871,6 @@
 		labelTables: labelTables,
 		mediaPreview: mediaPreview,
 		openModal: openModal,
-		hideModal: hideModal,
-		/* 弹窗左上角那只小鲸鱼。页面自己拼 <dialog> 时用它，插件里因此只有
-		 * 一种弹窗长相；返回的是已经带 .dialog__mascot 的节点。 */
-		mascot: mascotSvg
+		hideModal: hideModal
 	};
 }( window, document ) );

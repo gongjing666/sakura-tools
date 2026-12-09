@@ -301,14 +301,12 @@ export default function App( { boot } ) {
 			setSelected( [] );
 			setNotice( {
 				tone: answer.tone || 'ok',
-				kicker: notices.kicker,
 				title: 'retry' === action ? notices.retryTitle : notices.dropTitle,
 				message: answer.message || '',
 			} );
 		} catch ( failure ) {
 			setNotice( {
 				tone: 'bad',
-				kicker: notices.kicker,
 				title: notices.errorTitle,
 				message: failure.message,
 			} );
@@ -338,14 +336,12 @@ export default function App( { boot } ) {
 
 			setNotice( {
 				tone: answer.tone || 'ok',
-				kicker: ( notices.kicker || '' ),
 				title: ( strings.upload || {} ).releasedTitle || '已解除',
 				message: answer.message || '',
 			} );
 		} catch ( failure ) {
 			setNotice( {
 				tone: 'bad',
-				kicker: notices.kicker,
 				title: notices.errorTitle,
 				message: failure.message,
 			} );
@@ -374,14 +370,12 @@ export default function App( { boot } ) {
 
 			setNotice( {
 				tone: answer.tone || 'ok',
-				kicker: notices.kicker,
 				title: ( strings.upload || {} ).retriedTitle || '已重排上传',
 				message: answer.message || '',
 			} );
 		} catch ( failure ) {
 			setNotice( {
 				tone: 'bad',
-				kicker: notices.kicker,
 				title: notices.errorTitle,
 				message: failure.message,
 			} );
@@ -610,7 +604,6 @@ export default function App( { boot } ) {
 			{ dropIds ? (
 				<Dialog
 					tone="bad"
-					kicker={ notices.kicker }
 					title={ dropConfirm.title }
 					message={ dropConfirm.text }
 					confirmLabel={ dropConfirm.confirm }

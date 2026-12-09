@@ -186,7 +186,6 @@ final class Storage_Controller {
 				'values'   => $args,
 				'notice'   => array(
 					'tone'    => 'ok',
-					'kicker'  => 'OBJECT STORAGE / SAVED',
 					'title'   => __( '已保存', 'sakura-imgopt' ),
 					'message' => self::saved_message( $args ),
 				),

@@ -336,7 +336,6 @@ final class Cost_Payload {
 			'close'            => __( '关闭', 'sakura-imgopt' ),
 			'dismiss'          => __( '知道了', 'sakura-imgopt' ),
 			'closeIcon'        => Modal::close_icon(),
-			'mascot'           => Modal::mascot(),
 			'noticeKicker'     => 'COST ESTIMATOR',
 			'noticeTitle'      => __( '估算结果', 'sakura-imgopt' ),
 			'noticeErrorTitle' => __( '估算没有完成', 'sakura-imgopt' ),

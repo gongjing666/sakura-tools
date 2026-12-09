@@ -858,7 +858,6 @@ final class Queue_Payload {
 				'dropTitle'   => __( '已丢弃队列记录', 'sakura-imgopt' ),
 				'errorTitle'  => __( '操作没有完成', 'sakura-imgopt' ),
 				'refreshFail' => __( '自动刷新失败，正在重试。', 'sakura-imgopt' ),
-				'kicker'      => 'DELETE QUEUE',
 			),
 			'dropConfirm'      => array(
 				'title'   => __( '丢弃队列记录', 'sakura-imgopt' ),
@@ -883,7 +882,6 @@ final class Queue_Payload {
 				'closeLabel' => __( '关闭', 'sakura-imgopt' ),
 				'button'     => __( '知道了', 'sakura-imgopt' ),
 				'closeIcon'  => Modal::close_icon(),
-				'mascot'     => Modal::mascot(),
 			),
 		);
 	}

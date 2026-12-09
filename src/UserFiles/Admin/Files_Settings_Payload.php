@@ -175,7 +175,6 @@ final class Files_Settings_Payload {
 		return array(
 			array(
 				'tone'    => 'warn',
-				'kicker'  => 'GET STARTED',
 				'title'   => __( '前台入口尚未启用', 'sakura-imgopt' ),
 				'message' => sprintf(
 					/* translators: 1: active theme name, 2: where the entry would appear. */
@@ -239,7 +238,6 @@ final class Files_Settings_Payload {
 			'close'            => __( '关闭', 'sakura-imgopt' ),
 			'dismiss'          => __( '知道了', 'sakura-imgopt' ),
 			'closeIcon'        => UI\Modal::close_icon(),
-			'mascot'           => UI\Modal::mascot(),
 		);
 	}
 }

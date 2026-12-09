@@ -5,10 +5,11 @@ import { useCardSave, useDraft } from './save.js';
 
 export default function Gate( { card, rest, strings, onSections, onNotice } ) {
 	const data = card.data || {};
-	const [ enabled, setEnabled ] = useDraft( Boolean( data.enabled ), Boolean );
-	const [ bonuses, setBonuses ] = useDraft( Boolean( data.apply_bonuses ), Boolean );
-	const [ mode, setMode ] = useDraft( 'replace' === data.mode ? 'replace' : 'cap', ( value ) => ( 'replace' === value ? 'replace' : 'cap' ) );
+	const [ enabled, setEnabled, enabledDirty ] = useDraft( Boolean( data.enabled ), Boolean );
+	const [ bonuses, setBonuses, bonusesDirty ] = useDraft( Boolean( data.apply_bonuses ), Boolean );
+	const [ mode, setMode, modeDirty ] = useDraft( 'replace' === data.mode ? 'replace' : 'cap', ( value ) => ( 'replace' === value ? 'replace' : 'cap' ) );
 	const [ failure, save, pending ] = useCardSave( { cardId: 'space_gate', rest, strings, onSections, onNotice } );
+	const dirty = enabledDirty || bonusesDirty || modeDirty;
 
 	const submit = ( event ) => {
 		event.preventDefault();
@@ -26,7 +27,7 @@ export default function Gate( { card, rest, strings, onSections, onNotice } ) {
 
 	return (
 		<Card card={ card } titleProps={ cardTitleProps }>
-			<Form label={ card.save } saving={ strings.saving } pending={ pending } failure={ failure } onSubmit={ submit }>
+			<Form label={ card.save } saving={ strings.saving } pending={ pending } failure={ failure } onSubmit={ submit } dirty={ dirty }>
 				<FieldRow label={ strings.gateEnabled }>
 					<Switch
 						label={ strings.gateEnabled }

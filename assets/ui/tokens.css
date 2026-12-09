@@ -190,6 +190,16 @@
 	--g-radius-input: 8px;
 	--g-radius-pill: 999px;
 
+	/* Dialog geometry. 结果提示、确认、表单三种居中弹窗共用这一组值，
+	 * 2026-12-08 起卡片收成 15px 圆角 + 15px 内边距（此前是 26 / 26 26 22）；
+	 * 关闭按钮的尺寸与内缩也放在这里，头部给它的让位由这三项算出，
+	 * 不再手写「padding-right: 30」这种跟着改一次就失效的常数。 */
+	--g-dialog-radius: 15px;
+	--g-dialog-pad: 15px;
+	--g-dialog-close: 34px;
+	--g-dialog-close-inset: 14px;
+	--g-dialog-close-gap: 8px;
+
 	/* Type */
 	--g-font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
 	--g-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;

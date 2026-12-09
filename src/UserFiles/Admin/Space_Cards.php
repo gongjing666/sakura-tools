@@ -285,7 +285,6 @@ final class Space_Cards {
 			'sections' => $sections,
 			'notice'   => array(
 				'tone'    => 'ok',
-				'kicker'  => 'SAVED',
 				'title'   => self::notice_title( $card ),
 				'message' => self::notice_message( $card ),
 			),

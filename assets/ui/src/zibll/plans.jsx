@@ -34,20 +34,21 @@ export default function Plans( { card, rest, strings, look, policy, mediaStrings
 	const points = data.points || {};
 	const compare = data.compare || {};
 	const today = data.today || {};
-	const [ cash, setCash ] = useDraft( data.packages, copyRows );
-	const [ ppkgs, setPpkgs ] = useDraft( data.points_packages, copyRows );
-	const [ icon, setIcon ] = useDraft( String( data.icon || '' ), String );
+	const [ cash, setCash, cashDirty ] = useDraft( data.packages, copyRows );
+	const [ ppkgs, setPpkgs, ppkgsDirty ] = useDraft( data.points_packages, copyRows );
+	const [ icon, setIcon, iconDirty ] = useDraft( String( data.icon || '' ), String );
 	const [ iconOpen, setIconOpen ] = useState( false );
 	const mediaApi = useMemo(
 		() => createMediaApi( { rest: ( rest && rest.media ) || {}, nonce: ( rest && rest.nonce ) || '' } ),
 		[ rest ]
 	);
-	const [ pricing, setPricing ] = useDraft( {
+	const [ pricing, setPricing, pricingDirty ] = useDraft( {
 		points_per_gb: String( points.per_gb ?? '' ),
 		max_gb_per_order: String( points.max_gb ?? '' ),
 		daily_cap_gb: String( points.daily_cap ?? '' ),
 	}, ( value ) => ( { ...value } ) );
 	const [ failure, save, pending ] = useCardSave( { cardId: 'space_plans', rest, strings, onSections, onNotice } );
+	const dirty = cashDirty || ppkgsDirty || iconDirty || pricingDirty;
 
 	const add = ( kind ) => {
 		if ( 'cash' === kind ) {
@@ -143,7 +144,7 @@ export default function Plans( { card, rest, strings, look, policy, mediaStrings
 
 	return (
 		<Card card={ card } titleProps={ cardTitleProps }>
-			<Form label={ card.save } saving={ strings.saving } pending={ pending } failure={ failure } onSubmit={ submit }>
+			<Form label={ card.save } saving={ strings.saving } pending={ pending } failure={ failure } onSubmit={ submit } dirty={ dirty }>
 				<div className="zibll-plans">
 					<div className="zibll-icon-field">
 						<button type="button" className="zibll-icon-pick" onClick={ pickIcon }>

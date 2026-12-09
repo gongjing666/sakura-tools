@@ -12,18 +12,6 @@ const ICON = ( name ) => (
 	<svg className="sufm-icon" aria-hidden="true"><use href={ '#sufm-i-' + name } /></svg>
 );
 
-const MASCOT = (
-	<span className="sufm-dialog-mascot" aria-hidden="true">
-		<svg width="38" height="38" viewBox="0 0 46 46" focusable="false">
-			<circle cx="23" cy="24" r="17" fill="#ffd9e6" />
-			<path d="M9 15c2 2 4 3.2 6.5 3.4C18 11 28 11 30.5 18.4 33 18.2 35 17 37 15c1.4 2.2 1.8 4.6 1.4 7-2.6-.6-4.8-.2-6.6 1.2.7 6.7-4.4 12.4-11.3 12.4S8.9 30.1 9.6 23.4c-1.8-1.4-4-1.8-6.6-1.2-.4-2.4 0-4.8 1.4-7z" fill="#ffb3d1" />
-			<circle cx="18.4" cy="24" r="1.9" fill="#3a2333" /><circle cx="27.6" cy="24" r="1.9" fill="#3a2333" />
-			<path d="M20.4 28.6c1.7 1.5 3.5 1.5 5.2 0" stroke="#3a2333" strokeWidth="1.6" fill="none" strokeLinecap="round" />
-			<circle cx="15.2" cy="27.4" r="2.4" fill="#ff8fb8" opacity=".55" /><circle cx="30.8" cy="27.4" r="2.4" fill="#ff8fb8" opacity=".55" />
-		</svg>
-	</span>
-);
-
 function splitSize( human ) {
 	const text = String( human || '' );
 	const at = text.lastIndexOf( ' ' );
@@ -107,7 +95,6 @@ export function Dialog( {
 			<form method="dialog" className="sufm-dialog-form" onSubmit={ ( event ) => { event.preventDefault(); if ( onConfirm ) { onConfirm(); } } }>
 				{ head || (
 					<header className="sufm-dialog-head">
-						{ MASCOT }
 						<h2 id={ id ? id + '-title' : undefined }>{ title }</h2>
 						<button type="button" className="sufm-icon-btn" aria-label={ strings.close || '关闭' } onClick={ onClose }>{ ICON( 'x' ) }</button>
 					</header>

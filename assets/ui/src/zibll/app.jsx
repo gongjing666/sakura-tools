@@ -47,12 +47,10 @@ export default function App( { boot } ) {
 
 		setNotice( {
 			tone: payload.tone || 'ok',
-			kicker: payload.kicker || '',
 			title: payload.title || '',
 			message: payload.message || '',
 			closeLabel: strings.close || '',
 			closeIcon: strings.closeIcon || '',
-			mascot: strings.mascot || '',
 			button: strings.dismiss || '',
 		} );
 	};

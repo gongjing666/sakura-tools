@@ -8,15 +8,38 @@
 import { useState } from 'react';
 import { Card } from '../shared/ui.jsx';
 import { postAction } from './transport.js';
+import { same } from '../shared/values.js';
+
+/**
+ * The form's editable shape of a stored policy.
+ *
+ * Inputs hand back strings, while the server stores integers and the enabled
+ * flag as a boolean; comparing the two raw shapes would call an untouched
+ * card dirty after the first keystroke.
+ *
+ * @param {Object} policy Stored policy.
+ * @return {Object} Normalised copy.
+ */
+function editable( policy ) {
+	const next = {};
+
+	Object.entries( policy || {} ).forEach( ( [ key, value ] ) => {
+		next[ key ] = 'enabled' === key ? ( value ? 1 : 0 ) : String( value ?? '' );
+	} );
+
+	return next;
+}
 
 export default function DispatchCard( { dispatch, strings, rest, onSaved } ) {
 	const labels = ( strings && strings.dispatch ) || {};
 	const copy = labels.status || {};
 	const fields = Array.isArray( labels.fields ) ? labels.fields : [];
-	const [ form, setForm ] = useState( dispatch && dispatch.policy ? dispatch.policy : {} );
+	const policy = ( dispatch && dispatch.policy ) || {};
+	const [ form, setForm ] = useState( policy );
 	const [ busy, setBusy ] = useState( false );
 	const [ note, setNote ] = useState( '' );
 	const queued = ( dispatch && dispatch.queued ) || {};
+	const dirty = ! same( editable( form ), editable( policy ) );
 
 	const change = ( key, value ) => {
 		setForm( ( current ) => ( { ...current, [ key ]: value } ) );
@@ -32,6 +55,9 @@ export default function DispatchCard( { dispatch, strings, rest, onSaved } ) {
 
 		postAction( rest, 'dispatch', form, strings )
 			.then( ( data ) => {
+				// Replace the draft with what the server stored: a value it
+				// clamped back to the previous one must not leave the card dirty.
+				setForm( ( data && data.policy ) || {} );
 				setNote( labels.saved || '' );
 
 				if ( onSaved ) {
@@ -113,7 +139,7 @@ export default function DispatchCard( { dispatch, strings, rest, onSaved } ) {
 
 			<div className="card__savebar">
 				{ note ? <span className="card-savebar__note">{ note }</span> : null }
-				<button type="button" className="btn btn--primary" disabled={ busy } onClick={ save }>
+				<button type="button" className="btn btn--primary" disabled={ busy || ! dirty } onClick={ save }>
 					{ busy ? labels.saving : labels.save }
 				</button>
 			</div>

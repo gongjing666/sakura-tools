@@ -21,8 +21,8 @@ defined( 'ABSPATH' ) || exit;
  * acknowledge button, or Escape — and none of them write to the database.
  *
  * The node must be echoed inside the page root so the accent tokens reach it.
- * There is no scrim behind the card: it floats in the middle of the viewport
- * while the page underneath stays scrollable and clickable.
+ * The card sits on a thin scrim while open (CSS owns it); the page underneath
+ * stays scrollable — closing never moves the operator.
  */
 final class Modal {
 
@@ -32,7 +32,6 @@ final class Modal {
 	 * @param array<string,mixed> $args {
 	 *     @type string $id          Element id. Generated when omitted.
 	 *     @type string $tone        Deprecated: accepted for compatibility, no longer changes the artwork.
-	 *     @type string $kicker      Small uppercase line above the title.
 	 *     @type string $title       Heading. Required.
 	 *     @type string $message     Body copy. May contain escaped HTML.
 	 *     @type string $body        Extra markup under the copy.
@@ -52,7 +51,6 @@ final class Modal {
 		}
 
 		$id     = isset( $args['id'] ) ? sanitize_key( (string) $args['id'] ) : 'sakura-modal-' . substr( md5( $title ), 0, 8 );
-		$kicker = isset( $args['kicker'] ) ? (string) $args['kicker'] : '';
 		$text   = isset( $args['message'] ) ? (string) $args['message'] : '';
 		$body   = isset( $args['body'] ) ? (string) $args['body'] : '';
 		$size   = isset( $args['size'] ) && 'compact' === $args['size'] ? 'compact' : '';
@@ -92,18 +90,9 @@ final class Modal {
 		echo self::close_icon(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Static SVG.
 		echo '</button>';
 
-		// 2026-11-20：所有提示框统一成「删除确认」那一副样子——左上角小鲸鱼、
-		// 标题在右、正文跟在标题下。tone 因此不再影响外观（保留参数是为了不
-		// 动十几处调用点，图标与色块那套在 V2 里已经删了）。
+		// 2026-12-08：鲸鱼与眉标从卡片上删除，头部只剩标题与说明；tone 仍不
+		// 影响外观（保留参数是为了不动十几处调用点）。
 		echo '<div class="sakura-modal__head">';
-		echo '<span class="sakura-modal__mascot" aria-hidden="true">';
-		echo self::mascot(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Static SVG.
-		echo '</span>';
-		echo '<div class="sakura-modal__copy">';
-
-		if ( '' !== $kicker ) {
-			echo '<p class="sakura-modal__kicker">' . esc_html( $kicker ) . '</p>';
-		}
 
 		echo '<h2 id="' . esc_attr( $title_id ) . '" tabindex="-1" data-sakura-modal-focus>' . esc_html( $title ) . '</h2>';
 
@@ -113,7 +102,7 @@ final class Modal {
 			echo '<p id="' . esc_attr( $desc_id ) . '" hidden></p>';
 		}
 
-		echo '</div></div>';
+		echo '</div>';
 
 		echo $body; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Caller passes escaped markup.
 
@@ -136,21 +125,4 @@ final class Modal {
 		return '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 	}
 
-	/**
-	 * The little whale from the design draft, shared with the JS confirm dialog.
-	 *
-	 * Same paths as `assets/ui/js/ui.js` → `mascotSvg()`; keeping the artwork in
-	 * one shape means the two dialog implementations never drift apart.
-	 *
-	 * @return string SVG markup.
-	 */
-	public static function mascot(): string {
-		return '<svg width="46" height="46" viewBox="0 0 46 46" aria-hidden="true" focusable="false">'
-			. '<circle cx="23" cy="24" r="17" fill="#ffd9e6"/>'
-			. '<path d="M9 15c2 2 4 3.2 6.5 3.4C18 11 28 11 30.5 18.4 33 18.2 35 17 37 15c1.4 2.2 1.8 4.6 1.4 7-2.6-.6-4.8-.2-6.6 1.2.7 6.7-4.4 12.4-11.3 12.4S8.9 30.1 9.6 23.4c-1.8-1.4-4-1.8-6.6-1.2-.4-2.4 0-4.8 1.4-7z" fill="#ffb3d1"/>'
-			. '<circle cx="18.4" cy="24" r="1.9" fill="#3a2333"/><circle cx="27.6" cy="24" r="1.9" fill="#3a2333"/>'
-			. '<path d="M20.4 28.6c1.7 1.5 3.5 1.5 5.2 0" stroke="#3a2333" stroke-width="1.6" fill="none" stroke-linecap="round"/>'
-			. '<circle cx="15.2" cy="27.4" r="2.4" fill="#ff8fb8" opacity=".55"/><circle cx="30.8" cy="27.4" r="2.4" fill="#ff8fb8" opacity=".55"/>'
-			. '</svg>';
-	}
 }

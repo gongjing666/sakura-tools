@@ -165,7 +165,6 @@ final class Storage_Monitoring_Card {
 			'dismiss'      => __( '知道了', 'sakura-imgopt' ),
 			'close'        => __( '关闭', 'sakura-imgopt' ),
 			'closeIcon'    => Modal::close_icon(),
-			'mascot'       => Modal::mascot(),
 			'failed'       => __( '设置未保存，请稍后重试。', 'sakura-imgopt' ),
 			/* translators: %d: HTTP status code returned by the REST endpoint. */
 			'failedStatus' => __( '服务器返回 %d，请稍后重试。', 'sakura-imgopt' ),
@@ -173,32 +172,26 @@ final class Storage_Monitoring_Card {
 			'notices'      => array(
 				'saved'         => array(
 					'tone'   => 'ok',
-					'kicker' => 'MONITORING / SAVED',
 					'title'  => __( '告警设置已保存', 'sakura-imgopt' ),
 				),
 				'saved_dropped' => array(
 					'tone'   => 'warn',
-					'kicker' => 'MONITORING / SAVED',
 					'title'  => __( '已保存，但地址被清空', 'sakura-imgopt' ),
 				),
 				'test_ok'       => array(
 					'tone'   => 'ok',
-					'kicker' => 'MONITORING / TEST',
 					'title'  => __( '测试告警已发送', 'sakura-imgopt' ),
 				),
 				'test_bad'      => array(
 					'tone'   => 'bad',
-					'kicker' => 'MONITORING / TEST',
 					'title'  => __( '测试告警没发出去', 'sakura-imgopt' ),
 				),
 				'rotated'       => array(
 					'tone'   => 'ok',
-					'kicker' => 'PROMETHEUS / ROTATED',
 					'title'  => __( '令牌已轮换', 'sakura-imgopt' ),
 				),
 				'failed'        => array(
 					'tone'   => 'bad',
-					'kicker' => 'MONITORING / ERROR',
 					'title'  => __( '操作没有完成', 'sakura-imgopt' ),
 				),
 			),

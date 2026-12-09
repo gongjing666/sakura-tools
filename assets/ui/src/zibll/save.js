@@ -1,5 +1,6 @@
 import { useActionState, useState } from 'react';
 import { post } from '../shared/transport.js';
+import { same } from '../shared/values.js';
 
 /**
  * One REST save per card.
@@ -33,9 +34,14 @@ export function useCardSave( { cardId, rest, strings, onSections, onNotice } ) {
  * The reset is compared during render (React's documented "adjust state when
  * props change"); the page contract forbids syncing drafts from props in an
  * effect, and a remount would drop the focus target.
+ *
+ * Returns the draft, its setter and whether it differs from the server value.
+ * The save bar uses that third value: an untouched card must not look
+ * actionable (03-后台UI / 12-React代码规范 §5).
  */
 export function useDraft( source, make ) {
 	const key = JSON.stringify( source );
+	const baseline = make( source );
 	const [ state, setState ] = useState( () => ( { key, value: make( source ) } ) );
 
 	const setValue = ( next ) => setState( ( current ) => ( {
@@ -44,11 +50,10 @@ export function useDraft( source, make ) {
 	} ) );
 
 	if ( state.key !== key ) {
-		const value = make( source );
-		setState( { key, value } );
+		setState( { key, value: baseline } );
 
-		return [ value, ( next ) => setState( { key, value: typeof next === 'function' ? next( value ) : next } ) ];
+		return [ baseline, ( next ) => setState( { key, value: typeof next === 'function' ? next( baseline ) : next } ), false ];
 	}
 
-	return [ state.value, setValue ];
+	return [ state.value, setValue, ! same( state.value, baseline ) ];
 }

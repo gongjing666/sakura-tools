@@ -359,7 +359,6 @@ final class Rules_Payload {
 					'confirmBody'  => __( '保存会立即发布新的概率快照，前台下一次抽奖就按新配置执行。', 'sakura-imgopt' ),
 					'closeLabel'   => __( '关闭', 'sakura-imgopt' ),
 					'closeIcon'    => Modal::close_icon(),
-					'mascot'       => Modal::mascot(),
 					'button'       => __( '知道了', 'sakura-imgopt' ),
 				) + Datetime_Strings::window(),
 			'rest'    => $rest,

@@ -25,13 +25,12 @@ export default function App( { boot } ) {
 	const [ notice, setNotice ] = useState( null );
 	const [ error, setError ] = useState( '' );
 
-	// Every page hands over { tone, kicker, title, message }; the icon, the close
+	// Every page hands over { tone, title, message }; the close glyph, the close
 	// label and the dismiss label only exist in strings, so merge them once here
 	// instead of repeating the same four fields in four payloads.
 	const showNotice = ( next ) =>
 		setNotice( {
 			closeIcon: payload.strings.closeIcon,
-			mascot: payload.strings.mascot,
 			closeLabel: payload.strings.close,
 			button: payload.strings.dismiss,
 			...next,

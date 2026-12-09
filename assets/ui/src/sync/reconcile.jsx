@@ -928,7 +928,6 @@ export default function ReconcileCard( { card, view, rows, rest, data, strings, 
 			{ dialog ? (
 				<Dialog
 					tone={ dialog.tone || 'warn' }
-					kicker={ ui.dialogKicker || 'RECONCILIATION' }
 					title={ dialog.title }
 					message={ dialog.message }
 					items={ dialog.items }

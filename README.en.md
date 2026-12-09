@@ -6,7 +6,7 @@
 
 Image compression · Thumbnail control · S3 object storage · Sync index · User file space
 
-[![Version](https://img.shields.io/badge/version-1.31.1-e85d8b?style=flat-square)](https://github.com/gongjing666/sakura-tools/releases/latest)
+[![Version](https://img.shields.io/badge/version-1.33.1-e85d8b?style=flat-square)](https://github.com/gongjing666/sakura-tools/releases/latest)
 [![PHPUnit](https://img.shields.io/badge/PHPUnit-10.5-4c1?style=flat-square)](https://github.com/gongjing666/sakura-tools/actions/workflows/tests.yml)
 [![PHPStan](https://img.shields.io/badge/PHPStan-level%205-4c1?style=flat-square)](https://github.com/gongjing666/sakura-tools/actions/workflows/phpstan.yml)
 ![WordPress](https://img.shields.io/badge/WordPress-6.4%2B-21759b?style=flat-square&logo=wordpress&logoColor=white)
@@ -39,13 +39,11 @@ So you can run image compression alone without cloud storage, or use the file sp
 - run the Zibll theme and want to hand contributors a file space with quotas and deletion review;
 - maintain a plugin long-term and want code-structure docs, static analysis and a test harness.
 
-## Recent changes
+## Release notes
 
-- **1.31.1** — Fixed the layout of the sanction dialog under *File space → Users & review*. The "suggested next step" line was rendered as a field hint with no horizontal padding, so it sat flush against the dialog's left edge, 26px away from the selects above it; it is now a dialog-level note (caption plus body) sharing the fields' gutter. The typed-confirmation input for permanent bans was also 4px left of the fields; both are aligned now. Copy key split so the note no longer repeats its own prefix. Rendering and copy only — no data, route or hook changes.
-- **1.31.0** — Admin list capability and file-space navigation rework: server-side sorting across image stats, the sync reconciliation table and the delete queue; configurable retry policy (attempts, first delay, ceiling) for batch dispatch; the media-library "user folder" view sorts by recent additions or pending requests with time-window filters. *File space → Review & execute* became *Users & review* (`t=review`); cards reflowed to full width and the user-capacity card became "User management" with the sanction entry point. React sources moved to `assets/ui/src/files-review/`. Multipart uploads verify parts per provider ETag capability; attachments show "pending recheck" after a bucket switch.
-- **1.29.0** — All 16 admin screens moved their content area to React islands. Top bar, tab strip, page head and first paint stay in PHP; the content area mounts from `*_Payload` plus a bootstrap JSON. Old PHP views and `assets/ui/js/pages/*.js` are only a fallback when the bundle is unreadable. No new tables, no option-key or hook-semantics changes; no manual migration on upgrade.
+Release notes, downloadable packages and the per-version changelog are maintained on [GitHub Releases](https://github.com/gongjing666/sakura-tools/releases). This README no longer duplicates the changelog so the project page stays compact.
 
-[Full changelog](readme.txt) · [All releases](https://github.com/gongjing666/sakura-tools/releases)
+The plugin's `readme.txt` keeps the per-release changelog for the WordPress updater.
 
 ## Features
 

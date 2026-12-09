@@ -25,12 +25,13 @@ export default function IgnoredCard( { card, data, strings, rest, frozen, onRefr
 		setDraft( incoming );
 	}
 
+	const dirty = draft !== incoming;
+
 	const noticeFor = ( base, message ) => ( {
 		...base,
 		message: message || base.message,
 		closeLabel: strings.close,
 		closeIcon: strings.closeIcon,
-		mascot: strings.mascot,
 		button: strings.dismiss,
 	} );
 
@@ -44,7 +45,16 @@ export default function IgnoredCard( { card, data, strings, rest, frozen, onRefr
 		setBusy( true );
 
 		post( rest, 'ignored', { raw: draft }, strings )
-			.then( () => onRefresh() )
+			.then( ( result ) => {
+				// The handler returns the canonical text it stored. Seeding the
+				// draft from it makes the card clean again even when the server
+				// trimmed or reordered lines back to the previous value.
+				if ( result && 'string' === typeof result.note ) {
+					setDraft( result.note );
+				}
+
+				return onRefresh();
+			} )
 			.then( () => setNotice( noticeFor( strings.savedNotice ) ) )
 			.catch( ( error ) => {
 				setNotice( noticeFor( strings.failedNotice, errorText( error, strings.failedNotice.message ) ) );
@@ -83,7 +93,7 @@ export default function IgnoredCard( { card, data, strings, rest, frozen, onRefr
 					</p>
 				</div>
 				<div className="card__savebar">
-					<button type="submit" className="btn btn--primary" ref={ saveRef } disabled={ frozen || busy }>
+					<button type="submit" className="btn btn--primary" ref={ saveRef } disabled={ frozen || busy || ! dirty }>
 						{ copy.ignoredSave || '保存规则' }
 					</button>
 				</div>

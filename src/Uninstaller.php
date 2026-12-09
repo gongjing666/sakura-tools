@@ -295,6 +295,7 @@ final class Uninstaller {
 		delete_option( 'sufm_settings' );
 		delete_option( 'sufm_space_settings' );
 		delete_option( 'sufm_schema_version' );
+		delete_option( 'sufm_notification_sender' );
 		delete_option( 'sufm_backfill_pending' );
 		delete_option( 'sufm_folder_counts_after' );
 		delete_option( 'sufm_folder_sweep_cursor' );

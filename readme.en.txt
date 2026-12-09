@@ -4,7 +4,7 @@ Tags: image optimization, webp, avif, imagick, media library
 Requires at least: 6.4
 Tested up to: 7.1.5
 Requires PHP: 8.2
-Stable tag: 1.31.4
+Stable tag: 1.33.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -83,6 +83,16 @@ The plugin does not intercept that redirect today. When a real need for both dir
 The plugin's screens are in Chinese at present. An English localisation is not shipped yet; the admin UI is rendered from server-side strings, so an English release is possible once a translation is contributed.
 
 == Changelog ==
+
+= 1.33.1 =
+
+* Unified: the three dialog implementations (PHP `Modal`, React `Prompt` / `Dialog`, native `confirm()`) now share one header — the mascot and uppercase kicker are removed, the title is centred on the card axis, and card radius/inset are 15px via new `--g-dialog-*` tokens. The scrim, Esc, focus return and Tab cycling are unchanged. The file cabinet's rename / new folder / move / delete dialogs lose the pink mascot as well.
+* Fixed: save bars are disabled again until something changes — object storage (connection, upload advanced, sync ignore list, queue dispatch), the seven Zibll cards, performance and thumbnail scene fields compare the draft against the server value with a shared `same()`; after a successful save the draft is re-seeded from the response, so clamped or normalised values also return to the disabled state.
+* Fixed: thumbnail scene fields wrote to the wrong path (`draft.thumb.thumb` instead of `draft.scenes.*`), which made every scene appear empty after saving.
+* Fixed: the "Users & review" tab had no active item — the legacy `files-queue` page id maps to the `review` tab now; a page-contract test asserts exactly one active tab per page.
+* Fixed: in-app notifications showed `0` as the sender when deletion ran from cron (`send_user` defaulted to user 0). Messages now set `send_user='admin'`, which Zibll renders as "系统消息"; delivered rows linked from the plugin outbox are backfilled once.
+* Database: no table changes; one new option `sufm_notification_sender` (backfill marker) is removed by the uninstaller. No manual migration.
+* Scope: dialog chrome, save bars, thumbnail fields, review tab and notification sender; no option-key, REST-route or hook-semantics changes. Tests: 1242 / 6347 assertions / 5 skipped.
 
 = 1.31.1 =
 

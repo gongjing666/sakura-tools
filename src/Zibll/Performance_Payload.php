@@ -284,7 +284,6 @@ final class Performance_Payload {
 	public static function saved_notice(): array {
 		return array(
 			'tone'    => 'ok',
-			'kicker'  => 'LICENSE / SAVED',
 			'title'   => __( '设置已保存', 'sakura-imgopt' ),
 			'message' => __( '授权缓存设置已保存，状态卡已同步更新。', 'sakura-imgopt' ),
 		);
@@ -298,7 +297,6 @@ final class Performance_Payload {
 	public static function failed_notice(): array {
 		return array(
 			'tone'    => 'bad',
-			'kicker'  => 'LICENSE / ERROR',
 			'title'   => __( '设置未保存', 'sakura-imgopt' ),
 			'message' => __( '保存失败，请稍后重试。', 'sakura-imgopt' ),
 		);
@@ -332,7 +330,6 @@ final class Performance_Payload {
 			'close'        => __( '关闭', 'sakura-imgopt' ),
 			'dismiss'      => __( '知道了', 'sakura-imgopt' ),
 			'closeIcon'    => Modal::close_icon(),
-			'mascot'       => Modal::mascot(),
 			'savedNotice'  => self::saved_notice(),
 			'failedNotice' => self::failed_notice(),
 		);

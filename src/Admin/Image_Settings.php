@@ -380,7 +380,6 @@ final class Image_Settings {
 		if ( 0 === $adjusted ) {
 			return array(
 				'tone'    => 'ok',
-				'kicker'  => 'SETTINGS / SAVED',
 				'title'   => __( '设置已保存', 'sakura-imgopt' ),
 				'message' => __( '这一张卡的设置已经写入，页面其它卡片不受影响。', 'sakura-imgopt' ),
 			);
@@ -388,7 +387,6 @@ final class Image_Settings {
 
 		return array(
 			'tone'    => 'warn',
-			'kicker'  => 'SETTINGS / CHECK',
 			'title'   => __( '已保存，部分数值按规则调整', 'sakura-imgopt' ),
 			/* translators: %d: number of adjusted fields. */
 			'message' => sprintf( __( '有 %d 项超出允许范围或格式不符，已按最近的合法值写入。', 'sakura-imgopt' ), $adjusted ),

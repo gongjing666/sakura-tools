@@ -236,7 +236,6 @@ final class Pools_Payload {
 			'cardTypeVip'  => __( 'VIP 兑换卡', 'sakura-imgopt' ),
 			'closeLabel'   => __( '关闭', 'sakura-imgopt' ),
 			'closeIcon'    => Modal::close_icon(),
-			'mascot'       => Modal::mascot(),
 			'button'       => __( '知道了', 'sakura-imgopt' ),
 		);
 	}

@@ -10,6 +10,7 @@ declare( strict_types=1 );
 namespace Nboke\UserFiles\Services;
 
 use Nboke\UserFiles\Repositories\Notifications;
+use Nboke\UserFiles\Schema;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -18,6 +19,11 @@ defined( 'ABSPATH' ) || exit;
  * cannot be written, and the domain transition is never rolled back for it.
  */
 final class Notifier {
+
+	/**
+	 * Option guarding the one-time sender-label repair.
+	 */
+	public const SENDER_OPTION = 'sufm_notification_sender';
 
 	/**
 	 * Outbox.
@@ -264,6 +270,11 @@ final class Notifier {
 			array( $class, $method ),
 			array(
 				'receive_user' => $owner,
+				// Zibll reads a message sender as a user id, except for the literal
+				// "admin", which it renders as "系统消息". Leaving it out made a
+				// cron-delivered message inherit user 0 and print a bare "0" under
+				// the title (review messages inherited the reviewer's name instead).
+				'send_user'    => 'admin',
 				'type'         => 'system',
 				'title'        => '' !== $title ? $title : self::title( $status ),
 				'content'      => '' !== $body ? $body : self::body( $status, $summary ),
@@ -277,5 +288,39 @@ final class Notifier {
 		}
 
 		return is_numeric( $message_id ) ? (int) $message_id : 0;
+	}
+
+	/**
+	 * Point already-delivered notifications at the theme's system sender.
+	 *
+	 * Rows written before `send_user = 'admin'` carry 0 (cron) or the reviewer's
+	 * id, so the theme prints "0" or a personal name under the title. Only rows
+	 * linked from our own outbox are touched; other plugins' messages are not
+	 * rewritten. Version-gated so the join runs once per site.
+	 *
+	 * @return void
+	 */
+	public static function upgrade_senders(): void {
+		if ( '1' === (string) get_option( self::SENDER_OPTION, '' ) ) {
+			return;
+		}
+
+		global $wpdb;
+
+		$messages = $wpdb->prefix . 'zib_message';
+
+		if ( $messages !== $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $messages ) ) ) ) {
+			update_option( self::SENDER_OPTION, '1', false );
+
+			return;
+		}
+
+		$outbox = Schema::table( 'notifications' );
+
+		$wpdb->query(
+			"UPDATE {$messages} AS m INNER JOIN {$outbox} AS n ON n.theme_message_id = m.id SET m.send_user = 'admin' WHERE n.theme_message_id > 0 AND m.send_user <> 'admin'" // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Both table names come from the schema/prefix.
+		);
+
+		update_option( self::SENDER_OPTION, '1', false );
 	}
 }

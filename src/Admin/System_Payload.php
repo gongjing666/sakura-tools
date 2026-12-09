@@ -197,11 +197,9 @@ final class System_Payload {
 				'dismiss'      => __( '知道了', 'sakura-imgopt' ),
 				'saving'       => __( '保存中…', 'sakura-imgopt' ),
 				'closeIcon'    => Modal::close_icon(),
-				'mascot'       => Modal::mascot(),
 				'savedNotice'  => self::saved_notice(),
 				'failedNotice' => array(
 					'tone'    => 'bad',
-					'kicker'  => 'SETTINGS / ERROR',
 					'title'   => __( '设置未保存', 'sakura-imgopt' ),
 					'message' => __( '保存失败，请稍后重试。', 'sakura-imgopt' ),
 				),
@@ -282,12 +280,11 @@ final class System_Payload {
 	 * Shared by the bootstrap payload and the REST response so the island never
 	 * has to guess whether a save succeeded.
 	 *
-	 * @return array{tone:string,kicker:string,title:string,message:string}
+	 * @return array{tone:string,title:string,message:string}
 	 */
 	public static function saved_notice(): array {
 		return array(
 			'tone'    => 'ok',
-			'kicker'  => 'SETTINGS / SAVED',
 			'title'   => __( '设置已保存', 'sakura-imgopt' ),
 			'message' => __( '页面宽度、间隔与卡片样式已应用到所有插件页面。', 'sakura-imgopt' ),
 		);

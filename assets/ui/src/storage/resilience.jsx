@@ -10,6 +10,7 @@
  */
 import { useState } from 'react';
 import { Card } from '../shared/ui.jsx';
+import { same } from '../shared/values.js';
 
 /**
  * Card.
@@ -18,17 +19,29 @@ import { Card } from '../shared/ui.jsx';
  * @param {Object}   props.card   Card descriptor from the payload.
  * @param {Function} props.onSave Save handler.
  * @param {boolean}  props.saving Whether this card is saving.
+ * @param {number}   props.savedTick Bumped after a successful save.
  * @return {JSX.Element} Card.
  */
-export default function ResilienceCard( { card, onSave, saving } ) {
+export default function ResilienceCard( { card, onSave, saving, savedTick = 0 } ) {
 	const fields = card.fields || [];
 
-	const initial = {};
+	const baseline = {};
 	fields.forEach( ( field ) => {
-		initial[ field.name ] = String( field.value ?? '' );
+		baseline[ field.name ] = String( field.value ?? '' );
 	} );
 
-	const [ draft, setDraft ] = useState( initial );
+	const [ draft, setDraft ] = useState( baseline );
+	const [ seenTick, setSeenTick ] = useState( savedTick );
+
+	// A successful save re-seeds the draft from the stored values: a number the
+	// server clamped back to the previous one would otherwise leave the card
+	// dirty forever. Bumping the tick only on success keeps unsaved edits safe.
+	if ( savedTick !== seenTick ) {
+		setSeenTick( savedTick );
+		setDraft( baseline );
+	}
+
+	const dirty = ! same( draft, baseline );
 
 	const set = ( name, value ) =>
 		setDraft( ( current ) => ( { ...current, [ name ]: value } ) );
@@ -93,7 +106,7 @@ export default function ResilienceCard( { card, onSave, saving } ) {
 					<button
 						type="submit"
 						className="btn btn--primary"
-						disabled={ saving }
+						disabled={ saving || ! dirty }
 						aria-busy={ saving ? 'true' : undefined }
 					>
 						{ saving ? '保存中…' : ( card.save || '保存设置' ) }

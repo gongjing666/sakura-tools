@@ -238,7 +238,7 @@ export default function MonitoringCard( { section, rest, nonce, onSaved } ) {
 	};
 
 	/**
-	 * Show the shared prompt. Title and kicker are the card's; the message is
+	 * Show the shared prompt. The title is the card's; the message is
 	 * always the server's, so the copy matches what actually happened.
 	 *
 	 * @param {Object} meta    Notice metadata from the payload.
@@ -246,12 +246,10 @@ export default function MonitoringCard( { section, rest, nonce, onSaved } ) {
 	 */
 	const showNotice = ( meta, message ) => {
 		setNotice( {
-			kicker: meta.kicker,
 			title: meta.title,
 			message: message || '',
 			closeLabel: strings.close,
 			closeIcon: strings.closeIcon,
-			mascot: strings.mascot,
 			button: strings.dismiss,
 		} );
 	};

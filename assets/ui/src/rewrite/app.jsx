@@ -56,7 +56,7 @@ export default function App( { boot } ) {
 		};
 	}, [] );
 
-	// One prompt shape for every result; the kicker and titles come from the
+	// One prompt shape for every result; the titles come from the
 	// payload, so the island never invents copy.
 	const notify = ( message, tone = 'ok' ) => {
 		if ( ! alive.current || ! message ) {
@@ -65,12 +65,10 @@ export default function App( { boot } ) {
 
 		setNotice( {
 			tone,
-			kicker: strings.noticeKicker,
 			title: 'bad' === tone ? strings.noticeErrorTitle : strings.noticeTitle,
 			message,
 			closeLabel: strings.close,
 			closeIcon: strings.closeIcon,
-			mascot: strings.mascot,
 			button: strings.dismiss,
 		} );
 	};
@@ -438,7 +436,6 @@ export default function App( { boot } ) {
 			{ dialog ? (
 				<Dialog
 					tone={ dialog.tone || 'info' }
-					kicker={ strings.noticeKicker }
 					title={ dialog.title }
 					message={ dialog.message }
 					confirmLabel={ dialog.confirmLabel }

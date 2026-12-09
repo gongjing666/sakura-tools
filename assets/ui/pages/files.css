@@ -1385,7 +1385,7 @@
 	grid-template-columns: repeat(2, minmax(0, 1fr));
 	gap: 14px 18px;
 	margin: 0;
-	padding: 0 26px 6px;
+	padding: 0 var(--g-dialog-pad) 6px;
 }
 
 .sakura-admin .sanction-form .field__hint {
@@ -1399,7 +1399,7 @@
  * carries no horizontal padding, so the sentence sat flush against the card's
  * left edge and read as an orphan line between the selects and the buttons.
  * It belongs to the .dialog__note slot (03 篇 §5.2「标题 → 结论 → 清单 →
- * 粉底说明 → 按钮」), which brings its own 26px gutter — the same gutter as
+ * 粉底说明 → 按钮」), which brings its own 15px gutter — the same gutter as
  * .dialog__body and .sanction-form, so the note lines up with the fields it
  * annotates. Its label is a caption, not a heading: same ink, size and
  * letter-spacing carry the hierarchy. */
@@ -1422,16 +1422,16 @@
 	line-height: 1.65;
 }
 
-/* The typed-name gate inside this dialog sits on the same 26px gutter as the
+/* The typed-name gate inside this dialog sits on the same 15px gutter as the
  * fields, the note and the action row.
  *
- * .dialog__gate pads 22px because the shared confirm() puts it under
- * .dialog__body's own 26px. This dialog's gate is a sibling of the form grid,
+ * .dialog__gate pads 11px because the shared confirm() puts it under
+ * .dialog__body's own 15px. This dialog's gate is a sibling of the form grid,
  * not a child of the body, so it inherited the padding without the outer
  * gutter and its input hung 4px left of every field above it. Scoped to the
  * sanction dialog on purpose — confirm()'s geometry is not being changed. */
 .sakura-admin .sakura-dialog .sanction-form ~ .dialog__gate {
-	padding-inline: 26px;
+	padding-inline: var(--g-dialog-pad);
 }
 
 .sakura-admin .sanction-form .field__control select,
@@ -1450,17 +1450,17 @@
 
 	.sakura-admin .sanction-form {
 		grid-template-columns: minmax(0, 1fr);
-		padding-inline: 18px;
+		padding-inline: calc(var(--g-dialog-pad) - 4px);
 	}
 
-	/* The form drops to an 18px gutter here; the note follows it or it would
-	 * hang 8px outside the fields it is talking about. */
+	/* The form drops to an 11px gutter here; the note follows it or it would
+	 * hang 4px outside the fields it is talking about. */
 	.sakura-admin .sanction-suggest {
-		margin-inline: 18px;
+		margin-inline: calc(var(--g-dialog-pad) - 4px);
 	}
 
 	.sakura-admin .sakura-dialog .sanction-form ~ .dialog__gate {
-		padding-inline: 18px;
+		padding-inline: calc(var(--g-dialog-pad) - 4px);
 	}
 }
 

@@ -1682,15 +1682,16 @@
 }
 
 /* confirm() 的确认框。样式取自视觉稿的 .modal / .modal__card
- * （docs/设计稿/s3-sync-center-sakura.html）：26px 圆角、右上角樱雾、暖色遮罩 +
- * 轻微背景虚化。遮罩用 backdrop 而不是额外一层 div，原生 <dialog> 自己就会
- * 吃掉外部的点击，所以不需要再补关掉逻辑。 */
+ * （docs/设计稿/s3-sync-center-sakura.html）：右上角樱雾、暖色遮罩 + 轻微背景
+ * 虚化；圆角走 --g-dialog-radius（2026-12-08 起 15px，与结果提示弹窗同一套）。
+ * 遮罩用 backdrop 而不是额外一层 div，原生 <dialog> 自己就会吃掉外部的点击，
+ * 所以不需要再补关掉逻辑。 */
 .sakura-admin dialog {
 	width: min(540px, calc(100vw - 32px));
 	margin: auto;
 	padding: 0;
 	border: 0;
-	border-radius: 26px;
+	border-radius: var(--g-dialog-radius);
 	background:
 		radial-gradient(420px 220px at 88% -10%, rgba(255, 226, 240, .9), transparent 70%),
 		#fff;
@@ -1752,21 +1753,7 @@
 }
 
 .sakura-admin .dialog__body {
-	padding: 26px 26px 6px;
-}
-
-/* 带吉祥物的对话框：头像在左，标题与说明在右。 */
-.sakura-admin dialog[data-mascot] .dialog__body {
-	display: flex;
-	align-items: flex-start;
-	gap: 14px;
-	padding-right: 34px;
-}
-
-.sakura-admin .dialog__mascot {
-	flex: none;
-	margin-top: 2px;
-	line-height: 0;
+	padding: var(--g-dialog-pad) var(--g-dialog-pad) 6px;
 }
 
 .sakura-admin .dialog__text {
@@ -1793,7 +1780,7 @@
 /* Risk list and the typed-name gate inside confirm(). */
 /* 后果清单按视觉稿的 .filelist 做成一块淡粉便签，虚线分隔。 */
 .sakura-admin .dialog__list {
-	margin: 16px 26px 0;
+	margin: 16px var(--g-dialog-pad) 0;
 	padding: 10px 14px;
 	border: 0;
 	border-radius: 16px;
@@ -1844,7 +1831,7 @@
 
 /* 视觉稿的 .warning：正文之下的粉底说明块。 */
 .sakura-admin .dialog__note {
-	margin: 14px 26px 0;
+	margin: 14px var(--g-dialog-pad) 0;
 	padding: 11px 14px;
 	border-radius: 14px;
 	background: rgba(231, 90, 139, .08);
@@ -1855,7 +1842,9 @@
 }
 
 .sakura-admin .dialog__gate {
-	padding: 0 22px 4px;
+	/* 挂在 form 这一层（.dialog__body 之外），所以自己带左右内边距；
+	 * 比卡片内边距少 4px，是视觉稿里那段输入框与说明块的对齐补偿。 */
+	padding: 0 calc(var(--g-dialog-pad) - 4px) 4px;
 }
 
 .sakura-admin .dialog__gate-label {
@@ -1890,7 +1879,7 @@
 	align-items: center;
 	justify-content: flex-end;
 	gap: 10px;
-	padding: 18px 26px 22px;
+	padding: 12px var(--g-dialog-pad) var(--g-dialog-pad);
 }
 
 /* ============================================================
@@ -1906,13 +1895,15 @@
  * Structure (see UI::modal()):
  *   .sakura-modal > .sakura-modal__card
  *     .sakura-modal__close (X)
- *     .sakura-modal__icon--{ok|bad|warn|info|neutral}
- *     .sakura-modal__kicker / h2 / p / body / .sakura-modal__actions
+ *     .sakura-modal__head > h2 + p
+ *     body / .sakura-modal__actions
  *
- * There is no scrim. The container is a transparent, click-through layer whose
- * only job is centring the card on the viewport; the page behind it stays
- * readable, clickable and scrollable. A dimmed, blurred full-page overlay did
- * no work a prompt needs and cost a full-viewport composite on every open.
+ * The container is a transparent, click-through layer whose only job is
+ * centring the card on the viewport until the prompt opens; the page stays
+ * scrollable throughout. The thin scrim below is painted only while open.
+ *
+ * 2026-12-08：卡片收成 15px 圆角 + 15px 内边距（--g-dialog-radius / -pad），
+ * 左上角的鲸鱼与标题上方的眉标删除，报告型弹窗只剩「标题 + 说明 + 动作」。
  */
 .sakura-admin .sakura-modal {
 	position: fixed;
@@ -1961,15 +1952,16 @@
 }
 
 /* 卡片按视觉稿（docs/设计稿/s3-sync-center-sakura.html 的 .modal__card）：
- * 26px 圆角、右上角一团樱雾、白底、落得很低的投影。 */
+ * 右上角一团樱雾、白底、落得很低的投影；圆角与内边距走 --g-dialog-*，
+ * 与确认框共用一套几何。 */
 .sakura-admin .sakura-modal__card {
 	position: relative;
 	pointer-events: auto;
 	width: min(560px, 100%);
 	max-height: calc(100vh - 2 * var(--g-space-4));
 	overflow-y: auto;
-	padding: 26px 26px 22px;
-	border-radius: 26px;
+	padding: var(--g-dialog-pad);
+	border-radius: var(--g-dialog-radius);
 	background:
 		radial-gradient(420px 220px at 88% -10%, rgba(255, 226, 240, .9), transparent 70%),
 		#fff;
@@ -2003,13 +1995,13 @@
 
 .sakura-admin .sakura-modal__close {
 	position: absolute;
-	top: 14px;
-	right: 14px;
+	top: var(--g-dialog-close-inset);
+	right: var(--g-dialog-close-inset);
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	width: 34px;
-	height: 34px;
+	width: var(--g-dialog-close);
+	height: var(--g-dialog-close);
 	padding: 0;
 	border: 0;
 	border-radius: 50%;
@@ -2027,57 +2019,36 @@
 	color: var(--g-ink);
 }
 
-/* 2026-11-20：提示框统一成「删除确认」那一副样子——小鲸鱼在左，标题与正文
- * 在右；不再有按 tone 换色的方形图标，那套配色已经删掉（`tone` 参数仍被
- * 接受，只是不再影响外观）。 */
-.sakura-admin .sakura-modal__head {
-	display: flex;
-	align-items: flex-start;
-	gap: 14px;
-	padding-right: 30px;
-}
-
-.sakura-admin .sakura-modal__mascot {
-	flex: none;
-	margin-top: 2px;
-	line-height: 0;
-}
-
-.sakura-admin .sakura-modal__copy {
-	flex: 1;
-	min-width: 0;
-}
-
-.sakura-admin .sakura-modal__kicker {
-	margin: 0;
-	color: var(--g-accent);
-	font-size: var(--g-fs-eyebrow);
-	font-weight: 650;
-	letter-spacing: .12em;
-	line-height: 1.4;
-	text-align: left;
-	text-transform: uppercase;
-}
-
+/* 2026-12-09：标题居中，且要居中在卡片中轴上。关闭按钮浮在右上角，所以
+ * 居中参考盒左右各让出同一份宽度（按钮宽 + 内缩 + 间隙 − 卡片内边距 = 41）：
+ * 对称让位不移动中线，长标题也不会压到按钮上；只让右侧会偏左半个让位。
+ * 说明段在标题下方、按钮之外，保持满宽左对齐。 */
 .sakura-admin .sakura-modal__card h2 {
-	margin: var(--g-space-1) 0 var(--g-space-2);
+	margin: 0 0 var(--g-space-2);
+	padding-inline: calc(var(--g-dialog-close) + var(--g-dialog-close-inset) + var(--g-dialog-close-gap) - var(--g-dialog-pad));
 	font-size: 20px;
 	font-weight: 800;
 	letter-spacing: -.01em;
 	text-align: center;
 }
 
-.sakura-admin .sakura-modal__kicker + h2 {
-	margin-top: var(--g-space-2);
+.sakura-admin .sakura-modal__head p {
+	margin: 0;
+	color: var(--g-ink);
+	font-size: var(--g-fs-body);
+	line-height: var(--g-lh-body);
 }
 
-.sakura-admin .sakura-modal__card > p:not(.sakura-modal__kicker) {
+/* 调用方直接塞进卡片正文的段落（UI::modal() 的 `body`）：那是补充说明，
+ * 比头部说明浅一档；同样不设行宽上限——中文在这张卡里排到 23 字就折行，
+ * 右侧会空出一大块。 */
+.sakura-admin .sakura-modal__card > p {
 	margin: 0;
 	color: var(--g-muted);
 	font-size: var(--g-fs-body);
-	line-height: 1.65;
-	/* No measure cap: with the head centred, a 46ch paragraph left an empty
-	 * gutter on the right that read as a layout mistake. */
+	line-height: var(--g-lh-body);
+	/* 不设行宽上限：中文在这张卡里排到二十来字就折行，再压 46ch 只会在
+	 * 右侧留一道空槽，看起来比满行更像排版错误。 */
 	max-width: none;
 }
 
@@ -3628,9 +3599,9 @@ html.sakura-media-open {
  * a Dialog puts a plain <p> right after the list and the two touched (measured
  * gap 0). 14px is the same beat .dialog__note and .dialog__list use above, so
  * the card keeps one rhythm instead of gaining a new number. */
-/* The paragraph needs its element named: the card's generic `> p:not(...)`
- * rule zeroes every direct paragraph and outranks a `+ *` selector, so the
- * universal version above silently lost. */
+/* The paragraph needs its element named: the card's generic `> p` rule zeroes
+ * every direct paragraph and outranks a `+ *` selector, so the universal
+ * version above silently lost. */
 .sakura-admin .sakura-modal__card > .dialog__list + p {
 	margin-top: var(--g-space-3);
 }

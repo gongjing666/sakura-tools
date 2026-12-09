@@ -312,7 +312,6 @@ function RecordsPage( { card, rest, strings } ) {
 					tone={ 'cancelled' === pending.status ? 'bad' : 'info' }
 					title={ 'cancelled' === pending.status ? strings.cancelAction : strings.grant }
 					message={ strings.confirmBody }
-					mascot={ strings.mascot }
 					confirmLabel={ strings.confirm }
 					cancelLabel={ strings.cancel }
 					confirmVariant={ 'cancelled' === pending.status ? 'danger' : 'primary' }

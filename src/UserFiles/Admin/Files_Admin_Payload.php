@@ -41,6 +41,7 @@ final class Files_Admin_Payload {
 	 */
 	public function build( string $page ): array {
 		$page = in_array( $page, self::PAGES, true ) ? $page : 'files-queue';
+		$tab  = $this->tab( $page );
 		$args = $this->page_args( $page );
 		$data    = ( new Page() )->page_data( $page );
 		$strings = isset( $data['strings'] ) && is_array( $data['strings'] ) ? $data['strings'] : array();
@@ -110,13 +111,12 @@ final class Files_Admin_Payload {
 		$strings['prevPage'] = __( '上一页', 'sakura-imgopt' );
 		$strings['nextPage'] = __( '下一页', 'sakura-imgopt' );
 		$strings['closeIcon'] = UI\Modal::close_icon();
-		$strings['mascot'] = UI\Modal::mascot();
 
 		return array(
 			'version' => defined( 'SAKURA_TOOLS_VERSION' ) ? (string) SAKURA_TOOLS_VERSION : '0',
 			'page'    => $args,
 			'head'    => UI\Page::head_data( $args ),
-			'chrome'  => Shell::header_data( 'files', substr( $page, 6 ) ),
+			'chrome'  => Shell::header_data( 'files', $tab ),
 			'cards'   => $this->cards( $page ),
 			'strings' => $strings,
 			'rest'    => Payload_Contract::rest_for( rest_url( 'sufm/v1/' ), $page ),
@@ -133,6 +133,21 @@ final class Files_Admin_Payload {
 				) : array(),
 			),
 		);
+	}
+
+	/**
+	 * Tab id of a page served by this class.
+	 *
+	 * `files-queue` is the established page id of the review tab
+	 * (Route::page_id() keeps it for the asset whitelist), so its suffix is
+	 * "queue" and not the tab id. Deriving the tab from the page id string
+	 * left the tab strip with no active item on 用户与审核.
+	 *
+	 * @param string $page Page id.
+	 * @return string
+	 */
+	private function tab( string $page ): string {
+		return 'files-queue' === $page ? 'review' : substr( $page, 6 );
 	}
 
 	/**
@@ -176,7 +191,7 @@ final class Files_Admin_Payload {
 		return array(
 			'id'      => $page,
 			'module'  => 'files',
-			'tab'     => substr( $page, 6 ),
+			'tab'     => $this->tab( $page ),
 			'eyebrow' => 'USER FILE SPACE / ' . ( defined( 'SAKURA_TOOLS_VERSION' ) ? SAKURA_TOOLS_VERSION : '' ),
 			'title'   => 'files-queue' === $page ? __( '用户与审核', 'sakura-imgopt' ) : ( 'files-log' === $page ? __( '最近操作', 'sakura-imgopt' ) : __( '文件管理', 'sakura-imgopt' ) ),
 			'lede'    => $ledes[ $page ],

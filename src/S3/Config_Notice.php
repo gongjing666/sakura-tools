@@ -163,37 +163,30 @@ final class Config_Notice {
 	}
 
 	/**
-	 * Shared modal chrome: card, close button and icon. No scrim — the card
-	 * floats over a page that stays interactive.
+	 * Shared modal chrome: card and close button. No scrim — the card floats over
+	 * a page that stays interactive.
 	 *
 	 * @param string $id          Modal element id.
 	 * @param string $title_id    Title element id.
 	 * @param string $desc_id     Description element id.
-	 * @param string $kicker      Uppercase eyebrow.
 	 * @param string $title       Heading text.
 	 * @param string $description Body copy.
 	 * @param string $body        Extra markup between copy and actions.
 	 * @param string $actions     Action row markup.
 	 * @param string $nonce       Nonce for the dismiss endpoint.
-	 * @param string $tone        Icon tone: info or neutral.
 	 * @return void
 	 */
-	private static function render_modal( string $id, string $title_id, string $desc_id, string $kicker, string $title, string $description, string $body, string $actions, string $nonce, string $tone = 'info' ): void {
+	private static function render_modal( string $id, string $title_id, string $desc_id, string $title, string $description, string $body, string $actions, string $nonce ): void {
 		?>
 		<div class="sakura-modal sakura-modal--config" id="<?php echo esc_attr( $id ); ?>" hidden aria-hidden="true" data-ajax-url="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" data-nonce="<?php echo esc_attr( $nonce ); ?>">
 			<div class="sakura-modal__card" role="dialog" aria-labelledby="<?php echo esc_attr( $title_id ); ?>" aria-describedby="<?php echo esc_attr( $desc_id ); ?>">
 				<button type="button" class="sakura-modal__close" data-config-close aria-label="<?php esc_attr_e( '关闭', 'sakura-imgopt' ); ?>">
 					<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
 				</button>
-				<div class="sakura-modal__icon sakura-modal__icon--<?php echo esc_attr( $tone ); ?>" aria-hidden="true">
-					<svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" focusable="false">
-						<path d="M7.2 18.5h9.9a3.6 3.6 0 0 0 .35-7.18 5.4 5.4 0 0 0-10.47-1.2A3.95 3.95 0 0 0 7.2 18.5Z"/>
-						<path d="M12 9.5v5.2M9.4 12.1 12 9.5l2.6 2.6"/>
-					</svg>
+				<div class="sakura-modal__head">
+					<h2 id="<?php echo esc_attr( $title_id ); ?>" tabindex="-1" data-config-focus><?php echo esc_html( $title ); ?></h2>
+					<p id="<?php echo esc_attr( $desc_id ); ?>"><?php echo esc_html( $description ); ?></p>
 				</div>
-				<p class="sakura-modal__kicker"><?php echo esc_html( $kicker ); ?></p>
-				<h2 id="<?php echo esc_attr( $title_id ); ?>" tabindex="-1" data-config-focus><?php echo esc_html( $title ); ?></h2>
-				<p id="<?php echo esc_attr( $desc_id ); ?>"><?php echo esc_html( $description ); ?></p>
 				<?php echo $body; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped fragments. ?>
 				<?php echo $actions; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped fragments. ?>
 			</div>
@@ -261,7 +254,6 @@ final class Config_Notice {
 			'sakura-s3-config-modal',
 			'sakura-s3-config-title',
 			'sakura-s3-config-desc',
-			'OBJECT STORAGE / SETUP',
 			__( '还差几步就能启用对象存储', 'sakura-imgopt' ),
 			__( '连接信息还不完整。补全后，插件会恢复图片同步、媒体地址接管与云端清理；在补全之前，这些动作会保持暂停。', 'sakura-imgopt' ),
 			$body,
@@ -292,13 +284,11 @@ final class Config_Notice {
 			'sakura-s3-reconcile-modal',
 			'sakura-s3-reconcile-title',
 			'sakura-s3-reconcile-desc',
-			'RECONCILIATION / REQUIRED',
 			__( '还需要一次完整核对', 'sakura-imgopt' ),
 			__( '同步中心的数字来自最近一次核对写入的索引。首次核对会验证连接并读取云端清单；之后的页面直接读取本地记录，不再实时访问对象存储。', 'sakura-imgopt' ),
 			'',
 			self::actions_markup( __( '暂不处理', 'sakura-imgopt' ), $primary ),
-			wp_create_nonce( 'sakura_s3_config_notice' ),
-			'neutral'
+			wp_create_nonce( 'sakura_s3_config_notice' )
 		);
 		return (string) ob_get_clean();
 	}
@@ -324,13 +314,11 @@ final class Config_Notice {
 			'sakura-s3-paused-modal',
 			'sakura-s3-paused-title',
 			'sakura-s3-paused-desc',
-			'OBJECT STORAGE / PAUSED',
 			__( '对象存储已停用', 'sakura-imgopt' ),
 			__( '连接信息是完整的，但 S3 存储开关处于关闭状态：新上传的图片不会同步到云端，媒体地址也不会被接管。下面的数字停留在停用之前，重新启用后可以再核对一次。', 'sakura-imgopt' ),
 			'',
 			self::actions_markup( __( '暂不处理', 'sakura-imgopt' ), $primary ),
-			wp_create_nonce( 'sakura_s3_config_notice' ),
-			'neutral'
+			wp_create_nonce( 'sakura_s3_config_notice' )
 		);
 		return (string) ob_get_clean();
 	}

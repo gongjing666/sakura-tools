@@ -118,11 +118,9 @@ final class ImageSettingsTest extends TestCase {
 	public function test_notice_warns_only_when_a_value_was_adjusted(): void {
 		$clean = $this->settings->save_rules_card( 'bulk', array( 'batch_size' => 5 ) );
 		$this->assertSame( 'ok', $clean['notice']['tone'] );
-		$this->assertSame( 'SETTINGS / SAVED', $clean['notice']['kicker'] );
 
 		$adjusted = $this->settings->save_rules_card( 'bulk', array( 'batch_size' => 500 ) );
 		$this->assertSame( 'warn', $adjusted['notice']['tone'] );
-		$this->assertSame( 'SETTINGS / CHECK', $adjusted['notice']['kicker'] );
 		$this->assertStringContainsString( '1 项', $adjusted['notice']['message'] );
 	}
 }

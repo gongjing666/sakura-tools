@@ -4,7 +4,7 @@ Tags: image optimization, webp, avif, imagick, media library
 Requires at least: 6.4
 Tested up to: 7.1.5
 Requires PHP: 8.2
-Stable tag: 1.33.0
+Stable tag: 1.33.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -80,6 +80,16 @@ Access Key 和 Secret 会加密后存进数据库，页面和源码都不会显�
 插件目前没有接管这个跳转。等出现「既要防直链、又要保留购买校验」的需求时再研发，方向是在主题之前拦截下载请求，由插件代理输出或签发短时有效的预签名地址；若暂时需要这层保护，请关闭「上传后删除本地文件」，让文件保留在本地。
 
 == Changelog ==
+
+= 1.33.1 =
+
+* 统一：**后台弹窗收成一套**——PHP `Modal`、React `Prompt` / `Dialog` 与原生 `confirm()` 三种实现都去掉左上角吉祥物和标题上方的全大写眉标，头部只剩「标题 + 说明 + 动作」；标题在卡片中轴居中，卡片圆角与内边距收敛为 15px（新增 `--g-dialog-*` 令牌），遮罩、Esc、焦点返回与 Tab 循环不变。文件柜的重命名 / 新建文件夹 / 移动 / 申请删除 / 删除文件弹窗同步去掉粉色吉祥物；03 / 10 / 12 三篇文档与页面契约测试同步更新。
+* 修复：**保存按钮恢复「未改动就变淡不可点」**——对象存储（连接配置、上传高级设置、同步忽略路径、队列批量调度）、子比专属七张卡、性能优化、缩略图场景等保存条统一按草稿与服务端值深比较；新增 `shared/values.js` 的 `same()`。保存成功后按服务端返回值重填草稿，服务端 clamp 回原值或把文本规范化时也能立即回到禁用态。
+* 修复：**缩略图场景字段绑错路径**——`scenes.*` 的叶子字段按点分路径写入 `draft.scenes`，不再写到 `draft.thumb.thumb`；保存后场景不再全部回空。
+* 修复：**「用户与审核」页签不高亮**——`files-queue` 页面 id 的 tab 后缀是 `queue` 而非 `review`，现由 `Files_Admin_Payload::tab()` 映射到 `review`；新增活动页签契约测试（每页恰好一个 active，且等于路由 tab）。
+* 修复：**站内通知发送者显示 `0`**——`ZibMsg` 的 `send_user` 留空时，cron 执行的删除通知回落到用户 0，Zibll 把 0 原样印在标题下；现在显式写 `send_user='admin'`，主题渲染为「系统消息」。历史消息按 outbox 的 `theme_message_id` 一次性回填，只改本插件发出的通知。
+* 数据库：**无表结构变更**；新增一次性 option `sufm_notification_sender`（回填标记），`Uninstaller` 已同步删除。无需手工迁移。
+* 影响范围：后台弹窗与保存条、缩略图字段、文件审核页签、站内通知发送者；不改既有 option 键、REST 路由与钩子语义。测试 1242 / 6347 assertions / 5 skipped。
 
 = 1.33.0 =
 

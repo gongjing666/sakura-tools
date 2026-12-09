@@ -1,6 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { apiGet, apiPost, confirmAction, errorText, fill, toast } from '../files/shared/transport.js';
-import { mascotMarkup } from '../shared/ui.jsx';
 
 function Field( { id, label, hint, children } ) {
 	return (
@@ -33,7 +32,6 @@ export default function SanctionDialog( { user, rest, strings, onClose, onSaved,
 	const [ busy, setBusy ] = useState( false );
 	const [ form, setForm ] = useState( { type: '', days: '7', reason: '', note: '', gate: '' } );
 	const settled = useRef( false );
-	const mascot = useMemo( () => mascotMarkup(), [] );
 
 	useEffect( () => {
 		const controller = new AbortController();
@@ -213,7 +211,6 @@ export default function SanctionDialog( { user, rest, strings, onClose, onSaved,
 		<dialog
 			ref={ dialogRef }
 			className="sakura-dialog"
-			data-mascot={ mascot ? '1' : undefined }
 			aria-labelledby="sufm-sanction-title"
 			onCancel={ ( event ) => {
 				event.preventDefault();
@@ -222,13 +219,6 @@ export default function SanctionDialog( { user, rest, strings, onClose, onSaved,
 		>
 			<form className="sakura-dialog__form" onSubmit={ ( event ) => event.preventDefault() }>
 				<div className="dialog__body">
-					{ mascot ? (
-						<span
-							className="dialog__mascot"
-							aria-hidden="true"
-							dangerouslySetInnerHTML={ { __html: mascot } }
-						/>
-					) : null }
 					<div className="dialog__text">
 						<h2 className="dialog__title" id="sufm-sanction-title">
 							{ fill( strings.sanctionTitle || '', { name: user.name || user.login } ) }

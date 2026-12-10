@@ -4,7 +4,7 @@ Tags: image optimization, webp, avif, imagick, media library
 Requires at least: 6.4
 Tested up to: 7.1.5
 Requires PHP: 8.2
-Stable tag: 1.33.2
+Stable tag: 1.33.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -83,6 +83,19 @@ The plugin does not intercept that redirect today. When a real need for both dir
 The plugin's screens are in Chinese at present. An English localisation is not shipped yet; the admin UI is rendered from server-side strings, so an English release is possible once a translation is contributed.
 
 == Changelog ==
+
+= 1.33.3 =
+
+* Changed: **card placement is derived from content shape** — Layout::shape() / plan() decide whether a card may take half a row from its declared shape or field structure, and Payload_Contract::replate() recalculates every card's row/column/span at the payload boundary; hand-written spans are retired. A new readout shape lets the four system diagnostics pair 2x2, while composite / table / chart always take a full row.
+* Changed: **fields share a three-band layout (label / control / notes)** — the PHP Field and React shared/ui.jsx follow one contract, notes moved below the control; new field--w-short / url / fit width descriptors, the span.field__unit unit convention and card--stack two-band cards. Numbers, selects and URL fields across System, Image, Storage, Files, Lottery and Queue size to content and declare units.
+* Changed: **the System tab is renamed Environment Overview**; the layout card joins it as the closing row, so page width, card style and gaps sit beside the four diagnostics; all five layout numbers use width=fit with a px unit.
+* Changed: **Storage** — the monitoring card takes a full row with the three alert thresholds side by side; connection fields cap short inputs at 360px and URLs/keys at 560px with provider and key notes; upload-advanced selects size to content and its numbers gain units and accessible labels.
+* Changed: **File space** — policy numbers gain MB / count / % / depth / request units and shrink to 80px; the Zibll table uses field__unit and stacks per role on narrow screens instead of overflowing; the appearance hex input sizes to content and the apply button matches the swatch height.
+* Changed: **Thumbnails** — the scenes card runs three columns and the size table declares px / % units; Lottery rules, board and fulfilment, queue dispatch, sync ignore and Zibll controls reuse the same fields and spacing tokens.
+* Fixed: **the card-radius default (18) disagreed with the token (22)** — Appearance::DEFAULTS and the inline-style check now follow --g-radius-card, so a radius of 18 actually takes effect.
+* Polish: more admin CSS is tokenised (components, System, Storage, Files, Image, Lottery); added --g-field-cols and --g-check-gap field variables.
+* Tests / docs: six new admin contract tests (placement invariants, appearance defaults, kickers, storage card descriptors, system layout card, thumbnail card tokens); 03 / 02 / 10 and the READMEs updated.
+* Scope: no table, option-key, REST-route or hook-semantics changes; still 6 modules and 23 admin tabs (the System tab is renamed only). Tests: 1257 / 6473 assertions / 5 skipped.
 
 = 1.33.2 =
 

@@ -2204,3 +2204,17 @@ demo 真实 HTTP 并发压测发现：库存/扣费/预算/卡密锁在 8 路并
 `Events::add()` 的命名锁改为两次 1 秒尝试；拿不到锁时 insert 最多重试 3 次并退避（锁内仍只 insert 一次）。两个独立进程同时对 request 219 写 probe 事件，均成功，`event_seq=3/4` 无重复。`daily` 的「2 settled / total=1」用新账号顺序 2 次复测为 2/2、早前并发 5 次为 5/5，未复现；结合测试期间 item 29 被外部改动，暂按外部改库/人工操作处理，不改代码。
 
 全量 1222 tests / 6117 assertions / 5 skipped；PHPStan、PHPCS、PHPCompatibility、`npm run build` 全过；demo 已恢复（请求 79、卡密 9/19、快照 31），测试账号/事件清理。
+
+## 后台卡片放置与字段契约收口（2026-12-10，1.33.3）
+
+**背景**：后台 23 个页签的卡片宽度长期靠 Layout::PAGES 手写 span，8/4、7/5 这类值与内容不匹配时，复合控件被压成半列；字段说明放在标签带里又会把同排控件的基线推下去。两类问题在系统、存储、文件、缩略图四页反复出现。
+
+**决策**：
+
+1. **卡片能否半列由内容形态决定**：Layout::shape() 先看卡片显式 shape，再按图表 / 表格 / 字段类型推断；composite、table、chart 恒整行，form、prose、unknown 可配对，短只读卡显式声明 readout 参与并排。Layout::plan() 一次算出每页行 / 列 / 跨度，Payload_Contract::replate() 在 payload 出口覆盖 placement，手写 span 退役。
+2. **字段统一三带**：标签 / 控件 / 说明；PHP Field 与 React Field 同一口径，说明固定在控件下方。宽度用 field--w-short / url / fit 描述符（short ≤360px、url ≤560px、fit 按内容），单位用 span.field__unit + 输入 aria-label（03 §10.2.4 / §10.2.5）。
+3. **外观默认值必须与 tokens.css 逐项相等**：Appearance::DEFAULTS 的圆角 18 改成令牌的 22，行内样式「等于默认值就不输出」改读常量，避免某个取值填了无效。
+
+**落点**：src/Admin/Layout.php、Payload_Contract.php、UI/Field.php、UI/Card.php、Appearance.php；assets/ui/src/shared/ui.jsx、tokens.css、components.css 与各页面；新增 6 个契约测试（LayoutPlanTest、AppearanceTokenTest、CardKickerTest、StorageCardsTest、SystemLayoutCardTest、ThumbCardTokensTest）。
+
+**验证**：1257 tests / 6473 assertions / 5 skipped；PHPStan、PHPCS、PHPCompatibility、npm run build 全过；demo 1440/390 逐页核对，无横向溢出、console 0 error。本批不含表结构、option、REST 路由与钩子语义变更。

@@ -9,7 +9,7 @@
 - **是什么**：WordPress 插件「樱花工具箱」，把图片压缩/缩略图、S3 对象存储与同步、用户文件空间、子比主题增强、抽奖中心拆成独立模块，按需开关。
 - **技术栈**：PHP 8.2+（生产跑 8.4）+ WordPress 6.4+ + MariaDB；后台 React 19.3.1（`^19.0.0`）+ esbuild，插件自打包，不读 WP 自带的 18.3.1；Composer 只装开发依赖，运行时唯一自带依赖是 `vendor/s3/`（Strauss 前缀的 AWS SDK）。
 - **仓库形态**：单个 WordPress 插件仓库，**不是 monorepo**；三块代码——PHP 插件主体、后台 React 源与已提交产物、文档与生成工具。
-- **版本基线**：以 `sakura-tools.php` 头的 `* Version:` 为准（当前 `1.33.2`），分支 `main`；开发期写 `基准-beta-N`，规则见 §5 与 `06` §1。
+- **版本基线**：以 `sakura-tools.php` 头的 `* Version:` 为准（当前 `1.33.3`），分支 `main`；开发期写 `基准-beta-N`，规则见 §5 与 `06` §1。
 
 ```
 sakura-tools.php        插件头、常量、手写 autoloader、生命周期挂载
@@ -43,7 +43,7 @@ npm install             # React / esbuild 构建链（首次）
 npm run build           # 构建 assets/ui/dist/admin-app.js；产物必须提交
 npm run watch           # 开发期增量构建
 npm run fixture         # 改 Shell.php / shared/ui.jsx / Registry 标签后重生成 hydration 夹具
-composer test           # PHPUnit（当前 1242 tests / 6347 assertions / 5 skipped）
+composer test           # PHPUnit（当前 1257 tests / 6473 assertions / 5 skipped）
 composer phpstan        # level 5，必须 [OK] No errors
 composer lint:strict    # PHPCS，0 error / 0 warning
 composer lint:compat    # PHPCompatibility，8.2 语法下限 / 8.4 生产运行时
@@ -127,7 +127,7 @@ php -l <每个改动的 PHP>; node --check <每个改动的普通 JS>; git diff 
 
 | 关 | 红线 | 说明 |
 |---|---|---|
-| PHPUnit | 0 failure / 0 error | 基线 1242 / 6347 / 5 skipped；shim 里没有的 WP 函数先补桩 |
+| PHPUnit | 0 failure / 0 error | 基线 1257 / 6473 / 5 skipped；shim 里没有的 WP 函数先补桩 |
 | PHPStan | `[OK] No errors` | level 5；`reportUnmatchedIgnoredErrors` 让豁免失效时报错 |
 | PHPCS | 0 error / 0 warning | warning 也算失败；纯格式 sniff 已关，**不要重排对齐** |
 | PHPCompat | 0 error / 0 warning | 8.2 语法下限 / 8.4 生产运行时 |

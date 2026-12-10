@@ -37,7 +37,7 @@ composer install
 ## 3. 提交前必须跑的命令
 
 ```bash
-composer test          # PHPUnit，基线 1242 tests / 6347 assertions / 5 skipped
+composer test          # PHPUnit，基线 1257 tests / 6473 assertions / 5 skipped
 composer phpstan       # PHPStan level 5，必须 [OK] No errors
 composer lint:strict   # PHPCS，必须 0 error
 php -l <改过的每个 PHP 文件>   # 8.4 语法；8.2 下限靠 composer lint:compat

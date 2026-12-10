@@ -45,7 +45,7 @@ final class Hero {
 			'storage-queue'     => __( '<em>两条队列，各管一头</em>：上传管有没有到，删除管有没有走；被锁住的那一条要人来解。', 'sakura-imgopt' ),
 			'storage-rewrite'     => __( '<em>换桶不换链接</em>：旧域名统一改写，先记账本，随时可回滚。', 'sakura-imgopt' ),
 			'storage-cost'        => __( '<em>先算清楚再上传</em>：存储、流量、请求与图片处理，按官方定价横向比。', 'sakura-imgopt' ),
-			'system-settings'     => __( '<em>先把底盘照清楚</em>：运行参数、图像引擎与版式外观，都在这里定。', 'sakura-imgopt' ),
+			'system-settings'     => __( '<em>先把底盘照清楚</em>：运行参数、图像引擎与自检结果，一屏读完。', 'sakura-imgopt' ),
 			'files-settings'      => __( '<em>空间长什么样由你定</em>：主题色、限额与审核策略。', 'sakura-imgopt' ),
 			'files-queue'         => __( '<em>该批的批，该查的查</em>：申请排进这里，按策略逐条执行。', 'sakura-imgopt' ),
 			'files-review'        => __( '<em>权限、审核与用户都在这里</em>：申请逐条处置，容量与处罚顺手处理。', 'sakura-imgopt' ),

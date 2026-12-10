@@ -132,6 +132,7 @@ final class System_Payload {
 				array(
 					'runtime'    => array(
 						'id'          => 'runtime',
+						'shape'       => 'readout',
 						'kicker'      => 'Runtime',
 						'title'       => __( '服务器运行环境', 'sakura-imgopt' ),
 						'description' => __( 'PHP、Web 服务与 WordPress 的当前读数。', 'sakura-imgopt' ),
@@ -142,6 +143,7 @@ final class System_Payload {
 					),
 					'engine'     => array(
 						'id'          => 'engine',
+						'shape'       => 'readout',
 						'kicker'      => 'Image engine',
 						'title'       => __( '图像引擎', 'sakura-imgopt' ),
 						'description' => __( 'WordPress 当前可用的图像处理能力；Imagick 优先，GD 作为回退。', 'sakura-imgopt' ),
@@ -152,6 +154,7 @@ final class System_Payload {
 					),
 					'checks'     => array(
 						'id'          => 'checks',
+						'shape'       => 'readout',
 						'kicker'      => 'Checks',
 						'title'       => __( '环境检查', 'sakura-imgopt' ),
 						'description' => sprintf(
@@ -172,6 +175,7 @@ final class System_Payload {
 					),
 					'extensions' => array(
 						'id'          => 'extensions',
+						'shape'       => 'readout',
 						'kicker'      => 'Extensions',
 						'title'       => __( 'PHP 扩展', 'sakura-imgopt' ),
 						'description' => __( '按加载状态标记；S3 上传依赖 cURL 与 OpenSSL。', 'sakura-imgopt' ),
@@ -212,17 +216,14 @@ final class System_Payload {
 		 * UI::page() not to print the regions keeps the page at exactly one of
 		 * each without the markup belonging to two places.
 		 */
-		$status = $payload['status'];
-		$score  = $payload['score'];
-		$kpis   = $payload['kpis'];
+		$payload['data'] = array(
+			'status' => $payload['status'],
+			'score'  => $payload['score'],
+			'kpis'   => $payload['kpis'],
+		);
 
 		unset( $payload['status'], $payload['score'], $payload['kpis'] );
 
-		$payload['data'] = array(
-			'status' => $status,
-			'score'  => $score,
-			'kpis'   => $kpis,
-		);
 		$payload['cards'] = array_values( (array) $payload['cards'] );
 
 		$payload['page']   = self::page_args( $payload );
@@ -244,8 +245,8 @@ final class System_Payload {
 			'module'  => 'system',
 			'tab'     => 'settings',
 			'eyebrow' => 'SYSTEM READOUT / ' . ( isset( $payload['version'] ) ? (string) $payload['version'] : '' ),
-			'title'   => __( '系统设置', 'sakura-imgopt' ),
-			'lede'    => __( '服务器运行参数、PHP 扩展与图像引擎能力在这里核对；卡片间隔、页面宽度与卡片样式也在这里统一设置。', 'sakura-imgopt' ),
+			'title'   => __( '环境概览', 'sakura-imgopt' ),
+			'lede'    => __( '服务器运行参数、PHP 扩展与图像引擎能力在这里核对；页面宽度、卡片样式与间隔也在本页统一设置。', 'sakura-imgopt' ),
 			'status'  => isset( $payload['data']['status'] ) && is_array( $payload['data']['status'] ) ? $payload['data']['status'] : array(),
 			'actions' => array(
 				array(
@@ -266,11 +267,7 @@ final class System_Payload {
 			 * (rather than in Page) means a new card shows up in the skeleton as soon
 			 * as it shows up in the page.
 			 */
-			'skeleton' => array(
-				'kpis'  => 4,
-				'kpi'   => 130,
-				'cards' => array( 'runtime', 'engine', 'checks', 'extensions', 'layout' ),
-			),
+			'skeleton' => array( 'kpis' => 4, 'kpi' => 130, 'cards' => self::card_ids() ),
 		);
 	}
 
@@ -349,9 +346,11 @@ final class System_Payload {
 					'label' => __( '左右间隔', 'sakura-imgopt' ),
 					'hint'  => sprintf(
 						/* translators: %d: maximum gap in pixels. */
-						__( '列与列之间 · 0–%d px', 'sakura-imgopt' ),
+						__( '列与列之间 · 0–%d', 'sakura-imgopt' ),
 						$max_gap
 					),
+					'width'     => 'fit',
+					'unit'      => 'px',
 					'value'     => $gaps['gapX'],
 					'min'       => 0,
 					'max'       => $max_gap,
@@ -365,9 +364,11 @@ final class System_Payload {
 					'label' => __( '上下间隔', 'sakura-imgopt' ),
 					'hint'  => sprintf(
 						/* translators: %d: maximum gap in pixels. */
-						__( '行与行之间 · 0–%d px', 'sakura-imgopt' ),
+						__( '行与行之间 · 0–%d', 'sakura-imgopt' ),
 						$max_gap
 					),
+					'width'     => 'fit',
+					'unit'      => 'px',
 					'value'     => $gaps['gapY'],
 					'min'       => 0,
 					'max'       => $max_gap,
@@ -382,11 +383,13 @@ final class System_Payload {
 					'label' => __( '页面宽度', 'sakura-imgopt' ),
 					'hint'  => sprintf(
 						/* translators: 1: minimum width, 2: maximum width, 3: default width. */
-						__( '内容区最大宽度 · %1$d–%2$d px（默认 %3$d）', 'sakura-imgopt' ),
+						__( '内容区最大宽度 · %1$d–%2$d（默认 %3$d）；窗口比它窄时按窗口显示，所以调大后要在更宽的屏幕上才看得出来。', 'sakura-imgopt' ),
 						Appearance::MIN_WIDTH,
 						Appearance::MAX_WIDTH,
 						(int) Appearance::DEFAULTS['page_width']
 					),
+					'width'     => 'fit',
+					'unit'      => 'px',
 					'value'     => $appearance['page_width'],
 					'min'       => Appearance::MIN_WIDTH,
 					'max'       => Appearance::MAX_WIDTH,
@@ -400,9 +403,11 @@ final class System_Payload {
 					'label' => __( '边框粗细', 'sakura-imgopt' ),
 					'hint'  => sprintf(
 						/* translators: %d: maximum border width in pixels. */
-						__( '0–%d px，0 表示无边框。', 'sakura-imgopt' ),
+						__( '0–%d，0 表示无边框。', 'sakura-imgopt' ),
 						Appearance::MAX_BORDER
 					),
+					'width'     => 'fit',
+					'unit'      => 'px',
 					'value'     => $appearance['border_width'],
 					'min'       => 0,
 					'max'       => Appearance::MAX_BORDER,
@@ -416,9 +421,11 @@ final class System_Payload {
 					'label' => __( '圆角大小', 'sakura-imgopt' ),
 					'hint'  => sprintf(
 						/* translators: %d: maximum card radius in pixels. */
-						__( '0–%d px。', 'sakura-imgopt' ),
+						__( '0–%d。', 'sakura-imgopt' ),
 						Appearance::MAX_RADIUS
 					),
+					'width'     => 'fit',
+					'unit'      => 'px',
 					'value'     => $appearance['radius'],
 					'min'       => 0,
 					'max'       => Appearance::MAX_RADIUS,
@@ -431,6 +438,7 @@ final class System_Payload {
 					'key'     => 'shadow',
 					'label'   => __( '边框阴影', 'sakura-imgopt' ),
 					'hint'    => __( '只表达层级，不改变卡片边框。', 'sakura-imgopt' ),
+					'width'   => 'fit',
 					'value'   => $appearance['shadow'],
 					'options' => array(
 						array( 'value' => 'default', 'label' => __( '默认', 'sakura-imgopt' ) ),

@@ -1302,7 +1302,6 @@ export default function App( { boot } ) {
 											<div className="field field--text">
 												<div className="field__main">
 													<label className="field__label" htmlFor="lottery-board-name">{ strings.tileName }</label>
-													<p className="field__hint">{ strings.tileNameHint }</p>
 												</div>
 												<div className="field__control">
 													<input
@@ -1313,12 +1312,14 @@ export default function App( { boot } ) {
 														onChange={ ( event ) => updateTile( { name: event.target.value } ) }
 													/>
 												</div>
+												<div className="field__notes">
+													<p className="field__hint">{ strings.tileNameHint }</p>
+												</div>
 											</div>
 
 											<div className="field field--select">
 												<div className="field__main">
 													<label className="field__label" htmlFor="lottery-board-effect">{ strings.tileEffect }</label>
-													<p className="field__hint">{ strings.tileEffectHint }</p>
 												</div>
 												<div className="field__control">
 													<select
@@ -1332,13 +1333,15 @@ export default function App( { boot } ) {
 														) ) }
 													</select>
 												</div>
+												<div className="field__notes">
+													<p className="field__hint">{ strings.tileEffectHint }</p>
+												</div>
 											</div>
 
 											{ selectedMeta && selectedMeta.param ? (
 												<div className="field field--number">
 													<div className="field__main">
 														<label className="field__label" htmlFor="lottery-board-param">{ selectedMeta.param.label }</label>
-														<p className="field__hint">{ selectedMeta.param.hint }</p>
 													</div>
 													<div className="field__control">
 														{ 'tile' === selectedMeta.param.control ? (
@@ -1364,6 +1367,9 @@ export default function App( { boot } ) {
 																onChange={ ( event ) => changeParam( event.target.value ) }
 															/>
 														) }
+													</div>
+													<div className="field__notes">
+														<p className="field__hint">{ selectedMeta.param.hint }</p>
 													</div>
 												</div>
 											) : (

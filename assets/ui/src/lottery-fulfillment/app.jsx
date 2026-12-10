@@ -651,7 +651,6 @@ function FulfillmentPage( { card, rest, strings, mediaLook, mediaPolicy, mediaSt
 							<div className="field field--text">
 								<div className="field__main">
 									<span className="field__label">{ strings.proofLabel }</span>
-									<p className="field__hint">{ strings.proofHint }</p>
 								</div>
 								<div className="field__control">
 									<div className="lf-proof">
@@ -667,6 +666,9 @@ function FulfillmentPage( { card, rest, strings, mediaLook, mediaPolicy, mediaSt
 											<button type="button" className="btn btn--ghost btn--small" onClick={ () => setProof( null ) }>{ strings.proofRemove }</button>
 										) : null }
 									</div>
+								</div>
+								<div className="field__notes">
+									<p className="field__hint">{ strings.proofHint }</p>
 								</div>
 							</div>
 						</div>

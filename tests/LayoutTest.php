@@ -95,8 +95,11 @@ final class LayoutTest extends TestCase {
 	public function test_system_island_keeps_the_declared_card_order(): void {
 		require_once dirname( __DIR__ ) . '/src/Admin/System_Payload.php';
 
-		$declared = Layout::PAGES['system-settings']['order'];
-		$this->assertSame( $declared, System_Payload::card_ids() );
+		// 2026-12-10：布局设置卡并回环境概览页，五张卡同一页。
+		$this->assertSame(
+			array( 'runtime', 'engine', 'checks', 'extensions', 'layout' ),
+			Layout::PAGES['system-settings']['order']
+		);
 
 		$source = (string) file_get_contents( dirname( __DIR__ ) . '/assets/ui/src/system/app.jsx' );
 		preg_match_all( '/<Card card=\{\s*(?:cards\.([a-z_]+)|(layoutCard))\s*\}/', $source, $found );
@@ -107,7 +110,7 @@ final class LayoutTest extends TestCase {
 			$rendered[] = '' !== $found[1][ $index ] ? $found[1][ $index ] : 'layout';
 		}
 
-		$this->assertSame( $declared, $rendered, 'assets/ui/src/system/app.jsx must render the cards in Layout order.' );
+		$this->assertSame( System_Payload::card_ids(), $rendered, 'assets/ui/src/system/app.jsx must render the cards in Layout order.' );
 	}
 
 	/**

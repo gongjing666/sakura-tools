@@ -159,8 +159,10 @@
 
 .sakura-admin .lottery-fieldgrid {
 	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: 18px 26px;
+	/* Same contract as .field-list (03 §10.2.2); this page-local copy is still
+	 * shared by the pool form, so it reads the same two custom properties. */
+	grid-template-columns: var(--g-field-cols-template, repeat(var(--g-field-cols, 2), minmax(0, 1fr)));
+	gap: var(--g-field-row-gap) var(--g-field-col-gap);
 	padding: 4px 0 8px;
 }
 
@@ -174,20 +176,6 @@
 		grid-auto-rows: minmax(0, 1fr);
 		align-items: center;
 	}
-}
-
-/* 字段网格末行只剩一个控件时让它跨满整行：否则右半列会空着，整排卡片在
- * 最后一行的右侧出现一块没有内容的空白（活动卡 13 个字段就会这样）。 */
-.sakura-admin .lottery-fieldgrid > .field:last-child:nth-child(odd) {
-	grid-column: 1 / -1;
-}
-
-/* 标题与控件各占同一行：全局 .field 用 justify-content:flex-end 把控件钉在
- * 格子底部（同一行里邻列的说明更长时，标题会被推下去、两列标题错位）。本页的
- * 说明一律走 .field__notes 放在控件下方，标题行高度一致，所以这里从顶部排，
- * 标题与控件都能跟同行的另一列落在同一条基线上。 */
-.sakura-admin .lottery-fieldgrid .field {
-	justify-content: flex-start;
 }
 
 /* 动作行（环境修复）：每项一块说明，按钮在文字下方。 */
@@ -259,13 +247,9 @@
 	font-size: 12.5px;
 }
 
-/* 环境自检：左「依赖检查」跨两行，右列「版本与标识」「修复动作」上下排列。
- * 只在两列布局时生效；≤1100 由共享断点清掉行/列，卡片按 DOM 顺序单列排。 */
-@media (min-width: 1101px) {
-	.sakura-admin[data-sakura-page="lottery-environment"] .card-grid > [data-sakura-card="env-checks"] {
-		grid-row: 1 / span 2;
-	}
-}
+/* 环境自检：三张卡的行/列由 Layout::plan() 推导（03 §10.2.0），这里不再手写放置。
+ * 2026-12-10：旧的「依赖检查跨两行」规则残留在 CSS 里，与推导出的 row 1/2/3 冲突，
+ * 「版本与标识」被压进跨行区域，界面看起来就是卡片重叠 / 错位。 */
 
 /* 版本与标识：压紧行距，右列两卡的总高才接得住左卡的检查表。 */
 .sakura-admin .lottery-rows--compact .lottery-rows__row {
@@ -277,6 +261,27 @@
 .sakura-admin .lottery-rows--compact dd {
 	font-size: 12.5px;
 	line-height: 1.5;
+}
+
+/* 宽卡把紧凑清单并成两列（2026-12-09）。
+ * 背景：03 §10.2.0 规定「表格 / 清单」类卡片一律占整行，「依赖检查」于是从 7 列
+ * 变成 12 列；但行仍是「标签 + 值」的固定两栏，值列里的说明总另起一行，整张卡
+ * 右侧空掉一大片 —— 看起来就是错位。宽度既然给了就用起来：按可用宽度自动分栏，
+ * 行内改成标签在上、值在下（与「版本与标识」的 --split 同一套视觉）。
+ *
+ * 这里用 auto-fit 而不是容器查询：.card-grid 是 grid-auto-rows: min-content +
+ * 显式 grid-row，容器查询会让「行高依赖内容宽度、内容宽度又依赖容器」形成循环，
+ * 行高算出 400px 而卡片实际 717px，卡片直接压到下一张上（2026-12-10 实测）。
+ * min(420px, 100%) 保证窄屏不会撑出横向滚动。 */
+.sakura-admin .lottery-rows--compact:not(.lottery-rows--split) {
+	grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
+	gap: 0 24px;
+}
+
+.sakura-admin .lottery-rows--compact:not(.lottery-rows--split) .lottery-rows__row {
+	grid-template-columns: minmax(0, 1fr);
+	gap: 1px;
+	padding: 8px 2px;
 }
 
 /* 版本与标识：两列键值对（标签在上、值在下），6 行压成 3 行。
@@ -300,6 +305,12 @@
 @media (max-width: 782px) {
 	.sakura-admin .lottery-rows--split {
 		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+@media (max-width: 1279px) {
+	.sakura-admin .lottery-fieldgrid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 }
 
@@ -915,10 +926,6 @@
 
 .sakura-admin .lottery-poolform .lottery-fieldrow > .field--full {
 	grid-column: 1 / -1;
-}
-
-.sakura-admin .lottery-poolform .lottery-fieldgrid .field {
-	justify-content: flex-start;
 }
 
 .sakura-admin .lottery-poolform .field__notes .field__hint {
@@ -1686,10 +1693,6 @@
 	display: flex;
 	flex-direction: column;
 	gap: 12px;
-}
-
-.sakura-admin[data-sakura-page="lottery-board"] .lottery-board-fields .field {
-	justify-content: flex-start;
 }
 
 .sakura-admin[data-sakura-page="lottery-board"] .lottery-board-fields .field__control input,

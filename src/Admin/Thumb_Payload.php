@@ -329,6 +329,7 @@ final class Thumb_Payload {
 			array( 'name' => 'scenes.sidebar', 'key' => 'sidebar', 'type' => 'scene', 'id' => 'sakura-thumb-scene-sidebar', 'label' => __( '侧边栏', 'sakura-imgopt' ), 'hint' => __( '热榜、作者卡等小工具。子比主题这里请求的是 large，常被放大到 800px。', 'sakura-imgopt' ), 'options' => $options ),
 			array( 'name' => 'scenes.content', 'key' => 'content', 'type' => 'scene', 'id' => 'sakura-thumb-scene-content', 'label' => __( '正文图片', 'sakura-imgopt' ), 'hint' => __( '文章正文里的大图。留空时大图用 large、小图用 medium。', 'sakura-imgopt' ), 'options' => $options ),
 		);
+		$card['cols']   = 3;
 		$card['values'] = array( 'scenes' => (array) ( $option['scenes'] ?? array() ) );
 		$card['note']   = array( __( '只有「生效位置」里对应的开关打开时才会生效；命名样式模式下，所选尺寸要先在下方「尺寸规格」里填好命名样式。缩略图和侧边栏会重写主题的缩略图缓存，保存后刷新前台即可看到变化。', 'sakura-imgopt' ) );
 
@@ -421,6 +422,7 @@ final class Thumb_Payload {
 				'type'      => 'size-grid',
 				'full'      => true,
 				'rows'      => $rows,
+				'units'     => array( 'width' => 'px', 'height' => 'px', 'quality' => '%' ),
 				'modes'     => array(
 					array( 'value' => 'fit', 'label' => __( '等比缩放 fit', 'sakura-imgopt' ) ),
 					array( 'value' => 'crop', 'label' => __( '裁剪 crop', 'sakura-imgopt' ) ),

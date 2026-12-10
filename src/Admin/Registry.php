@@ -44,8 +44,9 @@ final class Registry {
 				'label' => __( '系统设置', 'sakura-imgopt' ),
 				'slug'  => self::PARENT,
 				'caps'  => 'manage_options',
+				// 2026-12-10：布局设置并回本页，页面只剩一个页签「环境概览」。
 				'tabs'  => array(
-					'settings' => array( 'label' => __( '环境自检', 'sakura-imgopt' ) ),
+					'settings' => array( 'label' => __( '环境概览', 'sakura-imgopt' ) ),
 				),
 			),
 			'image'   => array(

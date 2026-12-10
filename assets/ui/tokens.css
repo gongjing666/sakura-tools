@@ -236,6 +236,7 @@
 	--g-card-pad-x: clamp(17px, 2.1vw, 24px);
 	--g-card-pad-top: clamp(18px, 1.9vw, 22px);
 	--g-card-pad-bottom: clamp(18px, 2vw, 24px);
+	--g-card-body-pad-top: 14px;
 	--g-stack: clamp(16px, 1.6vw, 20px);
 	--g-space-1: 6px;
 	--g-space-2: 10px;
@@ -243,6 +244,17 @@
 	--g-space-4: 18px;
 	--g-space-5: 24px;
 	--g-space-6: 32px;
+
+	/* Field cell (03 §10.2.1–10.2.5). The three bands of one field read these, so
+	 * a row of fields keeps its label / control / note on the same pixel lines.
+	 * The band heights are derived from the type scale on purpose: change
+	 * --g-fs-small or --g-fs-meta and the reserved heights follow. */
+	--g-field-ctl-min: 80px;
+	--g-field-label-h: calc(var(--g-fs-small) * 1.5);
+	--g-field-note-h: calc(var(--g-fs-meta) * 1.65);
+	--g-field-gap: 8px;
+	--g-field-row-gap: 18px;
+	--g-field-col-gap: 26px;
 
 	/* Layers */
 	--g-z-toolbar: 20;

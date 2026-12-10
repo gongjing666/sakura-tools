@@ -9,7 +9,7 @@
  * own grid cell, so labels align across a row and controls land on one line.
  */
 import { useState } from 'react';
-import { Card } from '../shared/ui.jsx';
+import { BusyLabel, Card } from '../shared/ui.jsx';
 import { same } from '../shared/values.js';
 
 /**
@@ -66,10 +66,9 @@ export default function ResilienceCard( { card, onSave, saving, savedTick = 0 } 
 			<form className="card__form" id="sakura-s3-resilience-form" onSubmit={ submit }>
 				<div className="field-list">
 					{ fields.map( ( field ) => (
-						<div className={ 'field' + ( 'select' === field.type ? ' field--select' : '' ) } key={ field.name }>
+						<div className={ 'field' + ( 'select' === field.type ? ' field--select' : '' ) + ( field.width ? ' field--w-' + field.width : '' ) } key={ field.name }>
 							<div className="field__main">
 								<label className="field__label" htmlFor={ 's3-' + field.name }>{ field.label }</label>
-								{ field.hint ? <p className="field__hint">{ field.hint }</p> : null }
 							</div>
 							<div className={ 'field__control' + ( 'select' === field.type ? '' : ' field__inline-part' ) }>
 								{ 'select' === field.type ? (
@@ -92,12 +91,18 @@ export default function ResilienceCard( { card, onSave, saving, savedTick = 0 } 
 											min={ field.min }
 											max={ field.max }
 											value={ draft[ field.name ] ?? '' }
+											aria-label={ field.unit ? field.label + '（' + field.unit + '）' : undefined }
 											onChange={ ( event ) => set( field.name, event.target.value ) }
 										/>
-										{ field.unit ? <span className="field__unit">{ field.unit }</span> : null }
+										{ field.unit ? <span className="field__unit" aria-hidden="true">{ field.unit }</span> : null }
 									</>
 								) }
 							</div>
+							{ field.hint ? (
+								<div className="field__notes">
+									<p className="field__hint">{ field.hint }</p>
+								</div>
+							) : null }
 						</div>
 					) ) }
 				</div>
@@ -109,7 +114,7 @@ export default function ResilienceCard( { card, onSave, saving, savedTick = 0 } 
 						disabled={ saving || ! dirty }
 						aria-busy={ saving ? 'true' : undefined }
 					>
-						{ saving ? '保存中…' : ( card.save || '保存设置' ) }
+						<BusyLabel idle={ card.save || '保存设置' } active={ card.saving } busy={ saving } />
 					</button>
 				</div>
 			</form>

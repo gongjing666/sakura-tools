@@ -60,6 +60,14 @@ function SizeGrid( { field, rows, onChange } ) {
 		);
 	};
 
+	// 03 §10.2.5：数字控件带单位；单位由 payload 下发，不在 CSS 里写字面量。
+	const unitOf = ( key ) => ( field.units && field.units[ key ] ) || '';
+	const cellAria = ( row, column, key ) => {
+		const unit = unitOf( key );
+
+		return row.label + ' ' + column + ( unit ? '（' + unit + '）' : '' );
+	};
+
 	return (
 		<div className="table-scroll">
 			<table className="table sakura-thumb-size-table">
@@ -80,22 +88,34 @@ function SizeGrid( { field, rows, onChange } ) {
 								</span>
 							</td>
 							<td data-label={ field.columns[ 1 ] }>
-								<input
-									type="number"
-									min="0"
-									className="small-text"
-									value={ row.width }
-									onChange={ ( event ) => edit( row.name, 'width', event.target.value ) }
-								/>
+								<div className="field__inline-part">
+									<input
+										type="number"
+										min="0"
+										className="small-text"
+										value={ row.width }
+										aria-label={ cellAria( row, field.columns[ 1 ], 'width' ) }
+										onChange={ ( event ) => edit( row.name, 'width', event.target.value ) }
+									/>
+									{ unitOf( 'width' ) ? (
+										<span className="field__unit" aria-hidden="true">{ unitOf( 'width' ) }</span>
+									) : null }
+								</div>
 							</td>
 							<td data-label={ field.columns[ 2 ] }>
-								<input
-									type="number"
-									min="0"
-									className="small-text"
-									value={ row.height }
-									onChange={ ( event ) => edit( row.name, 'height', event.target.value ) }
-								/>
+								<div className="field__inline-part">
+									<input
+										type="number"
+										min="0"
+										className="small-text"
+										value={ row.height }
+										aria-label={ cellAria( row, field.columns[ 2 ], 'height' ) }
+										onChange={ ( event ) => edit( row.name, 'height', event.target.value ) }
+									/>
+									{ unitOf( 'height' ) ? (
+										<span className="field__unit" aria-hidden="true">{ unitOf( 'height' ) }</span>
+									) : null }
+								</div>
 							</td>
 							<td data-label={ field.columns[ 3 ] }>
 								<Select
@@ -112,14 +132,20 @@ function SizeGrid( { field, rows, onChange } ) {
 								/>
 							</td>
 							<td data-label={ field.columns[ 5 ] }>
-								<input
-									type="number"
-									min="0"
-									max="100"
-									className="small-text"
-									value={ row.quality }
-									onChange={ ( event ) => edit( row.name, 'quality', event.target.value ) }
-								/>
+								<div className="field__inline-part">
+									<input
+										type="number"
+										min="0"
+										max="100"
+										className="small-text"
+										value={ row.quality }
+										aria-label={ cellAria( row, field.columns[ 5 ], 'quality' ) }
+										onChange={ ( event ) => edit( row.name, 'quality', event.target.value ) }
+									/>
+									{ unitOf( 'quality' ) ? (
+										<span className="field__unit" aria-hidden="true">{ unitOf( 'quality' ) }</span>
+									) : null }
+								</div>
 							</td>
 							<td data-label={ field.columns[ 6 ] }>
 								<input
@@ -133,7 +159,11 @@ function SizeGrid( { field, rows, onChange } ) {
 					) ) }
 				</tbody>
 			</table>
-			<p className="field__hint">{ field.hint }</p>
+			{ field.hint ? (
+				<div className="field__notes">
+					<p className="field__hint">{ field.hint }</p>
+				</div>
+			) : null }
 		</div>
 	);
 }
@@ -148,7 +178,10 @@ function CardFields( { card, draft, setDraft } ) {
 	const set = ( key, value ) => setDraft( ( current ) => ( { ...current, [ key ]: value } ) );
 
 	return (
-		<div className="field-list">
+		<div
+			className="field-list"
+			style={ Number( card.cols ) > 0 ? { '--g-field-cols': String( card.cols ) } : undefined }
+		>
 			{ card.fields.map( ( field ) => {
 				const name = field.name;
 				const key = field.key || name;
@@ -178,7 +211,6 @@ function CardFields( { card, draft, setDraft } ) {
 								<label className="field__label" htmlFor={ field.id }>
 									{ field.label }
 								</label>
-								{ field.hint ? <p className="field__hint">{ field.hint }</p> : null }
 							</div>
 							<div className="field__control">
 								<Select
@@ -188,6 +220,11 @@ function CardFields( { card, draft, setDraft } ) {
 									onChange={ ( value ) => set( key, value ) }
 								/>
 							</div>
+							{ field.hint ? (
+								<div className="field__notes">
+									<p className="field__hint">{ field.hint }</p>
+								</div>
+							) : null }
 						</div>
 					);
 				}
@@ -199,7 +236,6 @@ function CardFields( { card, draft, setDraft } ) {
 								<label className="field__label" htmlFor={ field.id }>
 									{ field.label }
 								</label>
-								{ field.hint ? <p className="field__hint">{ field.hint }</p> : null }
 							</div>
 							<div className="field__control">
 								<input
@@ -213,6 +249,11 @@ function CardFields( { card, draft, setDraft } ) {
 									onChange={ ( event ) => set( key, event.target.value ) }
 								/>
 							</div>
+							{ field.hint ? (
+								<div className="field__notes">
+									<p className="field__hint">{ field.hint }</p>
+								</div>
+							) : null }
 						</div>
 					);
 				}
@@ -233,7 +274,11 @@ function CardFields( { card, draft, setDraft } ) {
 									/>
 								) ) }
 							</div>
-							{ field.hint ? <p className="field__hint">{ field.hint }</p> : null }
+							{ field.hint ? (
+								<div className="field__notes">
+									<p className="field__hint">{ field.hint }</p>
+								</div>
+							) : null }
 						</div>
 					);
 				}
@@ -258,7 +303,6 @@ function CardFields( { card, draft, setDraft } ) {
 								<label className="field__label" htmlFor={ field.id }>
 									{ field.label }
 								</label>
-								{ field.hint ? <p className="field__hint">{ field.hint }</p> : null }
 							</div>
 							<div className="field__control">
 								<Select
@@ -273,6 +317,11 @@ function CardFields( { card, draft, setDraft } ) {
 									}
 								/>
 							</div>
+							{ field.hint ? (
+								<div className="field__notes">
+									<p className="field__hint">{ field.hint }</p>
+								</div>
+							) : null }
 						</div>
 					);
 				}
@@ -284,7 +333,6 @@ function CardFields( { card, draft, setDraft } ) {
 								<label className="field__label" htmlFor={ field.id }>
 									{ field.label }
 								</label>
-								{ field.hint ? <p className="field__hint">{ field.hint }</p> : null }
 							</div>
 							<div className="field__control">
 								<textarea
@@ -304,6 +352,11 @@ function CardFields( { card, draft, setDraft } ) {
 									}
 								/>
 							</div>
+							{ field.hint ? (
+								<div className="field__notes">
+									<p className="field__hint">{ field.hint }</p>
+								</div>
+							) : null }
 						</div>
 					);
 				}

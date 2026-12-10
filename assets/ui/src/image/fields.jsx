@@ -37,7 +37,9 @@ function Hint( { hint } ) {
 export function FieldShell( { field, children } ) {
 	const wide =
 		field.full || [ 'size-table', 'limits', 'rule-composer', 'checkgrid', 'formats' ].includes( field.type );
-	const after = Boolean( field.hint_after );
+	// 03 §10.2.3：说明固定在第三带。以前按 hint_after 决定放标签带还是控件下方，
+	// 而 Hint 可能是多段 —— 一个标签带塞进两个 <p> 后，三段轨道会把多出来的那一段
+	// 排进新的一列，整张字段被切成三列（2026-12-09 的压缩卡事故）。
 	const classes = [
 		'field',
 		`field--${ field.type }`,
@@ -54,10 +56,9 @@ export function FieldShell( { field, children } ) {
 				<label className="field__label" htmlFor={ field.for }>
 					{ field.label }
 				</label>
-				{ after ? null : <Hint hint={ field.hint } /> }
 			</div>
 			<div className="field__control">{ children }</div>
-			{ after ? (
+			{ field.hint ? (
 				<div className="field__notes">
 					<Hint hint={ field.hint } />
 				</div>

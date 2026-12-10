@@ -19,7 +19,7 @@ use Sakura\ImageOptimizer\Admin\Payload_Contract;
 /**
  * Every allowlisted route must return the six-key payload.
  *
- * The current manifest contains all 18 routes. Each route is checked for the
+ * The current manifest contains all 23 routes. Each route is checked for the
  * full payload contract, ordered cards, layout registration, and REST refresh.
  */
 final class PageContractTest extends TestCase {

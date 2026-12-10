@@ -122,7 +122,7 @@
 	flex: 1;
 	flex-direction: column;
 	min-width: 0;
-	padding: 14px var(--g-card-pad-x) var(--g-card-pad-bottom);
+	padding: var(--g-card-body-pad-top) var(--g-card-pad-x) var(--g-card-pad-bottom);
 }
 
 .sakura-admin .card__note {
@@ -194,8 +194,13 @@
 
 .sakura-admin .field-list {
 	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: 18px 26px;
+	/* 03 §10.2.2: the column template is a card-level decision. --g-field-cols is
+	 * the column COUNT (1–4, default 2); --g-field-cols-template carries an
+	 * uneven track list such as `1.4fr 1fr 1fr .8fr`. Both are set inline on the
+	 * card, but grid-template-columns still lives here so the responsive rules
+	 * below can override it — an inline template would beat the media query. */
+	grid-template-columns: var(--g-field-cols-template, repeat(var(--g-field-cols, 2), minmax(0, 1fr)));
+	gap: var(--g-field-row-gap) var(--g-field-col-gap);
 	margin-top: 16px;
 }
 
@@ -208,22 +213,72 @@
 	grid-template-columns: minmax(0, 1fr);
 }
 
-/* A field in a multi-column row: the label may wrap to a second line while its
- * neighbours stay on one, which used to start the inputs at different heights
- * (a 19px step across three cards at 2200px).
- *
- * The grid already makes every field box the same height, so stretching the
- * field itself and pinning the control to the bottom lines the inputs up
- * without reserving blank space under single-line labels in narrow columns. */
-.sakura-admin .field {
+/* 03 §10.2.0: prose cards (full-width textareas) opt out of the field contract.
+ * A single long field has no neighbour to align with, so the reserved note band
+ * and the column template only make the card taller. Two-part layout instead:
+ * label, control, then the hint right under it. */
+.sakura-admin .card--stack .field-list,
+.sakura-admin .card--stack .lottery-fieldgrid {
+	grid-template-columns: minmax(0, 1fr);
+}
+
+.sakura-admin .card--stack .field {
 	display: flex;
 	flex-direction: column;
-	justify-content: flex-end;
+}
+
+/* 03 §10.2.3: three bands in a fixed order — label, control, note. The third
+ * row is reserved even when a field has no hint, which is what keeps the notes
+ * of a row on one line. Pinning the control to the bottom (the old
+ * justify-content: flex-end) lined up controls only until a neighbour grew a
+ * longer hint; reserved rows fix both cases without any JS. */
+.sakura-admin .field {
+	display: grid;
+	grid-template-rows:
+		minmax(var(--g-field-label-h), auto)
+		auto
+		minmax(var(--g-field-note-h), auto);
+	/* The card grid stretches every cell to its row height. Without this the
+	 * leftover height is split across the three auto tracks and pushes the
+	 * control down in the shorter fields of a row; with it the slack falls below
+	 * the notes band, where a cell has no background to show it. */
+	align-content: start;
 	min-width: 0;
+	/* 03 §10.2.6：字段单元格自己是一个容器。复合控件（chips 网格、组合行）
+	 * 的列数按「这一格有多宽」决定，不按视口、也不按卡片位于第几列 —— 于是
+	 * 同一张卡无论被放到整行还是半列，都不会再被压成竖排文字。 */
+	container-type: inline-size;
+	container-name: sakura-field;
+}
+
+/* 复合控件按字段宽度三档降级。阈值不用 var()：容器查询的条件不接受自定义属性，
+ * 所以 500 / 340 写在这里，与 03 §10.2.6 的表格一处对齐。 */
+/* 选择器多一层 .field--formats：容器查询里的规则和基础规则特异性相同时，
+ * 基础规则写在后面会赢 —— 加一层类名让它无条件压过基础声明。 */
+@container sakura-field (max-width: 500px) {
+	.sakura-admin .field--formats .format-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+@container sakura-field (max-width: 340px) {
+	.sakura-admin .field--formats .format-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
 }
 
 .sakura-admin .field--full {
 	grid-column: 1 / -1;
+}
+
+/* 03 §10.2.3 的例外：`field--switch` 是 image 页的旧结构（开关 + 文字 + 说明，
+ * 没有独立的标签带与控件带），三段轨道会把说明挤到控件带上。它保留自己的两段式，
+ * 等 image 页改用共享 Field 时与这条规则一起删除。 */
+.sakura-admin .field--switch {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 3px;
 }
 
 .sakura-admin .field__main {
@@ -248,7 +303,7 @@
 /* 控件与说明的间距（03 篇「间距与尺寸令牌表」：8px）。说明放在控件下方时用它，
  * PHP 的 Field::render() 由 hint_after 走这条路径；React 侧把控件后的说明行包进来。 */
 .sakura-admin .field__notes {
-	margin-top: 8px;
+	margin-top: var(--g-field-gap);
 }
 
 .sakura-admin .field__notes .field__hint {
@@ -387,8 +442,11 @@
 }
 
 .sakura-admin .field--w-fit input[type="number"] {
-	min-width: 92px;
-	max-width: 140px;
+	/* 03 §10.2.4: floor 80px, ceiling the column, middle sized by the payload's
+	 * digit count (--ch). No `field-sizing: content` — Safari and Firefox lack it. */
+	width: clamp(var(--g-field-ctl-min), calc(var(--ch, 6) * 1ch + 22px), 100%);
+	min-width: 0;
+	max-width: 100%;
 }
 
 /* 宽度描述符的第二、三档（03 §10.2）：短文本 360、URL/路径 560。控件宽度
@@ -400,6 +458,8 @@
 }
 
 .sakura-admin .field--w-url input[type="url"],
+.sakura-admin .field--w-url input[type="text"],
+.sakura-admin .field--w-url input[type="password"],
 .sakura-admin .field--w-url .field__row {
 	max-width: 560px;
 }
@@ -2756,6 +2816,14 @@ html.sakura-media-open {
  * Responsive
  * ============================================================ */
 
+@media (max-width: 1279px) {
+	/* 03 §10.2.2: 4 columns only while the tracks stay wide enough; below 1280
+	 * every sheet drops back to 2, whatever the card asked for inline. */
+	.sakura-admin .field-list {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
 @media (max-width: 1100px) {
 	.sakura-admin .card-grid {
 		grid-template-columns: minmax(0, 1fr);
@@ -3513,10 +3581,10 @@ html.sakura-media-open {
  * two-word values, so they size to content and the unit never wraps.
  * ============================================================ */
 .sakura-admin .field__inline-part > input[type="number"] {
-	width: auto;
+	width: clamp(var(--g-field-ctl-min), calc(var(--ch, 6) * 1ch + 22px), 100%);
 	flex: 0 0 auto;
-	min-width: 92px;
-	max-width: 140px;
+	min-width: 0;
+	max-width: 100%;
 }
 
 .sakura-admin .field__inline-part {

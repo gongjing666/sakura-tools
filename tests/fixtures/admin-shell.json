@@ -67,7 +67,7 @@
 		"tabs": [
 			{
 				"id": "settings",
-				"label": "环境自检",
+				"label": "环境概览",
 				"url": "https://example.test/wp-admin/admin.php?page=sakura-tools",
 				"route": "system-settings",
 				"active": true,

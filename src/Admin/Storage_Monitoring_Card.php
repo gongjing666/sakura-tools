@@ -41,6 +41,9 @@ final class Storage_Monitoring_Card {
 
 		return array(
 			'id'          => self::ID,
+			// 正文在 prometheus / alert 两个自定义结构里，没有 fields；显式声明
+			// composite 才会被 Layout::plan() 判成整行（03 §10.2.0）。
+			'shape'       => 'composite',
 			'kicker'      => 'Monitoring',
 			'title'       => __( '监控与告警', 'sakura-imgopt' ),
 			'description' => __( 'Prometheus 只读端点供监控系统抓取；Webhook 在死信或失败率超阈值时推送 JSON，可直接接 Slack、飞书、钉钉或自建网关。', 'sakura-imgopt' ),

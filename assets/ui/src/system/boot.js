@@ -7,11 +7,19 @@
  * is briefly unavailable.
  */
 
+/*
+ * 必须与 Appearance::DEFAULTS 和 tokens.css 逐项相等：applyCanvas() 用
+ * 「等于默认值就 removeProperty」把令牌留在原位，一旦这里漂移，保存某个值之后
+ * 当场不会生效（2026-12-10：令牌 22px、这里写 18，圆角 18 被当成默认删掉）。
+ * tests/Admin/AppearanceTokenTest.php 会同时核对这一份。
+ */
 export const DEFAULTS = {
 	page_width: 1480,
 	border_width: 1,
-	radius: 18,
+	radius: 22,
 	shadow: 'default',
+	gapX: 20,
+	gapY: 20,
 };
 
 
@@ -73,11 +81,43 @@ export function applyCanvas( state ) {
 		}
 	};
 
-	set( '--g-grid-gap-x', `${ state.gapX }px` );
-	set( '--g-grid-gap-y', `${ state.gapY }px` );
-	set( '--g-page-max', String( state.page_width ) === String( DEFAULTS.page_width ) ? null : `${ state.page_width }px` );
-	set( '--g-card-border-width', String( state.border_width ) === String( DEFAULTS.border_width ) ? null : `${ state.border_width }px` );
-	set( '--g-radius-card', String( state.radius ) === String( DEFAULTS.radius ) ? null : `${ state.radius }px` );
+	/*
+	 * 缺键就跳过，绝不写 `${ undefined }px`。
+	 * 自定义属性接受任意 token，`--g-radius-card: undefinedpx` 是「合法」的，
+	 * 但 `border-radius: var(--g-radius-card)` 在计算值阶段失效并回落到 0 ——
+	 * 2026-12-10 的事故：概览页没有 layout 卡片（A 阶段拆页后），状态是空对象，
+	 * 这里把五个变量全写成 undefinedpx，整站圆角/间隔/页宽当场归零，而且这个
+	 * 行内样式会跟着 SPA 一路带下去，看起来就是「设置对全页面失效」。
+	 */
+	const px = ( value ) => {
+		if ( undefined === value || null === value || '' === value ) {
+			return undefined;
+		}
+
+		const n = Number( value );
+
+		return Number.isFinite( n ) ? `${ n }px` : undefined;
+	};
+
+	const setPx = ( name, value, fallback ) => {
+		const out = px( value );
+
+		if ( undefined === out ) {
+			return;
+		}
+
+		set( name, String( out ) === String( fallback ) ? null : out );
+	};
+
+	setPx( '--g-grid-gap-x', state.gapX, `${ DEFAULTS.gapX }px` );
+	setPx( '--g-grid-gap-y', state.gapY, `${ DEFAULTS.gapY }px` );
+	setPx( '--g-page-max', state.page_width, `${ DEFAULTS.page_width }px` );
+	setPx( '--g-card-border-width', state.border_width, `${ DEFAULTS.border_width }px` );
+	setPx( '--g-radius-card', state.radius, `${ DEFAULTS.radius }px` );
+
+	if ( undefined === state.shadow ) {
+		return;
+	}
 
 	const shadow = {
 		none: 'none',

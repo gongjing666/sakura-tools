@@ -113,7 +113,6 @@ export default function DispatchCard( { dispatch, strings, rest, onSaved } ) {
 					<div className="field field--limits" key={ item.key }>
 						<div className="field__main">
 							<label className="field__label" htmlFor={ 'dispatch-' + item.key }>{ item.label }</label>
-							<p className="field__hint">{ item.hint }</p>
 						</div>
 						<div className="field__control">
 							<span className="field__inline">
@@ -131,6 +130,11 @@ export default function DispatchCard( { dispatch, strings, rest, onSaved } ) {
 								</span>
 							</span>
 						</div>
+						{ item.hint ? (
+							<div className="field__notes">
+								<p className="field__hint">{ item.hint }</p>
+							</div>
+						) : null }
 					</div>
 				) ) }
 			</div>

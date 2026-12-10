@@ -52,22 +52,13 @@ final class Field {
 
 		echo '<div class="' . esc_attr( implode( ' ', $classes ) ) . '">';
 
-		if ( '' !== $label || '' !== $description ) {
+		if ( '' !== $label ) {
 			echo '<div class="field__main">';
-			if ( '' !== $label ) {
-				$for = isset( $args['for'] ) ? (string) $args['for'] : $id;
-				if ( '' !== $for && ! in_array( $type, array( 'checkbox', 'radio', 'toggle' ), true ) ) {
-					echo '<label class="field__label" for="' . esc_attr( $for ) . '">' . wp_kses_post( $label ) . '</label>';
-				} else {
-					echo '<span class="field__label">' . wp_kses_post( $label ) . '</span>';
-				}
-			}
-			if ( '' !== $description ) {
-				echo '<p class="field__hint"';
-				if ( '' !== $hint_id ) {
-					echo ' id="' . esc_attr( $hint_id ) . '"';
-				}
-				echo '>' . wp_kses_post( $description ) . '</p>';
+			$for = isset( $args['for'] ) ? (string) $args['for'] : $id;
+			if ( '' !== $for && ! in_array( $type, array( 'checkbox', 'radio', 'toggle', 'custom' ), true ) ) {
+				echo '<label class="field__label" for="' . esc_attr( $for ) . '">' . wp_kses_post( $label ) . '</label>';
+			} else {
+				echo '<span class="field__label">' . wp_kses_post( $label ) . '</span>';
 			}
 			echo '</div>';
 		}
@@ -75,6 +66,20 @@ final class Field {
 		echo '<div class="field__control">';
 		self::control( $type, $args, $id, $hint_id );
 		echo '</div>';
+
+		/*
+		 * 03 §10.2.3：说明固定在第三带，也就是控件下方。留在标题带里会让这个字段的
+		 * 标签带比同排邻列更高，整行控件被推下去；React 侧 shared/ui.jsx 的 Field
+		 * 走同一口径，两边不再各写一套。
+		 */
+		if ( '' !== $description ) {
+			echo '<div class="field__notes"><p class="field__hint"';
+			if ( '' !== $hint_id ) {
+				echo ' id="' . esc_attr( $hint_id ) . '"';
+			}
+			echo '>' . wp_kses_post( $description ) . '</p></div>';
+		}
+
 		echo '</div>';
 	}
 

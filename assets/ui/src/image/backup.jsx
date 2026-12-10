@@ -161,9 +161,6 @@ function PolicyCard( { card, rest, strings, onError, onNotice, onSaved } ) {
 									<label className="field__label" htmlFor={ id }>
 										{ field.label }
 									</label>
-									<p className="field__hint" id={ id + '-hint' }>
-										{ field.hint }
-									</p>
 								</div>
 								<div className="field__control">
 									<input
@@ -177,6 +174,13 @@ function PolicyCard( { card, rest, strings, onError, onNotice, onSaved } ) {
 										onChange={ ( event ) => edit( field.name, event.target.value ) }
 									/>
 								</div>
+								{ field.hint ? (
+									<div className="field__notes">
+										<p className="field__hint" id={ id + '-hint' }>
+											{ field.hint }
+										</p>
+									</div>
+								) : null }
 							</div>
 						);
 					} ) }

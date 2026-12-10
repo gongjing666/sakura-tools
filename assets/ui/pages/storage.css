@@ -388,6 +388,27 @@
 	}
 }
 
+/*
+ * 03 §10.2.3：复合字段的两个子标签共用外层标签带。桌面两列与下面的
+ * .s3-provider-row 同轨（1fr 1fr + 26px 列间距），「服务商」与「服务商的已保存配置」
+ * 落在同一条基线上，select 与 chips 也回到同一条控制线；单列时第二个标签回到
+ * 已保存配置块内部（见 ≤1100px 的媒体查询）。
+ */
+.sakura-admin[data-sakura-page^="storage-"] .s3-provider-head {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	gap: 0 26px;
+	align-items: baseline;
+}
+
+.sakura-admin[data-sakura-page^="storage-"] .s3-provider-head .field__label[hidden] {
+	display: none;
+}
+
+.sakura-admin[data-sakura-page^="storage-"] .s3-provider-row__saved-label {
+	display: none;
+}
+
 /* Narrow screens: the row wraps, so let the button use the line it lands on. */
 @media (max-width: 600px) {
 	.sakura-admin[data-sakura-page^="storage-"] .field__row .btn {
@@ -451,6 +472,18 @@
 		grid-template-columns: minmax(0, 1fr);
 	}
 
+	.sakura-admin[data-sakura-page^="storage-"] .s3-provider-head {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.sakura-admin[data-sakura-page^="storage-"] .s3-provider-head__saved {
+		display: none;
+	}
+
+	.sakura-admin[data-sakura-page^="storage-"] .s3-provider-row__saved-label {
+		display: inline;
+	}
+
 	.sakura-admin[data-sakura-page^="storage-"] .s3-provider-row__pick .field__row .field__grow {
 		flex: 1 1 auto;
 		max-width: none;
@@ -465,15 +498,19 @@
 	align-content: flex-start;
 	align-items: center;
 	/*
-	 * No height cap and no inner scroll, on purpose.
-	 *
-	 * These chips are the only way to load a saved config into the form, so
-	 * hiding half of them behind a scrollbar — next to a picker that is 38px
-	 * tall — would trade the row's tidiness for a control the operator has to
-	 * discover. With eight configs the right half runs three rows and the row
-	 * simply gets taller; the picker stays pinned to the first row because the
-	 * two halves are start-aligned.
+	 * PC 上最多四行（4 × --g-ctl-h + 3 × --g-space-1 = 170px），超过四行内部滚动：
+	 * 2026-12-10 开发者定，四行约等于 8 个配置。代价是第 5 行以后要滚动才能点到；
+	 * 这里原来刻意不限高，说法见 git 历史。单列（≤1100px）不封顶——窄栏里一屏
+	 * 只看得见两三个配置，滚动会更难用。
 	 */
+}
+
+@media (min-width: 1101px) {
+	.sakura-admin[data-sakura-page^="storage-"] .profile-chips__list {
+		max-height: calc(4 * var(--g-ctl-h) + 3 * var(--g-space-1));
+		overflow-y: auto;
+		overscroll-behavior: contain;
+	}
 }
 
 /*
@@ -654,27 +691,18 @@
 	margin: 0;
 }
 
-/* Three short numbers across the panel. It carries .field--full so it spans the
- * field grid instead of being squeezed into one half-width column, which used to
- * leave each input 72px wide at 1440. Display has to be re-asserted because the
- * shared .field rule turns fields into a flex column. */
+/* Three short numbers across the panel. The monitoring card declares itself a
+ * composite card (03 §10.2.0), so the row is 1220px wide and each panel gets
+ * ~570px: three columns fit, and the input keeps its unit on one line. The
+ * column count goes through --g-field-cols (03 §10.2.2); the media queries below
+ * pull it back to two and then one. */
 .sakura-admin[data-sakura-page="storage-connection"] .monitor-fields {
-	/* The block lives inside .field-list, itself a two-column grid. Without the
-	 * full-span it was confined to one 101px column and each threshold got
-	 * 67px, which wrapped 「最少尝试次数」and knocked the inputs out of line. */
 	grid-column: 1 / -1;
 	display: grid;
-	/* The panel gives this block ~229px. Three columns left 64px each, which
-	 * wrapped every label; two columns give ~105px, enough for a whole label
-	 * with the input and its unit still on one line. */
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: var(--g-space-3) var(--g-space-4);
-	margin-bottom: 0;
+	grid-template-columns: repeat(var(--g-field-cols, 3), minmax(0, 1fr));
+	gap: var(--g-space-3) var(--g-field-col-gap);
+	margin: 0;
 	min-width: 0;
-}
-
-.sakura-admin[data-sakura-page="storage-connection"] .monitor-fields > .field {
-	justify-content: flex-start;
 }
 
 .sakura-admin[data-sakura-page="storage-connection"] .monitor-savebar {
@@ -1580,6 +1608,12 @@
 }
 
 /* --------------------------------------------------------------- responsive */
+
+@media (max-width: 1279px) {
+	.sakura-admin[data-sakura-page="storage-connection"] .monitor-fields {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
 
 @media (max-width: 1100px) {
 

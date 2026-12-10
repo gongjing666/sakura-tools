@@ -16,9 +16,13 @@ export function FieldRow( { label, hint, children } ) {
 		<div className="field field--full">
 			<div className="field__main">
 				<span className="field__label">{ label }</span>
-				{ hint ? <p className="field__hint">{ hint }</p> : null }
 			</div>
 			<div className="field__control">{ children }</div>
+			{ hint ? (
+				<div className="field__notes">
+					<p className="field__hint">{ hint }</p>
+				</div>
+			) : null }
 		</div>
 	);
 }

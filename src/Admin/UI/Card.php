@@ -45,6 +45,11 @@ final class Card {
 		if ( $wide ) {
 			$classes[] = 'card--wide';
 		}
+		// 03 §10.2.0：粗略文本卡（整宽 textarea）退回两段式，不参与三段对齐与
+		// 列模板。只读卡不需要声明——它的结构里根本没有 .field。
+		if ( isset( $args['layout'] ) && 'stack' === $args['layout'] ) {
+			$classes[] = 'card--stack';
+		}
 		if ( '' !== $class ) {
 			$classes[] = $class;
 		}

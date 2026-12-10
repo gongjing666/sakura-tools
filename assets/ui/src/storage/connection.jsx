@@ -22,12 +22,11 @@ import { BusyLabel, Card } from '../shared/ui.jsx';
  */
 function Text( { field, name, value, type = 'text', disabled = false, onChange } ) {
 	return (
-		<div className={ 'field field--' + type }>
+		<div className={ 'field field--' + type + ( field.width ? ' field--w-' + field.width : '' ) }>
 			<div className="field__main">
 				<label className="field__label" htmlFor={ 'sakura-s3-' + name }>
 					{ field.label }
 				</label>
-				{ field.hint ? <p className="field__hint">{ field.hint }</p> : null }
 			</div>
 			<div className="field__control">
 				<input
@@ -41,6 +40,11 @@ function Text( { field, name, value, type = 'text', disabled = false, onChange }
 					onChange={ ( event ) => onChange( name, event.target.value ) }
 				/>
 			</div>
+			{ field.hint ? (
+				<div className="field__notes">
+					<p className="field__hint">{ field.hint }</p>
+				</div>
+			) : null }
 		</div>
 	);
 }
@@ -217,8 +221,11 @@ export default function ConnectionCard( { card, strings, saving, resetToken, onS
 			<form className="card__form" id="sakura-s3-connection-form" onSubmit={ submit }>
 				<div className="field-list">
 					<div className="field field--custom field--full">
-						<div className="field__main">
+						<div className="field__main s3-provider-head">
 							<span className="field__label">{ card.fields.provider.label }</span>
+							<span className="field__label s3-provider-head__saved" hidden={ ! chips.length }>
+								{ card.fields.provider.savedLabel }
+							</span>
 						</div>
 						<div className="field__control">
 							<div className={ 's3-provider-row' + ( chips.length || editing ? '' : ' is-empty' ) }>
@@ -259,8 +266,8 @@ export default function ConnectionCard( { card, strings, saving, resetToken, onS
 								</div>
 
 								<div className="s3-provider-row__saved" hidden={ ! chips.length }>
-									<span className="field__label">{ card.fields.provider.savedLabel }</span>
-									<div className="profile-chips__list" role="list">
+									<span className="field__label s3-provider-row__saved-label">{ card.fields.provider.savedLabel }</span>
+									<div className="profile-chips__list" role="list" aria-label={ card.fields.provider.savedLabel }>
 										{ chips.map( ( profile ) => (
 											<button
 												type="button"
@@ -277,14 +284,18 @@ export default function ConnectionCard( { card, strings, saving, resetToken, onS
 								</div>
 							</div>
 						</div>
+						{ card.fields.provider.hint ? (
+							<div className="field__notes">
+								<p className="field__hint">{ card.fields.provider.hint }</p>
+							</div>
+						) : null }
 					</div>
 
 					<Text field={ card.fields.profileName } name="profile_name" value={ draft.profileName } onChange={ ( _key, value ) => change( 'profileName', value ) } />
 
 					<div className="field field--check field--full">
-						<div className="field__main">
-							<span className="field__hint">{ card.fields.saveAsNew.hint }</span>
-						</div>
+						{ /* 03 §10.2.3：标签带留空，标签在复选框文案里；说明固定到控件后的 notes 带。 */ }
+						<div className="field__main" />
 						<div className="field__control">
 							<label className="check">
 								<input
@@ -296,16 +307,18 @@ export default function ConnectionCard( { card, strings, saving, resetToken, onS
 								/>
 								<span className="check__text">{ card.fields.saveAsNew.label }</span>
 							</label>
+						</div>
+						<div className="field__notes">
+							<span className="field__hint">{ card.fields.saveAsNew.hint }</span>
 							{ providerChanged ? <p className="field__hint">{ strings.providerSwitchNote }</p> : null }
 						</div>
 					</div>
 
-					<div className="field field--custom field--full">
+					<div className={ 'field field--custom field--full' + ( card.fields.bucket.width ? ' field--w-' + card.fields.bucket.width : '' ) }>
 						<div className="field__main">
 							<label className="field__label" htmlFor="sakura-s3-bucket">
 								{ hints.bucket_label }
 							</label>
-							<p className="field__hint">{ hints.bucket }</p>
 						</div>
 						<div className="field__control">
 							<input type="hidden" name="space" value={ draft.space } readOnly />
@@ -330,6 +343,9 @@ export default function ConnectionCard( { card, strings, saving, resetToken, onS
 									</button>
 								) : null }
 							</div>
+						</div>
+						<div className="field__notes">
+							<p className="field__hint">{ hints.bucket }</p>
 						</div>
 					</div>
 

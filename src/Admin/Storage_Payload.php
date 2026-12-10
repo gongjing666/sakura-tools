@@ -507,7 +507,7 @@ final class Storage_Payload {
 			'wide'        => true,
 			'placement'   => Layout::card( Layout::layout_for_page( 'storage-connection' ), 'connection' ),
 			'title'       => __( '添加存储配置', 'sakura-imgopt' ),
-			'description' => __( '这张卡片用来新增一份存储配置，默认是空表单。要修改已经保存的配置，点上面「服务商的已保存配置」里的小卡片，它会把那份的值填进来；启用、停用和切换都在「已保存的配置」卡片里点一下完成。密钥会加密保存，页面上不会显示。', 'sakura-imgopt' ),
+			'description' => __( '这张卡片用来新增一份存储配置，默认是空表单。要修改已经保存的配置，点右侧「服务商的已保存配置」里的小卡片，它会把那份的值填进来；启用、停用和切换都在「已保存的配置」卡片里点一下完成。密钥会加密保存，页面上不会显示。', 'sakura-imgopt' ),
 			'save'        => __( '保存为新配置', 'sakura-imgopt' ),
 			'lockedNote'  => $constants_locked ? __( '站点配置文件里写死了云存储参数，非空的常量会覆盖这里填写的连接信息。', 'sakura-imgopt' ) : '',
 			'note'        => __( '七牛云、百度云、又拍云的 S3 兼容性还在验证，新建配置时暂不列出；已保存的配置仍可照常切换。', 'sakura-imgopt' ),
@@ -538,6 +538,7 @@ final class Storage_Payload {
 			'fields'      => array(
 				'profileName' => array(
 					'label'       => __( '配置名称', 'sakura-imgopt' ),
+					'width'       => 'short',
 					'placeholder' => __( '例如：主站图床、备份桶', 'sakura-imgopt' ),
 					'hint'        => __( '用于区分同一服务商下的多个存储桶；留空会自动按服务商和存储桶命名。', 'sakura-imgopt' ),
 				),
@@ -550,37 +551,47 @@ final class Storage_Payload {
 					'savedLabel' => __( '服务商的已保存配置', 'sakura-imgopt' ),
 					'testLabel'  => __( '测试连接', 'sakura-imgopt' ),
 					'testTitle'  => __( '用下面表单里当前填写的参数测试一次，不会保存，也不会上传文件。', 'sakura-imgopt' ),
+					'hint'       => __( '选好服务商后，下面的提示会按该厂商更新；右侧是这家服务商已保存的配置，点一下就载入到表单。', 'sakura-imgopt' ),
 				),
 				'bucket'      => array(
 					'label' => (string) $current_hints['bucket_label'],
+					'width' => 'short',
 					'hint'  => (string) $current_hints['bucket'],
 					'doge'  => __( '获取 SDK 参数', 'sakura-imgopt' ),
 				),
 				'region'      => array(
 					'label'       => __( '地域', 'sakura-imgopt' ),
+					'width'       => 'short',
 					'placeholder' => 'us-east-1',
 					'hint'        => (string) $current_hints['region'],
 				),
 				'endpoint'    => array(
 					'label'       => __( '服务地址', 'sakura-imgopt' ),
+					'width'       => 'url',
 					'placeholder' => (string) $current_hints['placeholder'],
 					'hint'        => (string) $current_hints['endpoint'],
 				),
 				'key'         => array(
 					'label'       => __( 'Access Key', 'sakura-imgopt' ),
+					'width'       => 'url',
 					'placeholder' => $has_key ? __( '已保存，留空保持不变', 'sakura-imgopt' ) : __( '请输入访问密钥', 'sakura-imgopt' ),
+					'hint'        => __( '密钥会加密保存，页面上只显示占位符；留空表示保持已保存的值不变。', 'sakura-imgopt' ),
 				),
 				'secret'      => array(
 					'label'       => __( 'Secret Key', 'sakura-imgopt' ),
+					'width'       => 'url',
 					'placeholder' => $has_secret ? __( '已保存，留空保持不变', 'sakura-imgopt' ) : __( '请输入密钥', 'sakura-imgopt' ),
+					'hint'        => __( 'Secret Key 同样加密保存；更换密钥时两项要一起填。', 'sakura-imgopt' ),
 				),
 				'uploadPath'  => array(
 					'label'   => __( '云端路径前缀', 'sakura-imgopt' ),
+					'width'   => 'url',
 					'hint'    => $path_hint,
 					'locked'  => 'wordpress_option' === $upload_path_src,
 				),
 				'uploadUrlPath' => array(
 					'label'       => __( '图片地址前缀', 'sakura-imgopt' ),
+					'width'       => 'url',
 					'placeholder' => 'https://cdn.example.com/wp-content/uploads',
 					'hint'        => __( '保存后会写入 WordPress 的图片地址设置，前台图片会换用这个域名。留空表示继续使用站点自己的地址。', 'sakura-imgopt' ),
 				),
@@ -641,6 +652,7 @@ final class Storage_Payload {
 			'title'       => __( '上传高级设置', 'sakura-imgopt' ),
 			'description' => __( '上传在产生附件的请求里当场完成。这些设置决定失败后还要试几次、每次之间停多久，改完立即生效。', 'sakura-imgopt' ),
 			'save'        => __( '保存设置', 'sakura-imgopt' ),
+			'saving'      => __( '保存中…', 'sakura-imgopt' ),
 			'fields'      => array(
 				array(
 					'name'    => 'upload_concurrency',
@@ -652,6 +664,7 @@ final class Storage_Payload {
 							: '' ),
 					'value'   => (string) $concurrency,
 					'type'    => 'select',
+					'width'   => 'fit',
 					'options' => $concurrency_options,
 				),
 				array(
@@ -660,6 +673,7 @@ final class Storage_Payload {
 					'hint'    => __( '超过 16 MB 的文件按分片上传。调大减少请求数、适合带宽好的链路；调小适合不稳定网络，单次失败重传的代价更小。S3 要求每片至少 5 MB。', 'sakura-imgopt' ),
 					'value'   => (string) $part_mb,
 					'type'    => 'select',
+					'width'   => 'fit',
 					'options' => $part_options,
 				),
 				array(

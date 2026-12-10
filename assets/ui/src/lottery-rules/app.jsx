@@ -25,7 +25,7 @@ function isOn( value ) {
  * three bands as every other field, which is what puts the 38×22 track on the
  * row's control line instead of floating above the inputs beside it.
  */
-function FieldControl( { field, value, strings, onChange } ) {
+function FieldControl( { field, value, unit, disabled, strings, onChange } ) {
 	const id = field.id || 'sakura_lottery_' + field.key;
 	const name = field.name || field.key;
 	const hintId = field.hint ? id + '-hint' : undefined;
@@ -121,6 +121,10 @@ function FieldControl( { field, value, strings, onChange } ) {
 				step={ field.step }
 				placeholder={ field.placeholder }
 				inputMode={ 'number' === field.type ? 'decimal' : undefined }
+				disabled={ disabled }
+				/* 03 §10.2.5：读屏要念「每日免费次数（次）」，而不是「3 次 次」。 */
+				aria-label={ unit ? field.label + '（' + unit + '）' : undefined }
+				style={ field.ch ? { '--ch': String( field.ch ) } : undefined }
 				onChange={ ( event ) => onChange( field.key, event.target.value ) }
 			/>
 		);
@@ -131,9 +135,9 @@ function FieldControl( { field, value, strings, onChange } ) {
 			<div className="field__main">
 				<label className="field__label" htmlFor={ id }>{ field.label }</label>
 			</div>
-			<div className={ 'field__control' + ( field.unit ? ' field__inline-part' : '' ) }>
+			<div className={ 'field__control' + ( unit ? ' field__inline-part' : '' ) }>
 				{ control }
-				{ field.unit ? <span className="field__unit">{ field.unit }</span> : null }
+				{ unit ? <span className="field__unit" aria-hidden="true">{ unit }</span> : null }
 			</div>
 			{ notes }
 		</div>
@@ -175,6 +179,29 @@ function SettingsCard( { card, rest, strings } ) {
 	const titleRef = useRef( null );
 	const dirty = JSON.stringify( draft ) !== JSON.stringify( saved );
 	const change = ( key, value ) => setDraft( ( current ) => ( { ...current, [ key ]: value } ) );
+
+	/*
+	 * 03 §10.2.5：条件单位。字段声明 unitFrom + units 时，单位由同一张卡里另一个
+	 * 字段的当前值解析；解析为空（成本类型 = 免费）就意味着这个字段不适用，直接
+	 * 禁用，而不是留一个能填但没有单位的空框。
+	 */
+	const unitOf = ( field ) => {
+		if ( field.unitFrom && field.units && 'object' === typeof field.units ) {
+			return field.units[ String( draft[ field.unitFrom ] ) ] || '';
+		}
+
+		return field.unit || '';
+	};
+	const lockedOf = ( field ) => Boolean( field.unitFrom && field.units ) && '' === unitOf( field );
+
+	// 03 §10.2.2：列数由卡片声明；样式表仍拥有 grid-template-columns，
+	// 行内只放数值，断点才有机会把它收回去。
+	const gridStyle = Number( card.cols ) > 0 || card.cols_template
+		? {
+				...( Number( card.cols ) > 0 ? { '--g-field-cols': String( card.cols ) } : {} ),
+				...( card.cols_template ? { '--g-field-cols-template': String( card.cols_template ) } : {} ),
+		  }
+		: undefined;
 	const submit = () => {
 		setDismissed( false );
 		// React 19 warns when the action returned by useActionState is invoked
@@ -210,12 +237,14 @@ function SettingsCard( { card, rest, strings } ) {
 				}
 
 				const body = (
-					<div className="lottery-fieldgrid">
+					<div className="lottery-fieldgrid" style={ gridStyle }>
 						{ fields.map( ( field ) => (
 							<FieldControl
 								key={ field.key }
 								field={ field }
 								value={ draft[ field.key ] }
+								unit={ unitOf( field ) }
+								disabled={ lockedOf( field ) }
 								strings={ strings }
 								onChange={ change }
 							/>

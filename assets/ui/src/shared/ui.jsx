@@ -394,7 +394,13 @@ export function Card( { card, titleProps, titleRef, actions, children, className
 
 	return (
 		<section
-			className={ [ card.wide ? 'card card--wide' : 'card', half ? 'card--half' : '', className ].filter( Boolean ).join( ' ' ) }
+			className={ [
+				card.wide ? 'card card--wide' : 'card',
+				half ? 'card--half' : '',
+				// 03 §10.2.0：粗略文本卡（整宽 textarea）不参与三段对齐与列模板。
+				'stack' === card.layout ? 'card--stack' : '',
+				className,
+			].filter( Boolean ).join( ' ' ) }
 			data-sakura-card={ card.id }
 			style={ style }
 		>
@@ -434,7 +440,11 @@ export function Field( { field, value, onChange, disabled } ) {
 	const hintId = field.hint ? `${ field.id }-hint` : undefined;
 	// 03 §10.2: width comes from the descriptor (`short` / `url` / `fit`), never
 	// from a page-level CSS override.
-	const after  = Boolean( field.hint_after );
+	//
+	// 2026-12-09: the hint always sits in `.field__notes`. The old `hint_after`
+	// switch let a page keep the hint under the label, which made that label band
+	// taller than its neighbour's and pushed the whole control row down — the
+	// three-band contract in 03 §10.2.3 cannot hold with two definitions.
 	const classes = [
 		'field',
 		`field--${ field.type }`,
@@ -448,6 +458,9 @@ export function Field( { field, value, onChange, disabled } ) {
 			{ field.hint }
 		</p>
 	) : null;
+	// 03 §10.2.5：单位由 aria-hidden 的 span 显示，读屏从输入框的可访问名里拿单位，
+	// 否则会念成「20 px px」。
+	const ariaLabel = field.unit ? field.label + '（' + field.unit + '）' : undefined;
 
 	return (
 		<div className={ classes }>
@@ -455,7 +468,6 @@ export function Field( { field, value, onChange, disabled } ) {
 				<label className="field__label" htmlFor={ field.id }>
 					{ field.label }
 				</label>
-				{ after ? null : hint }
 			</div>
 			<div className={ 'field__control' + ( field.unit ? ' field__inline-part' : '' ) }>
 				{ 'select' === field.type ? (
@@ -465,6 +477,7 @@ export function Field( { field, value, onChange, disabled } ) {
 						value={ value }
 						disabled={ disabled }
 						aria-describedby={ hintId }
+						aria-label={ ariaLabel }
 						onChange={ ( event ) => onChange( field.key, event.target.value ) }
 					>
 						{ field.options.map( ( option ) => (
@@ -482,6 +495,7 @@ export function Field( { field, value, onChange, disabled } ) {
 						placeholder={ field.placeholder }
 						disabled={ disabled }
 						aria-describedby={ hintId }
+						aria-label={ ariaLabel }
 						onChange={ ( event ) => onChange( field.key, event.target.value ) }
 					/>
 				) : (
@@ -500,12 +514,13 @@ export function Field( { field, value, onChange, disabled } ) {
 						spellCheck={ field.spellcheck }
 						disabled={ disabled }
 						aria-describedby={ hintId }
+						aria-label={ ariaLabel }
 						onChange={ ( event ) => onChange( field.key, event.target.value ) }
 					/>
 				) }
-				{ field.unit ? <span className="field__unit">{ field.unit }</span> : null }
+				{ field.unit ? <span className="field__unit" aria-hidden="true">{ field.unit }</span> : null }
 			</div>
-			{ after ? <div className="field__notes">{ hint }</div> : null }
+			{ hint ? <div className="field__notes">{ hint }</div> : null }
 		</div>
 	);
 }

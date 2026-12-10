@@ -353,30 +353,30 @@ final class Settings_Cards {
 				'title'  => __( '容量与数量', 'sakura-imgopt' ),
 				'hint'   => __( '决定每个用户能存多少、能建多少。', 'sakura-imgopt' ),
 				'fields' => array(
-					self::field( 'quota_default_bytes_mb', __( '默认单人容量（MB）', 'sakura-imgopt' ), __( '默认 512，用户可在「用户容量」里单独调整。', 'sakura-imgopt' ), 1, 1048576 ),
-					self::field( 'max_file_bytes_mb', __( '单文件上限（MB）', 'sakura-imgopt' ), __( '默认 50。', 'sakura-imgopt' ), 1, 1024 ),
-					self::field( 'max_user_files', __( '每人文件数', 'sakura-imgopt' ), __( '超过后不能再上传。', 'sakura-imgopt' ), 1, 100000 ),
-					self::field( 'max_user_folders', __( '每人文件夹数', 'sakura-imgopt' ), '', 1, 10000 ),
-					self::field( 'max_folder_depth', __( '目录层级', 'sakura-imgopt' ), __( '根目录为第 1 层。', 'sakura-imgopt' ), 1, 32 ),
+					self::field( 'quota_default_bytes_mb', __( '默认单人容量', 'sakura-imgopt' ), __( '默认 512，用户可在「用户容量」里单独调整。', 'sakura-imgopt' ), 1, 1048576, 'MB' ),
+					self::field( 'max_file_bytes_mb', __( '单文件上限', 'sakura-imgopt' ), __( '默认 50。', 'sakura-imgopt' ), 1, 1024, 'MB' ),
+					self::field( 'max_user_files', __( '每人文件数', 'sakura-imgopt' ), __( '超过后不能再上传。', 'sakura-imgopt' ), 1, 100000, __( '个', 'sakura-imgopt' ) ),
+					self::field( 'max_user_folders', __( '每人文件夹数', 'sakura-imgopt' ), '', 1, 10000, __( '个', 'sakura-imgopt' ) ),
+					self::field( 'max_folder_depth', __( '目录层级', 'sakura-imgopt' ), __( '根目录为第 1 层。', 'sakura-imgopt' ), 1, 32, __( '层', 'sakura-imgopt' ) ),
 				),
 			),
 			array(
 				'title'  => __( '上传频率与全站预算', 'sakura-imgopt' ),
 				'hint'   => __( '防止集中占用带宽与服务端资源。', 'sakura-imgopt' ),
 				'fields' => array(
-					self::field( 'daily_upload_files', __( '每日上传文件数', 'sakura-imgopt' ), '', 1, 100000 ),
-					self::field( 'daily_upload_bytes_mb', __( '每日上传量（MB）', 'sakura-imgopt' ), __( '按 UTC 自然日累计。', 'sakura-imgopt' ), 1, 1048576 ),
-					self::field( 'upload_requests_per_minute', __( '每分钟上传请求', 'sakura-imgopt' ), '', 1, 600 ),
-					self::field( 'site_storage_budget_bytes_mb', __( '全站容量预算（MB）', 'sakura-imgopt' ), __( '0 表示不启用全站预算。', 'sakura-imgopt' ), 0, 1048576 ),
-					self::field( 'site_storage_warning_percent', __( '预算告警阈值', 'sakura-imgopt' ), __( '百分比，达到后提示管理员。', 'sakura-imgopt' ), 10, 100 ),
+					self::field( 'daily_upload_files', __( '每日上传文件数', 'sakura-imgopt' ), '', 1, 100000, __( '个', 'sakura-imgopt' ) ),
+					self::field( 'daily_upload_bytes_mb', __( '每日上传量', 'sakura-imgopt' ), __( '按 UTC 自然日累计。', 'sakura-imgopt' ), 1, 1048576, 'MB' ),
+					self::field( 'upload_requests_per_minute', __( '每分钟上传请求', 'sakura-imgopt' ), '', 1, 600, __( '次', 'sakura-imgopt' ) ),
+					self::field( 'site_storage_budget_bytes_mb', __( '全站容量预算', 'sakura-imgopt' ), __( '0 表示不启用全站预算。', 'sakura-imgopt' ), 0, 1048576, 'MB' ),
+					self::field( 'site_storage_warning_percent', __( '预算告警阈值', 'sakura-imgopt' ), __( '百分比，达到后提示管理员。', 'sakura-imgopt' ), 10, 100, '%' ),
 				),
 			),
 			array(
 				'title'  => __( '删除申请', 'sakura-imgopt' ),
 				'hint'   => __( '限制用户提交的审核单数量与体量。', 'sakura-imgopt' ),
 				'fields' => array(
-					self::field( 'max_pending_delete_requests', __( '待处理申请上限', 'sakura-imgopt' ), __( '每人最多同时存在的待审核申请。', 'sakura-imgopt' ), 1, 200 ),
-					self::field( 'max_delete_request_items', __( '单个申请对象上限', 'sakura-imgopt' ), __( '一个申请最多包含的文件和文件夹数量。', 'sakura-imgopt' ), 1, 10000 ),
+					self::field( 'max_pending_delete_requests', __( '待处理申请上限', 'sakura-imgopt' ), __( '每人最多同时存在的待审核申请。', 'sakura-imgopt' ), 1, 200, __( '个', 'sakura-imgopt' ) ),
+					self::field( 'max_delete_request_items', __( '单个申请对象上限', 'sakura-imgopt' ), __( '一个申请最多包含的文件和文件夹数量。', 'sakura-imgopt' ), 1, 10000, __( '个', 'sakura-imgopt' ) ),
 				),
 			),
 		);
@@ -392,12 +392,15 @@ final class Settings_Cards {
 	 * @param int    $max   Maximum.
 	 * @return array<string,mixed>
 	 */
-	private static function field( string $key, string $label, string $hint, int $min, int $max ): array {
+	private static function field( string $key, string $label, string $hint, int $min, int $max, string $unit = '' ): array {
 		return array(
 			'key'   => $key,
 			'id'    => 'sakura-' . str_replace( '_', '-', $key ),
 			'label' => $label,
 			'hint'  => $hint,
+			'type'  => 'number',
+			'width' => 'fit',
+			'unit'  => $unit,
 			'min'   => (string) $min,
 			'max'   => (string) $max,
 		);
@@ -425,14 +428,16 @@ final class Settings_Cards {
 					__( '每 10 分钟上传文件数', 'sakura-imgopt' ),
 					__( '与主题「10 分钟」上限一致；0 表示不限制。', 'sakura-imgopt' ),
 					0,
-					100000
+					100000,
+					__( '个', 'sakura-imgopt' )
 				),
 				self::field(
 					'theme_upload_limit_day',
 					__( '每天上传文件数', 'sakura-imgopt' ),
 					__( '与主题「每天」上限一致；0 表示不限制。', 'sakura-imgopt' ),
 					0,
-					100000
+					100000,
+					__( '个', 'sakura-imgopt' )
 				),
 			),
 		);

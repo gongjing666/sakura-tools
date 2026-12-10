@@ -28,7 +28,8 @@ function sameValues( left, right ) {
 
 export default function App( { boot } ) {
 	const cards = Object.fromEntries( ( boot.cards || [] ).map( ( card ) => [ card.id, card ] ) );
-	const layoutCard = cards.layout;
+	// 布局设置卡与环境诊断卡同页；缺卡时给一个空壳，初始 state 与渲染都不必再判空。
+	const layoutCard = cards.layout || { fields: [], values: {}, note: '', save: '' };
 	const [ draft, setDraft ] = useState( () => draftFromFields( layoutCard.fields ) );
 	const [ saved, setSaved ] = useState( () => draftFromFields( layoutCard.fields ) );
 	const [ saving, setSaving ] = useState( false );
@@ -36,12 +37,16 @@ export default function App( { boot } ) {
 	const saveRef = useRef( null );
 	const dirty = ! sameValues( draft, saved );
 
-	// Paint the canvas with whatever the server just confirmed. The first run
-	// re-applies the same values the inline style already carries, which is
-	// harmless and keeps one code path for "before" and "after" a save.
+	/*
+	 * 只有本页带 layout 卡片时才动画布：缺卡时 saved 是空对象，2026-12-10
+	 * 就是它把整站五个 CSS 变量写成 undefinedpx 的。服务端渲染的行内样式
+	 * 本来就是对的，不要拿空值覆盖。
+	 */
 	useEffect( () => {
-		applyCanvas( saved );
-	}, [ saved ] );
+		if ( layoutCard.fields.length ) {
+			applyCanvas( saved );
+		}
+	}, [ saved, layoutCard.fields.length ] );
 
 	const changeField = useCallback( ( key, value ) => {
 		setDraft( ( current ) => ( { ...current, [ key ]: value } ) );
@@ -94,7 +99,9 @@ export default function App( { boot } ) {
 			<PageHead head={ boot.head } />
 
 			<div className="page-body">
-					<KpiBoard score={ boot.data.score } kpis={ boot.data.kpis } />
+					{ boot.data.kpis.length ? (
+						<KpiBoard score={ boot.data.score } kpis={ boot.data.kpis } />
+					) : null }
 
 					<div className="card-grid" data-sakura-layout="system-settings" data-sakura-group="main">
 						<Card card={ cards.runtime }>
@@ -113,42 +120,44 @@ export default function App( { boot } ) {
 							<ExtensionGrid card={ cards.extensions } />
 						</Card>
 
-						<Card card={ layoutCard } titleProps={ { tabIndex: -1, 'data-sakura-return-target': '' } }>
-							<form className="card__form" id="sakura-card-form-layout" onSubmit={ submit }>
-								<div className="field-list">
-									{ layoutCard.fields.map( ( field ) => (
-										<Fragment key={ field.id }>
-											{ field.group ? (
-												<p className="system-field-group">{ field.group }</p>
-											) : null }
-											<Field
-												field={ field }
-												value={ draft[ field.key ] }
-												onChange={ changeField }
-												disabled={ saving }
+						{ layoutCard.fields.length ? (
+							<Card card={ layoutCard } titleProps={ { tabIndex: -1, 'data-sakura-return-target': '' } }>
+								<form className="card__form" id="sakura-card-form-layout" onSubmit={ submit }>
+									<div className="field-list">
+										{ layoutCard.fields.map( ( field ) => (
+											<Fragment key={ field.id }>
+												{ field.group ? (
+													<p className="system-field-group">{ field.group }</p>
+												) : null }
+												<Field
+													field={ field }
+													value={ draft[ field.key ] }
+													onChange={ changeField }
+													disabled={ saving }
+												/>
+											</Fragment>
+										) ) }
+									</div>
+									<p className="system-note">{ layoutCard.note }</p>
+									<div className="card__savebar">
+										<button
+											type="submit"
+											className="btn btn--primary"
+											ref={ saveRef }
+											disabled={ ! dirty }
+											aria-busy={ saving ? 'true' : undefined }
+											aria-disabled={ saving ? 'true' : undefined }
+										>
+											<BusyLabel
+												idle={ layoutCard.save }
+												active={ boot.strings.saving }
+												busy={ saving }
 											/>
-										</Fragment>
-									) ) }
-								</div>
-								<p className="system-note">{ layoutCard.note }</p>
-								<div className="card__savebar">
-									<button
-										type="submit"
-										className="btn btn--primary"
-										ref={ saveRef }
-										disabled={ ! dirty }
-										aria-busy={ saving ? 'true' : undefined }
-										aria-disabled={ saving ? 'true' : undefined }
-									>
-										<BusyLabel
-											idle={ layoutCard.save }
-											active={ boot.strings.saving }
-											busy={ saving }
-										/>
-									</button>
-								</div>
-							</form>
-						</Card>
+										</button>
+									</div>
+								</form>
+							</Card>
+						) : null }
 					</div>
 				</div>
 

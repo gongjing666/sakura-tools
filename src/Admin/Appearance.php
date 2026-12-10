@@ -33,7 +33,10 @@ final class Appearance {
 	public const DEFAULTS = array(
 		'page_width'   => self::DEFAULT_WIDTH,
 		'border_width' => 1,
-		'radius'       => 18,
+		// 2026-12-10：这个默认值必须与 tokens.css 的 --g-radius-card 完全一致。
+		// 令牌在 2026-11-20 改成 22px 时这里没跟着改，于是「圆角 = 18」被当成默认值
+		// 跳过、实际渲染 22px —— 0–40 里唯一一个填了也没用的值。
+		'radius'       => 22,
 		'shadow'       => 'default',
 	);
 
@@ -59,8 +62,8 @@ final class Appearance {
 
 		return array(
 			'page_width'   => self::clamp_int( $value['page_width'] ?? self::DEFAULT_WIDTH, self::MIN_WIDTH, self::MAX_WIDTH, self::DEFAULT_WIDTH ),
-			'border_width' => self::clamp_int( $value['border_width'] ?? 1, 0, self::MAX_BORDER, 1 ),
-			'radius'       => self::clamp_int( $value['radius'] ?? 18, 0, self::MAX_RADIUS, 18 ),
+			'border_width' => self::clamp_int( $value['border_width'] ?? self::DEFAULTS['border_width'], 0, self::MAX_BORDER, (int) self::DEFAULTS['border_width'] ),
+			'radius'       => self::clamp_int( $value['radius'] ?? self::DEFAULTS['radius'], 0, self::MAX_RADIUS, (int) self::DEFAULTS['radius'] ),
 			'shadow'       => in_array( $value['shadow'] ?? '', array( 'none', 'soft', 'strong' ), true ) ? (string) $value['shadow'] : 'default',
 		);
 	}
@@ -77,11 +80,16 @@ final class Appearance {
 			$style[] = '--g-page-max:' . $values['page_width'] . 'px';
 		}
 
-		if ( 1 !== $values['border_width'] ) {
+		/*
+		 * 比较对象必须是 self::DEFAULTS，不能写死数字：这里曾写死 1 / 18，
+		 * 令牌改成 22 后「等于默认值就不输出」的判断永远命中旧值，圆角 18 于是
+		 * 成了唯一一个填了也没用的值（2026-12-10）。
+		 */
+		if ( (int) self::DEFAULTS['border_width'] !== $values['border_width'] ) {
 			$style[] = '--g-card-border-width:' . $values['border_width'] . 'px';
 		}
 
-		if ( 18 !== $values['radius'] ) {
+		if ( (int) self::DEFAULTS['radius'] !== $values['radius'] ) {
 			$style[] = '--g-radius-card:' . $values['radius'] . 'px';
 		}
 

@@ -161,11 +161,6 @@ function TextRow( { field, value, onChange } ) {
 				<label className="field__label" htmlFor={ field.id }>
 					{ field.label }
 				</label>
-				{ field.hint ? (
-					<p className="field__hint" id={ hintId }>
-						{ field.hint }
-					</p>
-				) : null }
 			</div>
 			<div className={ 'field__control' + ( field.unit ? ' field__inline-part' : '' ) }>
 				<input
@@ -181,6 +176,13 @@ function TextRow( { field, value, onChange } ) {
 				/>
 				{ field.unit ? <span className="field__unit">{ field.unit }</span> : null }
 			</div>
+			{ field.hint ? (
+				<div className="field__notes">
+					<p className="field__hint" id={ hintId }>
+						{ field.hint }
+					</p>
+				</div>
+			) : null }
 		</div>
 	);
 }
@@ -420,9 +422,6 @@ export default function MonitoringCard( { section, rest, nonce, onSaved } ) {
 								<div className="field field--full field--check">
 									<div className="field__main">
 										<span className="field__label">{ alert.enabled.label }</span>
-										<p className="field__hint" id={ enabledHintId }>
-											{ alert.enabled.hint }
-										</p>
 									</div>
 									<div className="field__control">
 										<label className="check check--stacked" htmlFor={ alert.enabled.id }>
@@ -441,6 +440,11 @@ export default function MonitoringCard( { section, rest, nonce, onSaved } ) {
 											</span>
 										</label>
 									</div>
+									<div className="field__notes">
+										<p className="field__hint" id={ enabledHintId }>
+											{ alert.enabled.hint }
+										</p>
+									</div>
 								</div>
 
 								<TextRow
@@ -449,7 +453,7 @@ export default function MonitoringCard( { section, rest, nonce, onSaved } ) {
 									onChange={ ( value ) => setValue( alert.webhook.key, value ) }
 								/>
 
-								<div className="monitor-fields field field--full">
+								<div className="monitor-fields" style={ { '--g-field-cols': '3' } }>
 									{ alert.thresholds.map( ( field ) => (
 										<Field
 											key={ field.id }

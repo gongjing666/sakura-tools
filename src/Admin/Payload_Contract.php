@@ -63,6 +63,7 @@ final class Payload_Contract {
 	 */
 	public static function normalize( array $payload, string $page ): array {
 		$payload['cards']   = self::cards( $payload['cards'] ?? array() );
+		$payload['cards']   = self::replate( $payload['cards'], Layout::layout_for_page( $page ) );
 		$payload['strings'] = isset( $payload['strings'] ) && is_array( $payload['strings'] ) ? $payload['strings'] : array();
 		$payload['rest']    = self::rest( isset( $payload['rest'] ) && is_array( $payload['rest'] ) ? $payload['rest'] : array(), $page );
 
@@ -101,6 +102,38 @@ final class Payload_Contract {
 			),
 			$page
 		);
+	}
+
+	/**
+	 * 用 Layout::plan() 重算每张卡的行/列/跨度（03 §10.2.0）。
+	 *
+	 * 手写 span 的做法在 2026-12-09 退役：卡片能不能占半列由内容形态决定，
+	 * 不由页面逐张声明。算不出计划的布局保持原样（向后兼容）。
+	 *
+	 * @param array<int,array<string,mixed>> $cards  Cards in reading order.
+	 * @param string                         $layout Layout id.
+	 * @return array<int,array<string,mixed>>
+	 */
+	private static function replate( array $cards, string $layout ): array {
+		if ( '' === $layout ) {
+			return $cards;
+		}
+
+		$plan = Layout::plan( $layout, $cards );
+
+		if ( array() === $plan ) {
+			return $cards;
+		}
+
+		foreach ( $cards as $index => $card ) {
+			$id = isset( $card['id'] ) ? (string) $card['id'] : '';
+
+			if ( '' !== $id && isset( $plan[ $id ] ) ) {
+				$cards[ $index ]['placement'] = $plan[ $id ];
+			}
+		}
+
+		return $cards;
 	}
 
 	/**

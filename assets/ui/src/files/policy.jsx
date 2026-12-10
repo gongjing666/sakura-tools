@@ -113,7 +113,7 @@ export default function Policy( { card, rest, strings, onSection, onNotice } ) {
 							{ ( group.fields || [] ).map( ( field ) => (
 								<Field
 									key={ field.key }
-									field={ { ...field, type: "number" } }
+									field={ field }
 									value={ draft[ field.key ] || "" }
 									onChange={ change }
 								/>
@@ -133,7 +133,7 @@ export default function Policy( { card, rest, strings, onSection, onNotice } ) {
 							{ ( limits.fields || [] ).map( ( field ) => (
 								<Field
 									key={ field.key }
-									field={ { ...field, type: "number" } }
+									field={ field }
 									value={ draft[ field.key ] || "" }
 									onChange={ change }
 								/>
@@ -165,17 +165,20 @@ export default function Policy( { card, rest, strings, onSection, onNotice } ) {
 
 										return (
 											<label className="zibll-cell" key={ key }>
-												<input
-													type="number"
-													name={ key }
-													min="0"
-													max="100000"
-													step="1"
-													aria-label={ label + " " + row.label }
-													value={ draft[ key ] ?? "" }
-													onChange={ ( event ) => change( key, event.target.value ) }
-												/>
-												<em>MB</em>
+												<span className="zibll-cell__label" aria-hidden="true">{ label }</span>
+												<span className="field__inline-part">
+													<input
+														type="number"
+														name={ key }
+														min="0"
+														max="100000"
+														step="1"
+														aria-label={ label + " " + row.label + "（" + zibll.sizeUnit + "）" }
+														value={ draft[ key ] ?? "" }
+														onChange={ ( event ) => change( key, event.target.value ) }
+													/>
+													<span className="field__unit" aria-hidden="true">{ zibll.sizeUnit }</span>
+												</span>
 											</label>
 										);
 									} ) }
@@ -185,16 +188,19 @@ export default function Policy( { card, rest, strings, onSection, onNotice } ) {
 						<div className="zibll-extra">
 							<label className="zibll-inline">
 								<span>{ strings.zibllBatch }</span>
-								<input
-									type="number"
-									name="zibll_batch"
-									min="0"
-									max="100"
-									step="1"
-									value={ draft.zibll_batch ?? "" }
-									onChange={ ( event ) => change( "zibll_batch", event.target.value ) }
-								/>
-								<em>{ strings.zibllBatchUnit }</em>
+								<span className="field__inline-part">
+									<input
+										type="number"
+										name="zibll_batch"
+										min="0"
+										max="100"
+										step="1"
+										aria-label={ strings.zibllBatch + "（" + strings.zibllBatchUnit + "）" }
+										value={ draft.zibll_batch ?? "" }
+										onChange={ ( event ) => change( "zibll_batch", event.target.value ) }
+									/>
+									<span className="field__unit" aria-hidden="true">{ strings.zibllBatchUnit }</span>
+								</span>
 							</label>
 							<label className="check">
 								<input

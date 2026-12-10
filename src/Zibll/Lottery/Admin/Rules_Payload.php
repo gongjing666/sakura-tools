@@ -111,7 +111,11 @@ final class Rules_Payload {
 					$this->field( 'lottery_rules', __( '规则', 'sakura-imgopt' ), 'textarea', array( 'rows' => 8, 'hint' => __( '支持安全 HTML（与文章正文同一套过滤）。', 'sakura-imgopt' ) ) ),
 				),
 				$this->subset( $all, 'copy' ),
-				array( 'save_card' => 'copy' )
+				array(
+					'save_card' => 'copy',
+					// 03 §10.2.0：整宽文本域，单列两段式。
+					'layout'    => 'stack',
+				)
 			),
 			$this->form_card(
 				'rules-campaign',
@@ -132,15 +136,22 @@ final class Rules_Payload {
 							'none'    => __( '免费', 'sakura-imgopt' ),
 						) ),
 						'width'   => 'fit',
+						'hint'    => __( '决定下方三个「单次消耗」的单位；选「免费」时它们不可用。', 'sakura-imgopt' ),
 					) ),
-					$this->field( 'lottery_wheel_cost', __( '轮盘单次消耗', 'sakura-imgopt' ), 'number', array( 'min' => 0, 'max' => 100000000, 'step' => 0.01 ) ),
-					$this->field( 'lottery_scratch_cost', __( '刮刮乐单次消耗', 'sakura-imgopt' ), 'number', array( 'min' => 0, 'max' => 100000000, 'step' => 0.01 ) ),
-					$this->field( 'lottery_dice_cost', __( '骰子单次消耗', 'sakura-imgopt' ), 'number', array( 'min' => 0, 'max' => 100000000, 'step' => 0.01 ) ),
+					$this->cost_field( 'lottery_wheel_cost', __( '轮盘单次消耗', 'sakura-imgopt' ) ),
+					$this->cost_field( 'lottery_scratch_cost', __( '刮刮乐单次消耗', 'sakura-imgopt' ) ),
+					$this->cost_field( 'lottery_dice_cost', __( '骰子单次消耗', 'sakura-imgopt' ) ),
 					$this->field( 'lottery_user_win_limit', __( '每人中奖上限', 'sakura-imgopt' ), 'number', array( 'min' => 0, 'max' => 100000, 'step' => 1, 'unit' => __( '次', 'sakura-imgopt' ), 'hint' => __( '三种玩法合并计数，按自然日；0 表示不限。', 'sakura-imgopt' ) ) ),
 					$this->field( 'lottery_allow_repeat', __( '允许重复中奖', 'sakura-imgopt' ), 'toggle', array( 'hint' => __( '关闭后每个奖品每人只中一次；开启时按每个奖池项的「单用户上限」控制。', 'sakura-imgopt' ) ) ),
 				),
 				$this->subset( $all, 'campaign' ),
-				array( 'save_card' => 'campaign' )
+				array(
+					'save_card' => 'campaign',
+					// 03 §10.2.2：12 个短字段在宽卡上四列刚好三行；第一列放宽给
+					// 「开始时间~结束时间」，四等分时 273px 会把结束时间截断。
+					'cols'          => 4,
+					'cols_template' => '1.5fr 1fr 1fr 1fr',
+				)
 			),
 			$this->form_card(
 				'rules-risk',
@@ -148,11 +159,11 @@ final class Rules_Payload {
 				__( '安全风控与资产预算', 'sakura-imgopt' ),
 				__( '六个限流维度控制并发与刷取；两项每日预算控制当天能发出去多少。', 'sakura-imgopt' ),
 				array(
-					$this->field( 'lottery_limit_user_2s', __( '同一用户 / 2 秒', 'sakura-imgopt' ), 'number', array( 'min' => 1, 'max' => 5, 'step' => 1, 'unit' => __( '次', 'sakura-imgopt' ) ) ),
-					$this->field( 'lottery_limit_user_minute', __( '同一用户 / 分钟', 'sakura-imgopt' ), 'number', array( 'min' => 1, 'max' => 300, 'step' => 1, 'unit' => __( '次', 'sakura-imgopt' ) ) ),
+					$this->field( 'lottery_limit_user_2s', __( '同一用户 / 2 秒', 'sakura-imgopt' ), 'number', array( 'min' => 1, 'max' => 5, 'step' => 1, 'unit' => __( '次', 'sakura-imgopt' ), 'hint' => __( '防连点：2 秒内最多抽几次，默认 1。', 'sakura-imgopt' ) ) ),
+					$this->field( 'lottery_limit_user_minute', __( '同一用户 / 分钟', 'sakura-imgopt' ), 'number', array( 'min' => 1, 'max' => 300, 'step' => 1, 'unit' => __( '次', 'sakura-imgopt' ), 'hint' => __( '比 2 秒窗更能压住脚本刷取，默认 20。', 'sakura-imgopt' ) ) ),
 					$this->field( 'lottery_limit_ip_minute', __( '同一 IP / 分钟', 'sakura-imgopt' ), 'number', array( 'min' => 1, 'max' => 3000, 'step' => 1, 'unit' => __( '次', 'sakura-imgopt' ), 'hint' => __( '反向代理场景取最接近代理的公网跳；多级 CDN 需要用 filter 覆盖。', 'sakura-imgopt' ) ) ),
-					$this->field( 'lottery_limit_campaign_second', __( '活动 / 秒', 'sakura-imgopt' ), 'number', array( 'min' => 1, 'max' => 1000, 'step' => 1, 'unit' => __( '次', 'sakura-imgopt' ) ) ),
-					$this->field( 'lottery_limit_global_second', __( '全站 / 秒', 'sakura-imgopt' ), 'number', array( 'min' => 1, 'max' => 2000, 'step' => 1, 'unit' => __( '次', 'sakura-imgopt' ) ) ),
+					$this->field( 'lottery_limit_campaign_second', __( '活动 / 秒', 'sakura-imgopt' ), 'number', array( 'min' => 1, 'max' => 1000, 'step' => 1, 'unit' => __( '次', 'sakura-imgopt' ), 'hint' => __( '整个活动每秒处理量，默认 50；超出排队或 429。', 'sakura-imgopt' ) ) ),
+					$this->field( 'lottery_limit_global_second', __( '全站 / 秒', 'sakura-imgopt' ), 'number', array( 'min' => 1, 'max' => 2000, 'step' => 1, 'unit' => __( '次', 'sakura-imgopt' ), 'hint' => __( '插件所有活动的总闸门，默认 100。', 'sakura-imgopt' ) ) ),
 					$this->field( 'lottery_limit_concurrency', __( '并发租约', 'sakura-imgopt' ), 'number', array( 'min' => 1, 'max' => 500, 'step' => 1, 'unit' => __( '个', 'sakura-imgopt' ), 'hint' => __( '同时在处理中的抽奖上限，超过后排队或拒绝。', 'sakura-imgopt' ) ) ),
 					$this->field( 'lottery_budget_daily_points', __( '每日积分预算', 'sakura-imgopt' ), 'number', array( 'min' => 0, 'max' => 100000000, 'step' => 1, 'unit' => __( '积分', 'sakura-imgopt' ), 'hint' => __( '当天能发出去的积分总量；0 表示当天禁止积分奖。', 'sakura-imgopt' ) ) ),
 					$this->field( 'lottery_budget_daily_balance', __( '每日余额预算', 'sakura-imgopt' ), 'number', array( 'min' => 0, 'max' => 100000000, 'step' => 0.01, 'unit' => __( '元', 'sakura-imgopt' ), 'hint' => __( '当天能发出去的余额总量；0 表示当天禁止余额奖。', 'sakura-imgopt' ) ) ),
@@ -161,6 +172,8 @@ final class Rules_Payload {
 				array(
 					'save_card' => 'risk',
 					'warnings'  => $this->budget_warnings( $all ),
+					// 03 §10.2.2：8 个短字段四列两行，刚好排满。
+					'cols'      => 4,
 				)
 			),
 			$this->form_card(
@@ -231,7 +244,12 @@ final class Rules_Payload {
 					),
 				),
 				$this->subset( $all, 'budget' ),
-				array( 'save_card' => 'budget' )
+				array(
+					'save_card' => 'budget',
+					// 03 §10.2.2：说明都是整段文字，三列是「还能读」的上限；四列会把
+					// 每条说明折成五六行。5 个字段排 3+2，末行留空不拉伸。
+					'cols'      => 3,
+				)
 			),
 			$this->form_card(
 				'rules-animation',
@@ -239,9 +257,9 @@ final class Rules_Payload {
 				__( '玩法动画设置', 'sakura-imgopt' ),
 				__( '开关、时长、样式与降级策略。尊重系统的「减少动态效果」设置。', 'sakura-imgopt' ),
 				array(
-					$this->field( 'lottery_animation_enabled', __( '启用动画', 'sakura-imgopt' ), 'toggle', array( 'group' => 'general' ) ),
+					$this->field( 'lottery_animation_enabled', __( '启用动画', 'sakura-imgopt' ), 'toggle', array( 'group' => 'general', 'hint' => __( '关闭后三种玩法都直接显示结果。', 'sakura-imgopt' ) ) ),
 					$this->field( 'lottery_respect_reduced_motion', __( '尊重减少动态效果', 'sakura-imgopt' ), 'toggle', array( 'group' => 'general', 'hint' => __( '系统开启减少动态效果时直接展示结果。', 'sakura-imgopt' ) ) ),
-					$this->field( 'lottery_show_skip_animation', __( '显示跳过动画', 'sakura-imgopt' ), 'toggle', array( 'group' => 'general' ) ),
+					$this->field( 'lottery_show_skip_animation', __( '显示跳过动画', 'sakura-imgopt' ), 'toggle', array( 'group' => 'general', 'hint' => __( '前台显示「跳过动画」，点一下直接看结果。', 'sakura-imgopt' ) ) ),
 					$this->field( 'lottery_blur_animation_behavior', __( '切换后台时', 'sakura-imgopt' ), 'select', array(
 						'group'   => 'general',
 						'options' => $this->choices( array(
@@ -250,8 +268,9 @@ final class Rules_Payload {
 							'finish'   => __( '直接完成', 'sakura-imgopt' ),
 						) ),
 						'width'   => 'fit',
+						'hint'    => __( '切到其他标签页时：继续播 / 加速播完 / 直接完成。', 'sakura-imgopt' ),
 					) ),
-					$this->field( 'lottery_animation_fallback_timeout', __( '动画兜底超时', 'sakura-imgopt' ), 'number', array( 'group' => 'general', 'min' => 200, 'max' => 5000, 'step' => 50, 'unit' => 'ms' ) ),
+					$this->field( 'lottery_animation_fallback_timeout', __( '动画兜底超时', 'sakura-imgopt' ), 'number', array( 'group' => 'general', 'min' => 200, 'max' => 5000, 'step' => 50, 'unit' => 'ms', 'hint' => __( '超过这个时间强制出结果，防止动画卡住。', 'sakura-imgopt' ) ) ),
 					$this->field( 'lottery_wheel_animation_style', __( '轮盘样式', 'sakura-imgopt' ), 'select', array(
 						'group'   => 'wheel',
 						'options' => $this->choices( array(
@@ -264,7 +283,7 @@ final class Rules_Payload {
 						'width'   => 'fit',
 					) ),
 					$this->field( 'lottery_wheel_animation_duration', __( '轮盘时长', 'sakura-imgopt' ), 'number', array( 'group' => 'wheel', 'min' => 500, 'max' => 10000, 'step' => 100, 'unit' => 'ms' ) ),
-					$this->field( 'lottery_wheel_rotations', __( '轮盘圈数', 'sakura-imgopt' ), 'number', array( 'group' => 'wheel', 'min' => 3, 'max' => 12, 'step' => 1, 'unit' => __( '圈', 'sakura-imgopt' ) ) ),
+					$this->field( 'lottery_wheel_rotations', __( '轮盘圈数', 'sakura-imgopt' ), 'number', array( 'group' => 'wheel', 'min' => 3, 'max' => 12, 'step' => 1, 'unit' => __( '圈', 'sakura-imgopt' ), 'hint' => __( '圈数越多转得越久，默认 6。', 'sakura-imgopt' ) ) ),
 					$this->field( 'lottery_wheel_bounce', __( '轮盘回弹', 'sakura-imgopt' ), 'toggle', array( 'group' => 'wheel' ) ),
 					$this->field( 'lottery_scratch_animation_style', __( '刮刮乐样式', 'sakura-imgopt' ), 'select', array(
 						'group'   => 'scratch',
@@ -300,6 +319,9 @@ final class Rules_Payload {
 				$this->subset( $all, 'animation' ),
 				array(
 					'save_card' => 'animation',
+					// 03 §10.2.2：20 个短字段（开关/下拉/时长），四列最能压缩卡片高度；
+					// 每个分组各自成网格，末行不满时留空。
+					'cols'      => 4,
 					'groups'    => array(
 						array( 'key' => 'general', 'title' => __( '通用', 'sakura-imgopt' ), 'open' => true ),
 						array( 'key' => 'wheel', 'title' => __( '轮盘', 'sakura-imgopt' ) ),
@@ -401,6 +423,16 @@ final class Rules_Payload {
 	 * @return array<string,mixed>
 	 */
 	private function field( string $key, string $label, string $type = 'text', array $extra = array() ): array {
+		// 03 §10.2.4：控件中段宽度按 max 的位数推导，clamp() 读它；下限与列宽上限
+		// 仍由样式表决定，payload 不写像素。
+		if ( isset( $extra['max'] ) && is_numeric( $extra['max'] ) && ! isset( $extra['ch'] ) ) {
+			$digits = strlen( (string) (int) $extra['max'] );
+
+			if ( $digits > 0 ) {
+				$extra['ch'] = $digits;
+			}
+		}
+
 		return array_merge(
 			array(
 				'key'   => $key,
@@ -410,6 +442,36 @@ final class Rules_Payload {
 				'type'  => $type,
 			),
 			$extra
+		);
+	}
+
+	/**
+	 * 一处玩法的「单次消耗」字段。
+	 *
+	 * 单位随 成本类型 变化（积分 / 元），成本类型为「免费」时单位为空、控件禁用；
+	 * 三者是同一段契约，复制三份必然会漏改，所以只在 03 §10.2.5 定义一次。
+	 *
+	 * @param string $key   Setting key.
+	 * @param string $label Label.
+	 * @return array<string,mixed>
+	 */
+	private function cost_field( string $key, string $label ): array {
+		return $this->field(
+			$key,
+			$label,
+			'number',
+			array(
+				'min'      => 0,
+				'max'      => 100000000,
+				'step'     => 0.01,
+				'hint'     => __( '按「成本类型」换算，扣的是同一种货币。', 'sakura-imgopt' ),
+				'unitFrom' => 'lottery_cost_type',
+				'units'    => array(
+					'points'  => __( '积分', 'sakura-imgopt' ),
+					'balance' => __( '元', 'sakura-imgopt' ),
+					'none'    => '',
+				),
+			)
 		);
 	}
 

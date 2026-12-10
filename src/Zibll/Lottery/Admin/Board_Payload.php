@@ -88,7 +88,7 @@ final class Board_Payload {
 	 */
 	private function strings(): array {
 		return array(
-			'kicker'            => __( '棋盘编辑器', 'sakura-imgopt' ),
+			'kicker'            => 'Board',
 			'save'              => __( '保存棋盘', 'sakura-imgopt' ),
 			'saving'            => __( '保存中…', 'sakura-imgopt' ),
 			'saved'            => __( '棋盘已保存。', 'sakura-imgopt' ),

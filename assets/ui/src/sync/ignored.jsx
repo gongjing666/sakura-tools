@@ -71,7 +71,6 @@ export default function IgnoredCard( { card, data, strings, rest, frozen, onRefr
 							<label className="field__label" htmlFor="sufm-ignored-paths">
 								{ copy.ignoredLabel || '忽略路径' }
 							</label>
-							<p className="field__hint" id="sufm-ignored-paths-hint">{ copy.ignoredHint || '' }</p>
 						</div>
 						<div className="field__control">
 							<textarea
@@ -84,6 +83,9 @@ export default function IgnoredCard( { card, data, strings, rest, frozen, onRefr
 								placeholder={ copy.ignoredPlaceholder || '' }
 								aria-describedby="sufm-ignored-paths-hint"
 							/>
+						</div>
+						<div className="field__notes">
+							<p className="field__hint" id="sufm-ignored-paths-hint">{ copy.ignoredHint || '' }</p>
 						</div>
 					</div>
 				</div>

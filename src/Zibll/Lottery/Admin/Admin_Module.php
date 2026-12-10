@@ -11,6 +11,7 @@ namespace Sakura\ImageOptimizer\Zibll\Lottery\Admin;
 
 use Sakura\ImageOptimizer\Admin\Assets;
 use Sakura\ImageOptimizer\Admin\Registry;
+use Sakura\ImageOptimizer\Admin\Payload_Contract;
 use Sakura\ImageOptimizer\Contracts\Module;
 use Sakura\ImageOptimizer\Support\Hook_Loader;
 
@@ -44,7 +45,9 @@ final class Admin_Module implements Module {
 			return;
 		}
 
-		$data = ( new Environment_Payload() )->build();
+		// 放置由形态推导（03 §10.2.0）：抽奖页也必须过契约归一化，
+		// 否则 Layout::plan() 算不到这一页，卡片仍按手写 span 摆放。
+		$data = Payload_Contract::normalize( ( new Environment_Payload() )->build(), 'lottery-environment' );
 
 		require dirname( __DIR__, 4 ) . '/includes/views/lottery-environment-island.php';
 	}
@@ -59,7 +62,9 @@ final class Admin_Module implements Module {
 			return;
 		}
 
-		$data = ( new Rules_Payload() )->build();
+		// 放置由形态推导（03 §10.2.0）：抽奖页也必须过契约归一化，
+		// 否则 Layout::plan() 算不到这一页，卡片仍按手写 span 摆放。
+		$data = Payload_Contract::normalize( ( new Rules_Payload() )->build(), 'lottery-rules' );
 
 		require dirname( __DIR__, 4 ) . '/includes/views/lottery-rules-island.php';
 	}
@@ -74,7 +79,9 @@ final class Admin_Module implements Module {
 			return;
 		}
 
-		$data = ( new Pools_Payload() )->build();
+		// 放置由形态推导（03 §10.2.0）：抽奖页也必须过契约归一化，
+		// 否则 Layout::plan() 算不到这一页，卡片仍按手写 span 摆放。
+		$data = Payload_Contract::normalize( ( new Pools_Payload() )->build(), 'lottery-pools' );
 
 		require dirname( __DIR__, 4 ) . '/includes/views/lottery-pools-island.php';
 	}
@@ -89,7 +96,9 @@ final class Admin_Module implements Module {
 			return;
 		}
 
-		$data = ( new Board_Payload() )->build();
+		// 放置由形态推导（03 §10.2.0）：抽奖页也必须过契约归一化，
+		// 否则 Layout::plan() 算不到这一页，卡片仍按手写 span 摆放。
+		$data = Payload_Contract::normalize( ( new Board_Payload() )->build(), 'lottery-board' );
 
 		require dirname( __DIR__, 4 ) . '/includes/views/lottery-board-island.php';
 	}
@@ -104,7 +113,9 @@ final class Admin_Module implements Module {
 			return;
 		}
 
-		$data = ( new Fulfillment_Payload() )->build();
+		// 放置由形态推导（03 §10.2.0）：抽奖页也必须过契约归一化，
+		// 否则 Layout::plan() 算不到这一页，卡片仍按手写 span 摆放。
+		$data = Payload_Contract::normalize( ( new Fulfillment_Payload() )->build(), 'lottery-fulfillment' );
 
 		require dirname( __DIR__, 4 ) . '/includes/views/lottery-fulfillment-island.php';
 	}
@@ -119,7 +130,9 @@ final class Admin_Module implements Module {
 			return;
 		}
 
-		$data = ( new Records_Payload() )->build();
+		// 放置由形态推导（03 §10.2.0）：抽奖页也必须过契约归一化，
+		// 否则 Layout::plan() 算不到这一页，卡片仍按手写 span 摆放。
+		$data = Payload_Contract::normalize( ( new Records_Payload() )->build(), 'lottery-records' );
 
 		require dirname( __DIR__, 4 ) . '/includes/views/lottery-records-island.php';
 	}
@@ -134,7 +147,9 @@ final class Admin_Module implements Module {
 			return;
 		}
 
-		$data = ( new Audit_Payload() )->build();
+		// 放置由形态推导（03 §10.2.0）：抽奖页也必须过契约归一化，
+		// 否则 Layout::plan() 算不到这一页，卡片仍按手写 span 摆放。
+		$data = Payload_Contract::normalize( ( new Audit_Payload() )->build(), 'lottery-audit' );
 
 		require dirname( __DIR__, 4 ) . '/includes/views/lottery-audit-island.php';
 	}
@@ -149,7 +164,9 @@ final class Admin_Module implements Module {
 			return;
 		}
 
-		$data = ( new Economics_Payload() )->build();
+		// 放置由形态推导（03 §10.2.0）：抽奖页也必须过契约归一化，
+		// 否则 Layout::plan() 算不到这一页，卡片仍按手写 span 摆放。
+		$data = Payload_Contract::normalize( ( new Economics_Payload() )->build(), 'lottery-economics' );
 
 		require dirname( __DIR__, 4 ) . '/includes/views/lottery-economics-island.php';
 	}

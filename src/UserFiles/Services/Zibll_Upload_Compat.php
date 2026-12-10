@@ -114,8 +114,9 @@ final class Zibll_Upload_Compat {
 			: 6;
 
 		return array(
-			'source'  => __( '子比主题', 'sakura-imgopt' ),
-			'sizes'   => $sizes,
+			'source'   => __( '子比主题', 'sakura-imgopt' ),
+			'sizeUnit' => 'MB',
+			'sizes'    => $sizes,
 			'batch'   => $batch,
 			'follow'  => ! empty( Settings::get()['zibll_follow_sizes'] ),
 			'allowed' => count( (array) ( Settings::get()['allowed_types'] ?? array() ) ),

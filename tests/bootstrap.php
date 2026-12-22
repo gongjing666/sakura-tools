@@ -17,6 +17,10 @@ if ( ! defined( 'SAKURA_TOOLS_URL' ) ) {
 	define( 'SAKURA_TOOLS_URL', 'https://example.test/wp-content/plugins/sakura-tools/' );
 }
 
+require_once dirname( __DIR__ ) . '/src/Support/Table_Prefix.php';
+require_once dirname( __DIR__ ) . '/src/Sync/Schema.php';
+require_once dirname( __DIR__ ) . '/src/UserFiles/Schema.php';
+
 if ( ! defined( 'DAY_IN_SECONDS' ) ) {
 	define( 'DAY_IN_SECONDS', 86400 );
 }
@@ -2401,5 +2405,116 @@ if ( ! function_exists( 'get_page_by_path' ) ) {
 	 */
 	function get_page_by_path( $page_path, $output = 'OBJECT', $post_type = 'page' ) {
 		return $GLOBALS['sakura_test_page_by_path'] ?? null;
+	}
+}
+
+if ( ! class_exists( 'wpdb', false ) ) {
+	/**
+	 * Minimal global $wpdb double shared by tests that type-hint the class.
+	 *
+	 * Rows and scalars are canned by the test; only the members those tests
+	 * touch are implemented.
+	 */
+	#[AllowDynamicProperties]
+	final class wpdb { // phpcs:ignore Generic.Files.OneObjectStructurePerFile.MultipleFound, Squiz.Classes.ValidClassName.NotCamelCaps -- Mirrors the WordPress class name the adapters type-hint.
+
+		/**
+		 * Table prefix.
+		 *
+		 * @var string
+		 */
+		public $prefix = 'wp_';
+
+		/**
+		 * Statements seen so far.
+		 *
+		 * @var array<int,string>
+		 */
+		public array $queries = array();
+
+		/**
+		 * Round trips to the database.
+		 *
+		 * @var array<int,string>
+		 */
+		public array $exec = array();
+
+		/**
+		 * Rows returned by get_results().
+		 *
+		 * @var array<int,object>
+		 */
+		public array $rows = array();
+
+		/**
+		 * Number of get_results() calls (one per result-set read).
+		 *
+		 * @var int
+		 */
+		public int $result_reads = 0;
+
+		/**
+		 * Scalar returned by get_var().
+		 *
+		 * @var mixed
+		 */
+		public $var = null;
+
+		/**
+		 * Interpolate and record.
+		 *
+		 * @param string $query SQL.
+		 * @param mixed  ...$args Values.
+		 * @return string
+		 */
+		public function prepare( string $query, ...$args ): string {
+			$this->queries[] = $query;
+
+			return $query;
+		}
+
+		/**
+		 * Canned rows.
+		 *
+		 * @param string $query SQL.
+		 * @return array<int,object>
+		 */
+		public function get_results( string $query ): array {
+			$this->queries[] = $query;
+			$this->exec[]    = $query;
+			++$this->result_reads;
+
+			return $this->rows;
+		}
+
+		/**
+		 * Canned scalar.
+		 *
+		 * @param string $query SQL.
+		 * @param int    $x     Column index.
+		 * @param int    $y     Row index.
+		 * @return mixed
+		 */
+		public function get_var( string $query, $x = 0, $y = 0 ) {
+			unset( $x, $y );
+			$this->queries[] = $query;
+			$this->exec[]    = $query;
+
+			return $this->var;
+		}
+	}
+}
+
+if ( ! function_exists( 'wp_raise_memory_limit' ) ) {
+	/**
+	 * Record admin/image memory raises requested by the plugin.
+	 *
+	 * @param string $context admin|image|cron.
+	 * @return bool
+	 */
+	function wp_raise_memory_limit( $context = 'admin' ) {
+		$GLOBALS['sakura_test_memory_raises'][] = (string) $context;
+
+		return true;
 	}
 }

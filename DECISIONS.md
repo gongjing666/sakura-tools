@@ -2218,3 +2218,29 @@ demo 真实 HTTP 并发压测发现：库存/扣费/预算/卡密锁在 8 路并
 **落点**：src/Admin/Layout.php、Payload_Contract.php、UI/Field.php、UI/Card.php、Appearance.php；assets/ui/src/shared/ui.jsx、tokens.css、components.css 与各页面；新增 6 个契约测试（LayoutPlanTest、AppearanceTokenTest、CardKickerTest、StorageCardsTest、SystemLayoutCardTest、ThumbCardTokensTest）。
 
 **验证**：1257 tests / 6473 assertions / 5 skipped；PHPStan、PHPCS、PHPCompatibility、npm run build 全过；demo 1440/390 逐页核对，无横向溢出、console 0 error。本批不含表结构、option、REST 路由与钩子语义变更。
+
+## MySQL 9 导入与环境自检兼容（2026-12-20，1.33.3-beta-1）
+
+MariaDB 12.3.2 导出的备份在 MySQL 9.7 导入时，`nb_zib_message` 等 10 张主题表使用 MariaDB 专有排序规则 `utf8mb4_uca1400_ai_ci`，在第 13164 行报 `Unknown collation`，导致这些表（5 张 `nb_` 为空、5 张 `ut_` 缺失）没有恢复。另有一条 MariaDB 的 sandbox 模式头注释。修正后的备份把 10 处排序规则改为两边都支持的 `utf8mb4_unicode_520_ci`，并移除 sandbox 头注释；在临时 MySQL 9.7 实例完整导入 129 张表验证通过，当前站点的 10 张受影响表也按备份恢复了行数据，其余表保留导入后的新数据。
+
+插件侧的根因在 `Environment_Service::table_meta()`：MySQL 8/9 的 `information_schema` 结果列名是 `TABLE_NAME` / `ENGINE`，MariaDB 是小写；旧代码按 `$row->table_name` / `$row->engine` 读取，在 MySQL 上永远得到空数组，因此 16 张表被报成 0 / 16，活动、棋盘、卡密表也连带判空。「修复」动作其实执行成功并写了审计，但重新检测仍走同一错误读取。现改为在 SQL 中把两列显式别名为 `name` / `storage_engine`，结果键不再依赖数据库实现。
+
+**验证**：临时 MySQL 9.7 导入修正备份 129 张表通过；www.nboke.com 环境自检 13 项全部通过（16 / 16 表、活动 #13、快照 #122、棋盘 13 格、卡密表已存在），`tables` 与 `all` 两个修复动作均返回成功；PHPUnit 1258 tests / 6477 assertions / 5 skipped，PHPStan、PHPCS、PHPCompatibility 全过。备份原件保留，MySQL 兼容副本为 `nboke_2026-12-12_08-48-22_mysql_data_LuHMD_mysql9.sql`。
+
+## 环境自检元数据查询去重（2026-12-20，1.33.3-beta-2）
+
+Query Monitor 在环境自检页报同一条 `information_schema` 单表查询重复 5 次：`Environment_Service::table_meta()` 没有请求内缓存，`checks()` 先查 16 张总表，随后每个 `scalar()` 又各自查 `campaigns` / `board_tiles`，其中 `scalar()` 内还会再查一次 `campaigns`。改为按表名缓存「引擎或不存在」，一次批量查询后所有后续读取命中缓存；`repair()` 开始前清空缓存，避免修复建表后复检仍读旧状态。验证：同一测试 double 下 `checks()` 只发出 2 次 `get_results`（16 张表一次 + 卡密表一次），再次调用仍为 2 次；全量 1258 tests / 6479 assertions / 5 skipped，PHPStan、PHPCS、PHPCompatibility 全过。
+
+## 环境概览内存上限随进入方式变化（2026-12-20，1.33.3-beta-3）
+
+「服务器运行环境」首次显示 128M、整页刷新后显示 256M：页面的 SPA 导航走 `GET /wp-json/sakura-tools/v1/pages/system-settings`，REST 请求不经过 `wp-admin/admin.php`，因此没有执行 WordPress 对管理员关卡的 `wp_raise_memory_limit( 'admin' )`；php.ini 的 `memory_limit = 128M` 原样上报。整页刷新走 admin.php，管理员请求被抬到 `WP_MAX_MEMORY_LIMIT = 256M`，所以显示 256M。现在 `System_Payload::build()` 在采集报告前调用同一个 `wp_raise_memory_limit( 'admin' )`，两种入口读到一致的内存上限；新增测试锁定该调用。验证：CLI 的 REST 等价上下文调用 payload 后 `memory_limit` 为 256M，线上整页与 `/pages/system-settings` 同为 256M；1259 tests / 6480 assertions / 5 skipped，PHPStan、PHPCS、PHPCompatibility 全过。
+
+同日核对「PHP 扩展」：本机活动 Web PHP 是 `/www/server/php/84`（nginx `enable-php-84.conf` → `/tmp/php-cgi-84.sock`，FPM 配置 `/www/server/php/84/etc/php-fpm.conf`），其 php.ini 的 `memory_limit = 128M`，`;extension=exif`、`;extension=fileinfo`、`;extension=zip` 三行仍是注释；扩展目录下 `exif.so` / `fileinfo.so` / `zip.so` 存在，`php -i` 的 Configure Command 也确实是 `--enable-exif=shared` 等（与 PHP 管理器插件 PHPinfo 一致）。`=shared` 只表示编译成共享模块，不等于加载。插件用 `extension_loaded()` 判断，结果为未加载是正确的；未改检测逻辑与任何 PHP 配置。要启用需在活动 php.ini（及需要时的 php-cli.ini）取消这三行注释并重载 PHP-FPM。
+
+## 表前缀统一为 `{prefix}sakura_*`（2026-12-22，1.33.3-beta-4）
+
+**决定**：插件表统一进 `{prefix}sakura_*` 命名空间，按数据域分段（`sakura_sync_*` / `sakura_s3_*` / `sakura_userfiles_*` / `sakura_lottery_*`）。`sio_*` / `sufm_*` 冻结为升级迁移输入，以后新表不再使用。抽奖 16 张 `sakura_lottery_*` 不变；需要改的是 25 张：`sio_sync_*`（6）→ `sakura_sync_*`、`sio_s3_upload_events` / `sio_s3_deletes` → `sakura_s3_*`、`sio_url_rewrites` → `sakura_s3_url_rewrites`、`sufm_*`（16）→ `sakura_userfiles_*`。不动 option / 钩子 / 能力前缀（`sufm_settings`、`sufm_schema_version`、`sakura_lottery_*`、`sakura_imgopt_*`、`s3_options` 仍按 04 §2）。
+
+**迁移**：`Support\Table_Prefix` 保存当前运行模式，`Support\Table_Prefix_Migration::run()` 在 `Plugin::boot()`（早于 Upgrade_Guard / 模块）与 `Activation::run()` 开头执行。有旧表且无旧/新冲突时，用一条 `RENAME TABLE` 原子改掉全部待迁移表，成功后写 `sakura_imgopt_table_prefix_version=1`；全无旧表视为全新/已迁移，直接写 marker；冲突或失败时 `Table_Prefix::legacy()` 置 true、保留旧表名继续访问并下次重试，不切到新名。`fast-search.php`（SHORTINIT）按同一 marker 选 `sio_sync_*` 或 `sakura_sync_*`；`Uninstaller` 新旧前缀的表都删并清理 marker/错误 transient。业务代码统一走 `Schema::table()` / `table_name()`，旧表名只留在归属类与迁移/卸载代码中。
+
+**验证**：www.nboke.com 上 41 张表全部为 `nb_sakura_*`（25 张迁移，抽奖 16 张不动），迁移 marker 为 `1`、无错误 transient；抽奖环境自检 13/13，首页 / 文章页 / `/lucky` 均 200、匿名 REST 401、fast-search 403、`debug.log` 无新增；PHPUnit 1265 tests / 6617 assertions / 5 skipped，PHPStan、PHPCS、PHPCompatibility 全过。

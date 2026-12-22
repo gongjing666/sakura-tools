@@ -83,7 +83,7 @@ final class SpaceGrantsProbeDatabase {
 
 			$want = str_replace( '\\', '', isset( $args[0] ) ? (string) $args[0] : '' );
 
-			return ( $this->exists && 't_sufm_space_grants' === $want ) ? 't_sufm_space_grants' : null;
+			return ( $this->exists && 't_sakura_userfiles_space_grants' === $want ) ? 't_sakura_userfiles_space_grants' : null;
 		}
 
 		// SUM(bytes) of active grants.

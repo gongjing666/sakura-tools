@@ -155,11 +155,11 @@ final class IndexPurgeTest extends TestCase {
 
 		( new Index_Repository() )->purge_index( self::LIVE );
 
-		$this->assertSame( array(), $this->db->matching( 'sio_sync_index' ), 'The standby row still names this bucket.' );
-		$this->assertSame( array(), $this->db->matching( 'sio_sync_counts' ), 'Its counters describe the same objects.' );
-		$this->assertCount( 1, $this->db->matching( 'sio_sync_scans' ), 'Scan history belongs to the profile alone.' );
-		$this->assertCount( 1, $this->db->matching( 'sio_sync_jobs' ) );
-		$this->assertCount( 1, $this->db->matching( 'sio_sync_events' ) );
+		$this->assertSame( array(), $this->db->matching( 'sakura_sync_index' ), 'The standby row still names this bucket.' );
+		$this->assertSame( array(), $this->db->matching( 'sakura_sync_counts' ), 'Its counters describe the same objects.' );
+		$this->assertCount( 1, $this->db->matching( 'sakura_sync_scans' ), 'Scan history belongs to the profile alone.' );
+		$this->assertCount( 1, $this->db->matching( 'sakura_sync_jobs' ) );
+		$this->assertCount( 1, $this->db->matching( 'sakura_sync_events' ) );
 	}
 
 	public function test_the_last_row_of_a_bucket_takes_the_rows_with_it(): void {
@@ -167,11 +167,11 @@ final class IndexPurgeTest extends TestCase {
 
 		( new Index_Repository() )->purge_index( self::LIVE );
 
-		$index = $this->db->matching( 'sio_sync_index' );
+		$index = $this->db->matching( 'sakura_sync_index' );
 		$this->assertCount( 1, $index );
 		$this->assertStringContainsString( 'DELETE FROM', $index[0][0] );
 		$this->assertSame( array( $this->bucket() ), $index[0][1], 'Rows are keyed by bucket identity, not by profile id.' );
-		$this->assertCount( 1, $this->db->matching( 'sio_sync_counts' ) );
+		$this->assertCount( 1, $this->db->matching( 'sakura_sync_counts' ) );
 	}
 
 	public function test_the_bucket_is_read_from_the_caller_when_the_row_is_already_gone(): void {
@@ -183,7 +183,7 @@ final class IndexPurgeTest extends TestCase {
 
 		( new Index_Repository() )->purge_index( self::LIVE, $bucket );
 
-		$this->assertCount( 1, $this->db->matching( 'sio_sync_index' ), 'The captured identity is what gets deleted.' );
+		$this->assertCount( 1, $this->db->matching( 'sakura_sync_index' ), 'The captured identity is what gets deleted.' );
 	}
 
 	public function test_a_batch_upload_carries_one_label_per_row(): void {

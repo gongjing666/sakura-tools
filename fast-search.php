@@ -45,6 +45,7 @@ require_once __DIR__ . '/src/Sync/Kind.php';
 require_once __DIR__ . '/src/Sync/Keyset_Cursor.php';
 require_once __DIR__ . '/src/Sync/Fast_Search_Query.php';
 require_once __DIR__ . '/src/Sync/Search_Term.php';
+require_once __DIR__ . '/src/Support/Table_Prefix.php';
 
 $user_id   = (int) $_GET['u']; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Signed token below.
 $expires   = (int) $_GET['e']; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Signed token below.
@@ -82,8 +83,9 @@ if ( ! is_string( $roles ) || false === strpos( $roles, 'administrator' ) ) {
 	sakura_fast_search_fail( 403, 'Forbidden.' );
 }
 
-$index_table  = $wpdb->prefix . 'sio_sync_index';
-$counts_table = $wpdb->prefix . 'sio_sync_counts';
+$legacy_prefix = \Sakura\ImageOptimizer\Support\Table_Prefix::migrated() ? 'sakura_sync_' : 'sio_sync_';
+$index_table   = $wpdb->prefix . $legacy_prefix . 'index';
+$counts_table  = $wpdb->prefix . $legacy_prefix . 'counts';
 
 /*
  * Bucket identity of the profile the token names.

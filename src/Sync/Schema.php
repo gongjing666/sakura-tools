@@ -9,6 +9,8 @@ declare( strict_types=1 );
 
 namespace Sakura\ImageOptimizer\Sync;
 
+use Sakura\ImageOptimizer\Support\Table_Prefix;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -65,9 +67,13 @@ final class Schema {
 	 *
 	 * @param string $name Logical name.
 	 */
-	public static function table( string $name ): string {
-		global $wpdb;
-		return $wpdb->prefix . 'sio_sync_' . $name;
+	public static function table( string $name, ?string $prefix = null ): string {
+		if ( null === $prefix ) {
+			global $wpdb;
+			$prefix = (string) ( $wpdb->prefix ?? '' );
+		}
+
+		return $prefix . ( Table_Prefix::legacy() ? 'sio_sync_' : 'sakura_sync_' ) . $name;
 	}
 
 	/**

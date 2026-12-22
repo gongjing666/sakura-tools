@@ -91,6 +91,11 @@ final class Plugin {
 		Credential_Cipher::migrate_legacy_option();
 		Options::migrate_legacy_profile();
 
+		// One-time rename to the unified table namespace, before any module or
+		// schema install asks for a table name. Failure keeps the legacy names
+		// addressable on this request and retries on the next one.
+		\Sakura\ImageOptimizer\Support\Table_Prefix_Migration::run();
+
 		// In-place updates never fire register_activation_hook(); replay the
 		// activation routine when the database still carries an older version.
 		Upgrade_Guard::maybe_upgrade(

@@ -320,19 +320,22 @@ final class Migration_Service {
 		$board     = 0;
 		$board_ok  = false;
 		global $wpdb;
+		$schema = $this->deps['schema'];
 
-		$count = function ( string $key ) use ( $wpdb ): int {
+		$count = function ( string $key ) use ( $wpdb, $schema ): int {
 			global $wpdb;
-			$table = $wpdb->prefix . 'sakura_lottery_' . $key;
+			$table = $schema->table( $key );
 
 			return (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table}" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed table name.
 		};
 
 		if ( $data['new_tables'] > 0 ) {
 			$board = $count( 'board_tiles' );
-			$row   = $wpdb->get_row( "SELECT * FROM {$wpdb->prefix}sakura_lottery_boards WHERE board_key='main' ORDER BY id ASC LIMIT 1", ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed table name.
+			$boards = $schema->table( 'boards' );
+			$row    = $wpdb->get_row( "SELECT * FROM {$boards} WHERE board_key='main' ORDER BY id ASC LIMIT 1", ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed table name.
 			if ( is_array( $row ) ) {
-				$tiles = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}sakura_lottery_board_tiles WHERE board_id=%d AND status=1 ORDER BY tile_index ASC", (int) $row['id'] ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed table name.
+				$board_tiles = $schema->table( 'board_tiles' );
+				$tiles       = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$board_tiles} WHERE board_id=%d AND status=1 ORDER BY tile_index ASC", (int) $row['id'] ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed table name.
 				$shaped = array();
 				foreach ( (array) $tiles as $tile ) {
 					$params = json_decode( (string) ( $tile['effect_params'] ?? '{}' ), true );

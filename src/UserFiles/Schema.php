@@ -9,10 +9,12 @@ declare( strict_types=1 );
 
 namespace Nboke\UserFiles;
 
+use Sakura\ImageOptimizer\Support\Table_Prefix;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Owns every sufm_* table and the schema version marker.
+ * Owns every user-file table and the schema version marker.
  *
  * The blueprint (user-files-design/plugin-blueprint/STRUCTURE.md) fixes the
  * table names and the columns that carry authority: approvals, revisions,
@@ -68,7 +70,7 @@ final class Schema {
 	public static function table( string $name ): string {
 		global $wpdb;
 
-		return $wpdb->prefix . 'sufm_' . $name;
+		return $wpdb->prefix . ( Table_Prefix::legacy() ? 'sufm_' : 'sakura_userfiles_' ) . $name;
 	}
 
 	/**

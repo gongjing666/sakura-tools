@@ -110,24 +110,21 @@ final class Uninstaller {
 	private static function drop_sync_tables(): void {
 		global $wpdb;
 
-		foreach ( array( 'index', 'scans', 'counts', 'jobs', 'events', 'operations' ) as $table ) {
-			$name = $wpdb->prefix . 'sio_sync_' . $table;
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed table names, no user input.
-			$wpdb->query( "DROP TABLE IF EXISTS `{$name}`" );
+		foreach ( array( 'sakura_sync_', 'sio_sync_' ) as $prefix ) {
+			foreach ( array( 'index', 'scans', 'counts', 'jobs', 'events', 'operations' ) as $table ) {
+				$name = $wpdb->prefix . $prefix . $table;
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed table names, no user input.
+				$wpdb->query( "DROP TABLE IF EXISTS `{$name}`" );
+			}
 		}
 
-		// Legacy queue tables from <= 1.11 are no longer created, but upgraded
-		// sites may still carry them; uninstall removes them if present.
-		foreach ( array( 'sio_s3_uploads', 'sio_s3_deletes', 'sio_s3_upload_events' ) as $table ) {
+		// Current names and the pre-migration names both go: a site that never
+		// completed the rename must not keep orphan tables after uninstall.
+		foreach ( array( 'sakura_s3_upload_events', 'sakura_s3_deletes', 'sakura_s3_url_rewrites', 'sio_s3_upload_events', 'sio_s3_deletes', 'sio_url_rewrites', 'sio_s3_uploads' ) as $table ) {
 			$name = $wpdb->prefix . $table;
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed table names.
 			$wpdb->query( "DROP TABLE IF EXISTS `{$name}`" );
 		}
-
-		// 链接改写账本只服务于本插件的回滚页，随插件移除；源值本身仍在业务表里。
-		$name = $wpdb->prefix . 'sio_url_rewrites';
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed table name.
-		$wpdb->query( "DROP TABLE IF EXISTS `{$name}`" );
 
 		delete_option( 'sakura_imgopt_sync_schema' );
 		delete_option( 'sakura_imgopt_sync_migration' );
@@ -162,10 +159,12 @@ final class Uninstaller {
 	private static function drop_sufm_tables(): void {
 		global $wpdb;
 
-		foreach ( Schema::tables() as $table ) {
-			$name = $wpdb->prefix . 'sufm_' . $table;
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed table names, no user input.
-			$wpdb->query( "DROP TABLE IF EXISTS `{$name}`" );
+		foreach ( array( 'sakura_userfiles_', 'sufm_' ) as $prefix ) {
+			foreach ( Schema::tables() as $table ) {
+				$name = $wpdb->prefix . $prefix . $table;
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed table names, no user input.
+				$wpdb->query( "DROP TABLE IF EXISTS `{$name}`" );
+			}
 		}
 	}
 
@@ -207,6 +206,7 @@ final class Uninstaller {
 			 * otherwise.
 			 */
 			'sakura_imgopt_admin_app',
+			'sakura_imgopt_table_prefix_version',
 			'sufm_space_reconcile_last',
 			'sufm_sync_state',
 		);

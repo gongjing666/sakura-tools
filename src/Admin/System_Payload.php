@@ -29,6 +29,16 @@ final class System_Payload {
 	 * @return array<string, mixed>
 	 */
 	public static function build(): array {
+		/*
+		 * The shell fetches /pages/system-settings over REST, which never reaches
+		 * wp-admin/admin.php and the wp_raise_memory_limit( 'admin' ) it runs.
+		 * Mirror that call before collecting the report so SPA navigation and a
+		 * full page refresh read the same admin memory limit.
+		 */
+		if ( function_exists( 'wp_raise_memory_limit' ) ) {
+			wp_raise_memory_limit( 'admin' );
+		}
+
 		$page     = 'system-settings';
 		$report   = Environment_Report::collect();
 		$php      = $report['php'];
@@ -189,7 +199,7 @@ final class System_Payload {
 							},
 							(array) $report['extensions']
 						),
-						'note'        => __( '图片处理依赖 Imagick 或 GD；缺失的扩展会在环境检查中单独标记。', 'sakura-imgopt' ),
+						'note'        => __( '按当前 PHP 请求实际加载的扩展标记；已编译为共享模块但未在 php.ini 启用的扩展也会显示为未加载。图片处理依赖 Imagick 或 GD。', 'sakura-imgopt' ),
 					),
 					'layout'     => $layout,
 				),

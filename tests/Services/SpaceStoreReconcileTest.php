@@ -69,7 +69,7 @@ final class SpaceReconcileDatabase {
 	 */
 	public function get_var( $sql ) {
 		if ( str_contains( (string) $sql, 'SHOW TABLES' ) ) {
-			return $this->table_exists ? 't_sufm_space_grants' : null;
+			return $this->table_exists ? 't_sakura_userfiles_space_grants' : null;
 		}
 
 		return null;
@@ -85,7 +85,7 @@ final class SpaceReconcileDatabase {
 	public function get_results( $sql, $output = null ) {
 		$sql = (string) $sql;
 
-		if ( str_contains( $sql, 'FROM t_sufm_space_grants' ) ) {
+		if ( str_contains( $sql, 'FROM t_sakura_userfiles_space_grants' ) ) {
 			return array_values(
 				array_filter(
 					$this->grants,

@@ -36,7 +36,7 @@ final class Remote_Operation_Guard {
 			}
 			$this->db->prefix = (string) $wpdb->prefix;
 		}
-		$this->table = $this->db->prefix . 'sio_sync_operations';
+		$this->table = \Sakura\ImageOptimizer\Sync\Schema::table( 'operations', (string) $this->db->prefix );
 		$this->scope = $scope;
 		$this->target = $target;
 	}
@@ -224,7 +224,7 @@ final class Remote_Operation_Guard {
 		if ( '' !== $state && ! in_array( $state, array( 'inflight', 'uncertain' ), true ) ) {
 			return 0;
 		}
-		$table = ( is_object( $wpdb ) ? (string) ( $wpdb->prefix ?? '' ) : '' ) . 'sio_sync_operations';
+		$table = \Sakura\ImageOptimizer\Sync\Schema::table( 'operations', is_object( $wpdb ) ? (string) ( $wpdb->prefix ?? '' ) : '' );
 		$sql   = "SELECT COUNT(*) FROM {$table}";
 		if ( '' !== $state ) {
 			$sql = $wpdb->prepare( $sql . ' WHERE state = %s', $state );

@@ -44,7 +44,7 @@ final class LatestScanMemoDatabase {
 
 		list( $sql ) = unserialize( $prepared );
 
-		if ( false === strpos( (string) $sql, 'sio_sync_scans' ) || false === strpos( (string) $sql, 'ORDER BY id DESC' ) ) {
+		if ( false === strpos( (string) $sql, 'sakura_sync_scans' ) || false === strpos( (string) $sql, 'ORDER BY id DESC' ) ) {
 			return null;
 		}
 

@@ -281,7 +281,7 @@ namespace Sakura\ImageOptimizer\Tests {
 		public function insert( $table, $data, $formats = array() ) {
 			$this->inserts++;
 
-			if ( ! str_contains( (string) $table, 'sufm_files' ) ) {
+			if ( ! str_contains( (string) $table, 'sakura_userfiles_files' ) ) {
 				return 1;
 			}
 
@@ -302,7 +302,7 @@ namespace Sakura\ImageOptimizer\Tests {
 		}
 
 		public function update( $table, $data, $where, ...$formats ) {
-			if ( $this->row && str_contains( (string) $table, 'sufm_files' ) ) {
+			if ( $this->row && str_contains( (string) $table, 'sakura_userfiles_files' ) ) {
 				foreach ( $data as $key => $value ) {
 					$this->row->$key = $value;
 				}
@@ -328,7 +328,7 @@ namespace Sakura\ImageOptimizer\Tests {
 		}
 
 		public function get_row( $sql ) {
-			return str_contains( (string) $sql, 'sufm_files' ) ? $this->row : null;
+			return str_contains( (string) $sql, 'sakura_userfiles_files' ) ? $this->row : null;
 		}
 
 		public function get_var( $sql ) {

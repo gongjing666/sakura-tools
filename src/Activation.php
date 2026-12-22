@@ -20,6 +20,10 @@ final class Activation {
 	 * Run activation.
 	 */
 	public static function run(): void {
+		// Activation can also happen on a site that was inactive while upgraded:
+		// finish the table-prefix rename before any schema installer runs.
+		\Sakura\ImageOptimizer\Support\Table_Prefix_Migration::run();
+
 		$defaults = array(
 			'disabled_sizes'        => array(),
 			'enable_compression'    => 0,

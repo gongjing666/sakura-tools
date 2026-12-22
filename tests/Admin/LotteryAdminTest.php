@@ -21,6 +21,7 @@ use Sakura\ImageOptimizer\Zibll\Lottery\Admin\Environment_Payload;
 use Sakura\ImageOptimizer\Zibll\Lottery\Admin\Environment_Service;
 use Sakura\ImageOptimizer\Zibll\Lottery\Admin\Pools_Payload;
 use Sakura\ImageOptimizer\Zibll\Lottery\Admin\Rules_Payload;
+use Sakura\ImageOptimizer\Zibll\Lottery\Schema;
 use Sakura\ImageOptimizer\Zibll\Lottery\Settings;
 
 final class LotteryAdminTest extends TestCase {
@@ -203,6 +204,46 @@ final class LotteryAdminTest extends TestCase {
 	 */
 	public function test_environment_repair_steps_are_closed(): void {
 		self::assertSame( array( 'all', 'tables', 'option', 'cron', 'page' ), Environment_Service::STEPS );
+	}
+
+	/**
+	 * Environment checks read the aliased metadata keys on MySQL 8/9.
+	 *
+	 * MySQL labels information_schema columns as TABLE_NAME / ENGINE while
+	 * MariaDB labels them lowercase; reading ->table_name silently returned no
+	 * rows on MySQL and reported all 16 tables missing. The query aliases both
+	 * columns so the result keys no longer depend on the server.
+	 *
+	 * @return void
+	 */
+	public function test_environment_checks_read_aliased_table_metadata(): void {
+		$wpdb         = new \wpdb();
+		$wpdb->prefix = 'wp_';
+		$tables       = ( new Schema( 'wp_' ) )->tables();
+
+		foreach ( $tables as $name ) {
+			$wpdb->rows[] = (object) array(
+				'name'           => $name,
+				'storage_engine' => 'InnoDB',
+			);
+		}
+
+		$service = new Environment_Service( $wpdb );
+		$checks  = array_column( $service->checks(), null, 'key' );
+
+		self::assertSame( '16 / 16', $checks['tables']['value'] );
+		self::assertSame( 'ok', $checks['tables']['tone'] );
+		self::assertStringContainsString( 'AS name', $wpdb->queries[0] );
+		self::assertStringContainsString( 'AS storage_engine', $wpdb->queries[0] );
+
+		// One read covers the 16-table group and one covers the card table;
+		// every per-table lookup inside checks() must reuse the memo instead of
+		// repeating the information_schema query (Query Monitor flagged five).
+		self::assertSame( 2, $wpdb->result_reads );
+
+		$service->checks();
+
+		self::assertSame( 2, $wpdb->result_reads, 're-checking on the same service must reuse the metadata memo' );
 	}
 
 	/**

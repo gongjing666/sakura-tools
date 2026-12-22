@@ -44,8 +44,7 @@ final class Attachment_Adopter {
 	 * Constructor.
 	 */
 	public function __construct() {
-		global $wpdb;
-		$this->index = $wpdb->prefix . 'sio_sync_index';
+		$this->index = Schema::table( 'index' );
 	}
 
 	/**

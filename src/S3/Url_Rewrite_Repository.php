@@ -9,6 +9,8 @@ declare( strict_types=1 );
 
 namespace Sakura\ImageOptimizer\S3;
 
+use Sakura\ImageOptimizer\Support\Table_Prefix;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -39,7 +41,12 @@ final class Url_Rewrite_Repository {
 	/**
 	 * Table suffix, resolved through the site's database prefix.
 	 */
-	public const TABLE_SUFFIX = 'sio_url_rewrites';
+	public const TABLE_SUFFIX = 'sakura_s3_url_rewrites';
+
+	/**
+	 * Pre-migration table suffix.
+	 */
+	public const LEGACY_TABLE_SUFFIX = 'sio_url_rewrites';
 
 	/**
 	 * Ledger row waiting for a rollback.
@@ -81,7 +88,7 @@ final class Url_Rewrite_Repository {
 	public static function table_name(): string {
 		global $wpdb;
 
-		return $wpdb->prefix . self::TABLE_SUFFIX;
+		return $wpdb->prefix . ( Table_Prefix::legacy() ? self::LEGACY_TABLE_SUFFIX : self::TABLE_SUFFIX );
 	}
 
 	/**

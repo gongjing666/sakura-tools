@@ -60,6 +60,19 @@ final class Environment_Service {
 	private ?Context $ctx;
 
 	/**
+	 * Table name => engine, or null when missing, memoized for this service.
+	 *
+	 * The checks page asks about the same tables several times (the 16-table
+	 * group, then one table per scalar); without this memo every ask is a
+	 * separate information_schema round trip and Query Monitor flags the
+	 * repeats. Repair clears it before rebuilding so the follow-up checks see
+	 * tables the action just created.
+	 *
+	 * @var array<string,string|null>
+	 */
+	private array $table_meta_cache = array();
+
+	/**
 	 * Store dependencies; no IO here.
 	 *
 	 * @param \wpdb        $wpdb Database.
@@ -176,7 +189,8 @@ final class Environment_Service {
 			'fix'   => '',
 		);
 
-		$tiles = $this->scalar( 'board_tiles', "SELECT COUNT(*) FROM {table} t INNER JOIN {prefix}sakura_lottery_boards b ON b.id=t.board_id WHERE b.board_key='main' AND t.status=1" );
+		$boards = $this->schema->table( 'boards' );
+		$tiles  = $this->scalar( 'board_tiles', "SELECT COUNT(*) FROM {table} t INNER JOIN {$boards} b ON b.id=t.board_id WHERE b.board_key='main' AND t.status=1" );
 		$rows[] = array(
 			'key'   => 'board',
 			'label' => __( '骰子棋盘', 'sakura-imgopt' ),
@@ -390,6 +404,8 @@ final class Environment_Service {
 			);
 		}
 
+		$this->table_meta_cache = array();
+
 		try {
 			switch ( $step ) {
 				case 'tables':
@@ -495,14 +511,37 @@ final class Environment_Service {
 			return array();
 		}
 
-		$placeholders = implode( ',', array_fill( 0, count( $names ), '%s' ) );
-		$sql          = "SELECT table_name, engine FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ({$placeholders})";
-		$rows         = $this->wpdb->get_results( $this->wpdb->prepare( $sql, ...$names ) );
-		$out          = array();
-		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
-			$name = (string) ( $row->table_name ?? '' );
-			if ( '' !== $name ) {
-				$out[ $name ] = (string) ( $row->engine ?? '' );
+		$uncached = array();
+		foreach ( $names as $name ) {
+			if ( ! array_key_exists( $name, $this->table_meta_cache ) ) {
+				$uncached[] = $name;
+			}
+		}
+
+		if ( $uncached ) {
+			$placeholders = implode( ',', array_fill( 0, count( $uncached ), '%s' ) );
+			// MySQL 8/9 labels information_schema columns in uppercase (TABLE_NAME,
+			// ENGINE) while MariaDB labels them in lowercase; the old property reads
+			// silently matched only on MariaDB. Alias both columns so the result keys
+			// are stable on either server.
+			$sql  = "SELECT table_name AS name, engine AS storage_engine FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ({$placeholders})";
+			$rows = $this->wpdb->get_results( $this->wpdb->prepare( $sql, ...$uncached ) );
+			foreach ( $uncached as $name ) {
+				$this->table_meta_cache[ $name ] = null;
+			}
+			foreach ( is_array( $rows ) ? $rows : array() as $row ) {
+				$name = (string) ( $row->name ?? '' );
+				if ( '' !== $name && array_key_exists( $name, $this->table_meta_cache ) ) {
+					$this->table_meta_cache[ $name ] = (string) ( $row->storage_engine ?? '' );
+				}
+			}
+		}
+
+		$out = array();
+		foreach ( $names as $name ) {
+			$engine = $this->table_meta_cache[ $name ] ?? null;
+			if ( null !== $engine ) {
+				$out[ $name ] = $engine;
 			}
 		}
 

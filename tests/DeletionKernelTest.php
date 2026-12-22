@@ -254,7 +254,7 @@ namespace Sakura\ImageOptimizer\Tests {
 			$this->assertSame( Deletion_Result::DENIED, $result->first_status() );
 			$this->assertTrue( $result->denied() );
 			$this->assertSame( 0, $this->wpdb->matching( "SET lifecycle='deleting'" ) );
-			$this->assertSame( 0, $this->wpdb->matching( 'DELETE FROM t_sufm_artifacts' ) );
+			$this->assertSame( 0, $this->wpdb->matching( 'DELETE FROM t_sakura_userfiles_artifacts' ) );
 		}
 
 		public function test_actor_without_delete_post_on_this_attachment_is_denied(): void {
@@ -335,7 +335,7 @@ namespace Sakura\ImageOptimizer\Tests {
 			$this->assertSame( 1, $result->deleted() );
 			$this->assertSame( 'purged', $this->wpdb->row->lifecycle );
 			$this->assertSame( 1, $this->wpdb->matching( "SET lifecycle='deleting'" ) );
-			$this->assertSame( 1, $this->wpdb->matching( 'DELETE FROM t_sufm_artifacts' ) );
+			$this->assertSame( 1, $this->wpdb->matching( 'DELETE FROM t_sakura_userfiles_artifacts' ) );
 			$this->assertSame( 1, $this->wpdb->matching( "SET lifecycle='purged'" ) );
 			$this->assertSame( 1, $this->wpdb->matching( 'used_bytes = GREATEST' ) );
 			$this->assertSame( 1, $this->wpdb->matching( 'COMMIT' ) );

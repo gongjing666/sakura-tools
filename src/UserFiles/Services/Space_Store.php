@@ -14,6 +14,7 @@ declare(strict_types=1);
 
 namespace Nboke\UserFiles\Services;
 
+use Nboke\UserFiles\Schema;
 use Nboke\UserFiles\Space_Settings;
 use WP_Error;
 
@@ -1089,7 +1090,7 @@ final class Space_Store {
 			return false;
 		}
 
-		$table  = (string) $wpdb->prefix . 'sufm_space_grants';
+		$table  = Schema::table( 'space_grants' );
 		$exists = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) );
 
 		self::$grants_table = ( $table === $exists );
@@ -1115,9 +1116,7 @@ final class Space_Store {
 	public function table(): string {
 		global $wpdb;
 
-		$prefix = is_object( $wpdb ) && isset( $wpdb->prefix ) ? (string) $wpdb->prefix : '';
-
-		return $prefix . 'sufm_space_grants';
+		return is_object( $wpdb ) && isset( $wpdb->prefix ) ? Schema::table( 'space_grants' ) : '';
 	}
 
 	/* --------------------------------------------------------------------- */
@@ -3171,7 +3170,7 @@ final class Space_Store {
 			return 0;
 		}
 
-		$table = $wpdb->prefix . 'sufm_space_grants';
+		$table = Schema::table( 'space_grants' );
 		$since = gmdate( 'Y-m-d 00:00:00' );
 
 		return max(

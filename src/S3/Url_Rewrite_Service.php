@@ -54,7 +54,7 @@ final class Url_Rewrite_Service {
 	/**
 	 * Plugin tables; rewriting them requires an explicit opt-in.
 	 */
-	private const PLUGIN_PREFIXES = array( 'sio_', 'sufm_', 'ldbc_', 'zse_' );
+	private const PLUGIN_PREFIXES = array( 'sakura_', 'sio_', 'sufm_', 'ldbc_', 'zse_' );
 
 	/**
 	 * Columns that must never be touched, whatever they contain.

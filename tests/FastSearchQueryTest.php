@@ -24,7 +24,7 @@ final class FastSearchQueryTest extends TestCase {
 	/**
 	 * Table name used by the endpoint.
 	 */
-	private const TABLE = 'wp_sio_sync_index';
+	private const TABLE = 'wp_sakura_sync_index';
 
 	/**
 	 * The recent ordering must select recent_at and use the covering index.

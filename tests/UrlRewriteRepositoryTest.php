@@ -136,7 +136,7 @@ final class UrlRewriteRepositoryTest extends TestCase {
 				self::assertTrue( $ok );
 				self::assertCount( 1, $db->queries );
 				self::assertSame(
-					'UPDATE `t_sio_url_rewrites` SET state = 1 WHERE id IN ( 7, 9 )',
+					'UPDATE `t_sakura_s3_url_rewrites` SET state = 1 WHERE id IN ( 7, 9 )',
 					$db->queries[0]
 				);
 			}
@@ -173,7 +173,7 @@ final class UrlRewriteRepositoryTest extends TestCase {
 
 				self::assertSame( 201, Url_Rewrite_Repository::insert_snapshots( $rows ) );
 				self::assertCount( 2, $db->queries );
-				self::assertStringStartsWith( 'INSERT INTO `t_sio_url_rewrites` ( run_id,', $db->queries[0] );
+				self::assertStringStartsWith( 'INSERT INTO `t_sakura_s3_url_rewrites` ( run_id,', $db->queries[0] );
 				self::assertSame( 200, substr_count( $db->queries[0], "( 'run'," ) );
 				self::assertSame( 1, substr_count( $db->queries[1], "( 'run'," ) );
 			}

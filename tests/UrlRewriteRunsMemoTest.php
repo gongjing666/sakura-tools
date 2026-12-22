@@ -57,7 +57,7 @@ final class UrlRewriteRunsDatabase {
 
 		list( $sql, $args ) = unserialize( $prepared );
 
-		if ( false === strpos( (string) $sql, 'GROUP BY run_id' ) || ! in_array( 't_sio_url_rewrites', (array) $args, true ) ) {
+		if ( false === strpos( (string) $sql, 'GROUP BY run_id' ) || ! in_array( 't_sakura_s3_url_rewrites', (array) $args, true ) ) {
 			return array();
 		}
 

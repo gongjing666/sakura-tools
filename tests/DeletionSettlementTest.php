@@ -210,7 +210,7 @@ namespace Sakura\ImageOptimizer\Tests {
 			$deletion = new Deletion( new Files(), new Quota() );
 
 			$this->assertTrue( $deletion->settle( 181, Deletion::VIA_WORDPRESS, 1, Deletion::REASON_OPERATOR ) );
-			$this->assertSame( 1, $this->wpdb->matching( 'DELETE FROM t_sufm_artifacts' ) );
+			$this->assertSame( 1, $this->wpdb->matching( 'DELETE FROM t_sakura_userfiles_artifacts' ) );
 			$this->assertSame( 1, $this->wpdb->matching( 'used_bytes = GREATEST' ) );
 			$this->assertSame( 1, $this->wpdb->matching( 'COMMIT' ) );
 

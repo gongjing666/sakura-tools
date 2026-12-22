@@ -9,6 +9,8 @@ declare( strict_types=1 );
 
 namespace Sakura\ImageOptimizer\S3;
 
+use Sakura\ImageOptimizer\Support\Table_Prefix;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -59,7 +61,12 @@ final class Upload_Metrics {
 	/**
 	 * Event table suffix.
 	 */
-	private const TABLE = 'sio_s3_upload_events';
+	private const TABLE = 'sakura_s3_upload_events';
+
+	/**
+	 * Pre-migration event table suffix.
+	 */
+	private const LEGACY_TABLE = 'sio_s3_upload_events';
 
 	/**
 	 * Event table name for this site.
@@ -69,7 +76,7 @@ final class Upload_Metrics {
 
 		$prefix = is_object( $wpdb ) ? (string) ( $wpdb->prefix ?? '' ) : '';
 
-		return $prefix . self::TABLE;
+		return $prefix . ( Table_Prefix::legacy() ? self::LEGACY_TABLE : self::TABLE );
 	}
 
 	/**

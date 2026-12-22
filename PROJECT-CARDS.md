@@ -1,22 +1,22 @@
-<!-- deep-ptc:project-cards v1 next=R9,F45,Q7,T33 -->
+<!-- deep-ptc:project-cards v1 next=R9,F46,Q8,T34 -->
 # Project cards
 
 > Maintained by Deep PTC in DeepSeek Harness: edit in a Deep PTC conversation, view 特点卡片 / Project cards.
 > User-approved settings guide this project. Features and requirements are records that can be checked and corrected.
 
 ## Implemented features / 已实现功能
-<!-- card id=features kind=features rev=31 updated=2026-11-26T02:33:04.410Z -->
+<!-- card id=features kind=features rev=32 updated=2026-12-22T15:27:46.000Z -->
 
 - **F1** 切桶封存与解锁（R18）：切桶时同一次 update_option 写入 s3_options['reconcile_pending'] = {profile_id, at, bucket, from}，同步中心立刻封存；只有跑完 mode=full 或 resume 的完整核对，才由 Scan_Service::finalize() 调 Options::clear_reconcile_pending() 清零。验证：同步中心 #sakura-sync-state 的 data-reconcile-gated=1，refresh / resume / retry 三个端点返回 409 sio_reconcile_required。
 - **F2** 切桶提醒走插件弹窗（#sakura-s3-switch-modal，kicker「OBJECT STORAGE / SWITCHED」）：列出缩略图改写已关、同步中心数据仍是上一个桶的、上传行为两开关仍按原绑定三件事，按钮直达同步中心。刷新后才出现的顶部 WP admin notice 已删除。
 - **F3** 桶身份只有一处定义（R19）：S3\Bucket_Identity 的 ADDRESS_FIELDS = provider | bucket | endpoint | upload_path，只有这四项决定对象在哪。region 归可达性（B 档），space 与 upload_url_path 只做展示（C 档），都不参与「是不是同一个桶」的判定。
 - **F4** 存在性确认只有一个入口（R19.4）：Bucket_Confirmation 的 confirms(int) / confirms_key(string) / confirms_many(array)，带 wp_cache（CACHE_GROUP sakura_imgopt_bucket，TTL 3600，删除对象时整组 generation 退休）。批量场景用 confirms_many 一次查询，不要逐 key 调 confirms。
-- **F5** 对账索引按桶身份分区（Schema 1.9.0）：sio_sync_index 与 sio_sync_counts 的首列是 target_hash，唯一键 target_object(target_hash, object_key_hash)。升级后首次请求自动迁移（回填桶身份、合并同桶重复行、重建 counts）。验证：SHOW INDEX 只剩 PRIMARY + status_keyset / target_dir / target_key / target_kind / target_object / target_recent。
+- **F5** 对账索引按桶身份分区（Schema 1.9.0）：sakura_sync_index 与 sakura_sync_counts 的首列是 target_hash，唯一键 target_object(target_hash, object_key_hash)。升级后首次请求自动迁移（回填桶身份、合并同桶重复行、重建 counts）。验证：SHOW INDEX 只剩 PRIMARY + status_keyset / target_dir / target_key / target_kind / target_object / target_recent。
 - **F6** 渲染期绝不写库（R19.5）：Storage 在 wp_get_attachment_url（优先级 25）与 wp_calculate_image_srcset（优先级 20）上只读不写 post meta；指纹回填只在完整/续跑核对结束时由 Scan_Service::backfill_fingerprints() 做一次。验证：连续 30 次 wp_get_attachment_url 的 write_queries=0。
 - **F7** 绑定与冻结（R3 / R4 / R11）：第一次成功上传确认 synced 之后、删除本地文件之前写 binding 快照；绑定后改任一项身份，服务端返回 error=locked 并拒绝写库；上传行为两开关（no_thumb / no_local_saving）整卡冻结，忽略 POST、取 binding 快照。
 - **F8** 缩略图能力推断不再联网（R15）：已删除 Thumbnail\Probe 与 Thumbnail\Provider_Status 两个类，改由 Thumbnail\Provider_Registry 静态声明能力；旧 option sakura_imgopt_thumb_probe 会被主动 delete_option()。切桶时缩略图改写总开关自动关闭，并写一次性 transient 触发弹窗。
 - **F9** 多吉云临时凭据按需续期（R17）：多吉云只签发约两小时有效的 S3 临时凭据，客户端不再取一次当永久用；凭据错误由 S3\S3_Credential_Error 承载。跨两小时的批量任务（全量重建、重试队列、WP-CLI）不会再中途集体失败。
-- **F10** 云端下载回本地补写两处（R13 / R14）：附件落库后回写同步状态（Sync_Status::mark_synced() → status=synced）与用户文件空间账本（UserFiles\Services\Media_Adoption 写 sufm_usage）。此前只落了文件，同步中心显示 pending、配额少算一份。
+- **F10** 云端下载回本地补写两处（R13 / R14）：附件落库后回写同步状态（Sync_Status::mark_synced() → status=synced）与用户文件空间账本（UserFiles\Services\Media_Adoption 写 sakura_userfiles_usage）。此前只落了文件，同步中心显示 pending、配额少算一份。
 - **F11** WP-CLI：wp sakura-sync scan 支持 --profile / --full / --resume / --pages / --seconds / --local-root。--full 会清 R18 封存闸门并重贴 R19 指纹，不加则走增量。1.28.3 修的是 docblock 漏声明 --full，导致 WP_CLI 直接拒绝整个命令。
 - **F12** 同步中心「开始完整核对」发的是 full：Sync_Center_Module::ajax_scan() 调 Scan_Service::start('', 'full')。1.22.8–1.28.2 期间不传 mode 走默认增量，所以这个按钮从未真正全量过，也让 R18 的解锁条件不可能满足。
 - **F13** 对账索引批量写入的回归护栏：Index_Repository::upsert() 每个元组自带 profile_id 标签（12 个占位符对 13 列）。tests/IndexPurgeTest.php 的 test_a_batch_upload_carries_one_label_per_row 用 substitute() 把参数填回 SQL 断言每行各带自己的标签——旧 wpdb double 只序列化、抓不到这类错位。
@@ -51,10 +51,11 @@
 - **F42** 子比主题未启用时，文件空间「子比专属」与子比增强「性能优化」两个禁用页签在文字后显示统一锁 SVG（PHP UI::lock_icon() / React LockIcon），替换原来的空方块占位；.is-disabled 灰化、aria-disabled、横向滚动与 1440/390 布局保持。版本 1.28.8-beta-62。
 - **F43** 子比增强「性能优化」页迁为纯 React 岛：Performance_Payload 输出 2 张卡/1 个原生 options.php 表单，授权缓存开关、时长/单位、未验证版本确认、重新验证 AJAX、状态表全部保留；旧 zibll-performance.php 与 zibll-performance.js 已删除，bundle 缺失显示资源缺失提示。1440/390 无横溢、console 0 error；无改动保存、forever、开关关/开、AJAX 重验实测，option 已恢复。版本 1.28.8-beta-63。
 - **F44** 性能优化页布局修正：授权缓存与状态两卡改为 6/6 等宽；状态卡改用 table--records 记录式窄屏布局，值、胶囊、说明同行流式换行，胶囊不再独占一行；表格胶囊与值统一 var(--g-check-gap) 10px（系统设置运行时表复用）。1440 卡片宽 600/600、胶囊间距 10px；390 值/胶囊同行、无横溢、console 0 error。版本 1.28.8-beta-64。
+- **F45** 表前缀统一为 {prefix}sakura_*（1.33.3-beta-4）：Support\Table_Prefix + Table_Prefix_Migration；Plugin::boot/Activation 在任何查询前把 25 张旧表（sio_sync_* 6、sio_s3_* 2、sio_url_rewrites 1、sufm_* 16）用一条原子 RENAME TABLE 迁到 sakura_sync_* / sakura_s3_* / sakura_s3_url_rewrites / sakura_userfiles_*，抽奖 16 张 sakura_lottery_* 不变。成功写 sakura_imgopt_table_prefix_version=1；冲突/失败保留旧名并重试；fast-search 按 marker 选前缀，Uninstaller 新旧名都删。验证：www.nboke.com 41/41 表均新前缀、抽奖环境自检 13/13、首页/文章/REST/fast-search 冒烟正常、debug.log 无新增；1265 tests / 6617 assertions / 5 skipped，PHPStan/PHPCS/PHPCompatibility 全过。
 
 
 ## User requirements / 用户要求
-<!-- card id=requirements kind=requirements rev=1 updated=2026-11-18T10:59:04.305Z -->
+<!-- card id=requirements kind=requirements rev=2 updated=2026-12-22T15:27:46.000Z -->
 
 - **Q1** 不自行发版。正式版本号只在用户说「同步到 GitHub」时才写；开发期用 基准-beta-N 且每次动 .php/.js/.css 就 +1。beta 号可以 commit 但不能 push main——release.yml 会给 beta 打 tag 并发 Release，而生产插件目录就是 main 的 checkout，push 等于上线。
 - **Q2** 纯文档改动（只改 .md）不动三处版本号、不写 changelog、不跑测试，提交后直接 push main。
@@ -62,10 +63,11 @@
 - **Q4** 破坏性操作先备份：生产插件目录打包到 /path/to/backups/sakura-tools-prod-*.tar.gz 并导出数据库；改完逐项核对，把临时数据（临时配置行、临时管理员会话、人为改过的 post meta）清回原状。
 - **Q5** 部署到生产之后必须确认：git status --porcelain 为空、属主 www:www、三处版本号一致、debug.log 无新增条目、前台首页与 ?p=232 文章页返回 200。
 - **Q6** 回复用中文、结论先行、给可执行命令；不确定的事实先读代码或实测，不靠猜。
+- **Q7** 新增表统一 {prefix}sakura_*（数据域分段：sakura_sync_/sakura_s3_/sakura_userfiles_/sakura_lottery_），不再新增 sio_/sufm_ 前缀；表名只走归属类 table()/table_name()。
 
 
 ## Completed tasks / 已完成任务
-<!-- card id=tasks kind=tasks rev=32 updated=2026-11-26T03:19:30.817Z -->
+<!-- card id=tasks kind=tasks rev=33 updated=2026-12-22T15:27:46.000Z -->
 
 - **T1** [done] 为 sakura-tools 插件补一篇 PHP 代码规范文档（docs/开发规则/），以 PHP 8.2–8.4 兼容 (11/24)
 - **T2** [done] 文档中所有描述实验站的地方（AGENTS.md、05 篇、09 篇、11 篇、03 篇、docs/验收脚本/README — 实验站 demo.example.com 的新部署（宝塔本机 /path/to/demo-wordpress，PHP 8.4.28 + MariaDB 12.3.2）已写进 AGENTS.md 与 05/09/11/03 篇、验收脚本，并写入记忆；文档不含密码，凭据只在 /path/to/secrets/demo-login.txt；本地提交 f343907，未 push。 (11/24)
@@ -99,13 +101,14 @@
 - **T30** [done] 把子比增强模块的性能优化页重构为 PHP 外壳 + React 内容区。 — 性能优化页迁纯 React 岛；2 卡/1 表单、开关/时长/forever/重验与 1440/390 验证通过，旧 PHP/JS 已清理，版本 1.28.8-beta-63。 (11/26)
 - **T31** [done] 调整性能优化页两张卡为一行等宽，并修正授权缓存状态胶囊的间距与移动端布局。 — 性能优化页两卡改为 6/6 等宽；状态卡改记录式窄屏布局，胶囊与值统一 10px，1440/390 验证通过，版本 1.28.8-beta-64。 (11/26)
 - **T32** [done] 以当前版本为基准，收集全部重构改动，逐份核对并更新 docs/开发规则 下的文档，修正语义冲突。 — docs/开发规则 全量对账完成；1.29.0 已提交、推送 GitHub（v1.29.0 Release）并部署生产，16 个后台页与前台冒烟通过。 (11/26)
+- **T33** [done] 读完 6 个建表归属类并统一表前缀：补 Table_Prefix 与 Table_Prefix_Migration、清业务代码手拼表名、补 schema 迁移兼容与单测，更新 04 等文档与 DECISIONS；www.nboke.com 25 张旧表原子改名、41 张全 sakura_*、13/13 自检通过，版本 1.33.3-beta-4。 (12/22)
 
 
 ## 生产环境与部署事实
-<!-- card id=c1 kind=setting category=stack rev=1 updated=2026-11-25T02:23:50.845Z -->
+<!-- card id=c1 kind=setting category=stack rev=2 updated=2026-12-22T15:27:46.000Z -->
 
 - **R1** 生产站 /path/to/wordpress，插件目录是 git checkout，remote `local-deploy` 指向工作区 /path/to/sakura-tools。部署命令：git fetch local-deploy main -q && git merge --ff-only FETCH_HEAD && chown -R www:www .（属主必须修回 www:www，否则 git 会把文件改成 root，后台写文件失败）。
-- **R2** 生产数据库前缀 {prefix}；插件表是 {prefix}sio_*（同步索引、扫描、指标）与 {prefix}sufm_*（用户文件空间），不是 {prefix}sakura_*。表名一律走各 Schema 的 table()，不手拼。
+- **R2** 生产数据库前缀 {prefix}；插件表统一在 {prefix}sakura_* 下（sakura_sync_*、sakura_s3_*、sakura_userfiles_*、sakura_lottery_*）；旧 sio_* / sufm_* 只在升级迁移期间由 Table_Prefix_Migration 改名。表名一律走归属类的 table() / table_name()，不手拼。
 - **R3** 存储配置的 option 名是 s3_options（没有 sakura_imgopt_ 前缀，历史原因）；代码里不要直接 get_option，走 S3\Options 取快照。同一 option 里 active_profile_id 指向 profiles 中的一份配置。
 - **R4** 冒烟验证用 https://path.example.com/ 首页与 ?p=232 文章页；文章页图片走当前桶的 CDN 域名（现为 doge.example.com）。debug.log 在 wp-content/debug.log，部署后应无新增条目（现存最早条目是 10-30 旧插件 sakura-image-optimizer 的历史 fatal）。
 

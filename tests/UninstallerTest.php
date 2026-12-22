@@ -50,7 +50,8 @@ final class UninstallerTest extends TestCase {
 	}
 
 	/**
-	 * Every sufm table from Schema is dropped, including file_tokens.
+	 * Every user-file table is dropped under both the canonical and legacy
+	 * prefixes, including file_tokens.
 	 */
 	public function test_drop_sufm_tables_uses_schema(): void {
 		require_once dirname( __DIR__ ) . '/src/UserFiles/Schema.php';
@@ -87,11 +88,12 @@ final class UninstallerTest extends TestCase {
 			}
 		}
 
-		$this->assertCount( count( Schema::tables() ), $db->queries );
+		$this->assertCount( 2 * count( Schema::tables() ), $db->queries );
 		foreach ( Schema::tables() as $table ) {
+			$this->assertContains( "DROP TABLE IF EXISTS `t_sakura_userfiles_{$table}`", $db->queries );
 			$this->assertContains( "DROP TABLE IF EXISTS `t_sufm_{$table}`", $db->queries );
 		}
-		$this->assertContains( 'DROP TABLE IF EXISTS `t_sufm_file_tokens`', $db->queries );
+		$this->assertContains( 'DROP TABLE IF EXISTS `t_sakura_userfiles_file_tokens`', $db->queries );
 	}
 
 	/**

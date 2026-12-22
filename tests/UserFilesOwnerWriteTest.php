@@ -90,14 +90,14 @@ final class OwnerWriteDatabase {
 	}
 	public function query( $sql ) { $this->trace[] = $sql; return 1; }
 	public function get_results( $sql ) {
-		if ( str_contains( $sql, 'sufm_files' ) ) { $this->trace[] = 'lock_files'; }
-		if ( str_contains( $sql, 'sufm_folders' ) ) { $this->trace[] = 'lock_folders'; if ( $this->on_folder_lock ) { ( $this->on_folder_lock )(); } }
+		if ( str_contains( $sql, 'sakura_userfiles_files' ) ) { $this->trace[] = 'lock_files'; }
+		if ( str_contains( $sql, 'sakura_userfiles_folders' ) ) { $this->trace[] = 'lock_folders'; if ( $this->on_folder_lock ) { ( $this->on_folder_lock )(); } }
 		return array();
 	}
 	public function get_row( $sql ) {
-		if ( str_contains( $sql, 'sufm_usage' ) ) { $this->trace[] = 'lock_usage'; return (object) array( 'owner_id' => 7 ); }
-		if ( str_contains( $sql, 'sufm_files' ) ) { $this->trace[] = 'read_file'; return clone $this->file; }
-		if ( str_contains( $sql, 'sufm_folders' ) ) { $this->trace[] = 'read_folder'; return 'active' === $this->folder->lifecycle ? clone $this->folder : null; }
+		if ( str_contains( $sql, 'sakura_userfiles_usage' ) ) { $this->trace[] = 'lock_usage'; return (object) array( 'owner_id' => 7 ); }
+		if ( str_contains( $sql, 'sakura_userfiles_files' ) ) { $this->trace[] = 'read_file'; return clone $this->file; }
+		if ( str_contains( $sql, 'sakura_userfiles_folders' ) ) { $this->trace[] = 'read_folder'; return 'active' === $this->folder->lifecycle ? clone $this->folder : null; }
 		return null;
 	}
 	public function update( $table, $values, $where, ...$formats ) {

@@ -234,7 +234,7 @@ git clone https://github.com/gongjing666/sakura-tools.git
 支持 Cloudflare R2、MinIO、多吉云、阿里云 OSS、腾讯云 COS、七牛云 KODO、又拍云 USS、百度云 BOS、Backblaze B2、缤纷云。所有服务走 S3 兼容 API。
 
 - **凭据加密**：Access Key 与 Secret 以 `sio1s:` 前缀的密文存入数据库，页面不显示明文；更换加密密钥或站点安全密钥后需要重新填写。
-- **同请求上传**：附件创建时同步上传，不依赖后台队列。成功与失败都会写入上传事件表；远端删除失败进入 `sio_s3_deletes` 补偿队列。
+- **同请求上传**：附件创建时同步上传，不依赖后台队列。成功与失败都会写入上传事件表；远端删除失败进入 `sakura_s3_deletes` 补偿队列。
 - **同步中心**：扫描本地与远端对象，支持断点续跑、动作队列、MD5 / ETag 校验与结果核对；大库可以分页处理。
 - **可观测性**：提供 Prometheus 指标与 webhook 告警；上传事件表按天聚合成功、失败与耗时。
 - **兼容性**：保留与 S3 Uploads 1.3.1 的路径和元数据兼容；内置 AWS SDK 使用独立命名空间，避免与其他插件冲突。

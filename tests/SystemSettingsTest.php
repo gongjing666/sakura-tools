@@ -9,6 +9,7 @@ declare( strict_types=1 );
 
 use PHPUnit\Framework\TestCase;
 use Sakura\ImageOptimizer\Admin\Environment_Report;
+use Sakura\ImageOptimizer\Admin\System_Payload;
 use Sakura\ImageOptimizer\Admin\System_Settings_Module;
 
 /**
@@ -36,6 +37,23 @@ final class SystemSettingsTest extends TestCase {
 			),
 			Environment_Report::summarize( $checks )
 		);
+	}
+
+	/**
+	 * The REST page bootstrap must mirror admin.php's memory raise.
+	 *
+	 * The shell navigates to /pages/system-settings over REST, which bypasses
+	 * wp-admin/admin.php. Without the same raise the runtime card reported the
+	 * raw php.ini limit on SPA navigation and the raised limit after a refresh.
+	 *
+	 * @return void
+	 */
+	public function test_system_payload_raises_the_admin_memory_limit(): void {
+		$GLOBALS['sakura_test_memory_raises'] = array();
+
+		System_Payload::build();
+
+		self::assertContains( 'admin', $GLOBALS['sakura_test_memory_raises'] );
 	}
 
 	/**

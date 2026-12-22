@@ -9,6 +9,8 @@ declare( strict_types=1 );
 
 namespace Sakura\ImageOptimizer\S3;
 
+use Sakura\ImageOptimizer\Support\Table_Prefix;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -63,7 +65,7 @@ final class Delete_Jobs {
 	 * profile id and upload_path, while deletes bind the bucket identity that
 	 * includes the region. The two are never compared with each other; changing
 	 * either algorithm invalidates the hashes already stored in
-	 * sio_s3_deletes.target_hash, sio_sync_jobs.target_hash and post meta.
+	 * the delete queue, sync jobs and post meta.
 	 *
 	 * @param array<string,mixed> $profile Profile options.
 	 * @return string
@@ -108,7 +110,7 @@ final class Delete_Jobs {
 	public function __construct() {
 		global $wpdb;
 		$prefix      = is_object( $wpdb ) ? (string) ( $wpdb->prefix ?? '' ) : '';
-		$this->table = $prefix . 'sio_s3_deletes';
+		$this->table = $prefix . ( Table_Prefix::legacy() ? 'sio_s3_deletes' : 'sakura_s3_deletes' );
 	}
 
 	/**
@@ -116,7 +118,7 @@ final class Delete_Jobs {
 	 */
 	public static function table_name(): string {
 		global $wpdb;
-		return $wpdb->prefix . 'sio_s3_deletes';
+		return $wpdb->prefix . ( Table_Prefix::legacy() ? 'sio_s3_deletes' : 'sakura_s3_deletes' );
 	}
 
 	/**

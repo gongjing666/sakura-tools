@@ -74,7 +74,7 @@ final class UrlRewriteGroupingTest extends TestCase {
 			$this->assertSame( 'content', $this->group( 't_posts' ) );
 			$this->assertSame( 'content', $this->group( 't_postmeta' ) );
 			$this->assertSame( 'users', $this->group( 't_usermeta' ) );
-			$this->assertSame( 'plugin', $this->group( 't_sufm_file_tokens' ) );
+			$this->assertSame( 'plugin', $this->group( 't_sakura_userfiles_file_tokens' ) );
 			$this->assertSame( 'plugin', $this->group( 't_zse_lottery_prize_catalog' ) );
 			$this->assertSame( 'other', $this->group( 't_custom_table' ) );
 		} finally {

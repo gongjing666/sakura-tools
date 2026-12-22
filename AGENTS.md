@@ -68,7 +68,7 @@ bin/build-plugin-zip.sh --version X.Y.Z --out dist   # 本地打包（dist/ 被�
 | 功能模块 | `src/**/*_Module.php`、`src/**/Module.php` | 实现 `Module`：构造函数只赋值，钩子写 `register_hooks()` |
 | 信息架构 | `src/Admin/` | Registry（模块/页签/能力）、Menu、Layout、Page_Assets、App_Manifest、Shell |
 | 业务 | `src/Image/`、`src/Thumbnail/`、`src/S3/`、`src/Sync/`、`src/UserFiles/`、`src/Zibll/` | 各模块的服务与 Schema；不直接依赖 `$wpdb` / `get_option()` / 文件系统 |
-| 数据 | 各模块 `Schema`、`src/Settings/` | 表名走 `table()`，option 走仓储，不手拼 |
+| 数据 | 各模块的建表类、`src/Settings/` | 表名走归属类入口，option 走仓储，不手拼 |
 | 视图 | `includes/views/` | 只出岛壳与首帧数据，不含类 |
 | 横切 | `src/Support/`、`src/Backup/`、`src/Filesystem/` | Hook_Loader、Profiler、备份与文件系统 |
 
@@ -76,7 +76,7 @@ bin/build-plugin-zip.sh --version X.Y.Z --out dist   # 本地打包（dist/ 被�
 - **装配顺序**：仓储 → admin 模块 → 媒体/缩略图 → 存储与同步 → `Admin\Menu`（最后，遍历已注册的 renderer）→ 队列与 UserFiles。
 - **后台路由四层**：`Registry::modules()` → `Admin\Menu` → `Registry::current()` → 先 `register_renderer()` 的回调。页签参数是 `t`，不是 `tab`；判断「当前是不是本插件页」必须走 `Registry::current()`。
 - **生命周期四件事**：激活 `Activation::run()`（默认 option → 建表 → 排程 → 最后写版本号）；升级 `Upgrade_Guard`；停用 `Deactivation::run()`（清 cron + 撤能力）；卸载 `uninstall.php` + `Uninstaller::run()`（先 require 主文件；默认保留数据，勾选才删）。
-- **数据**：41 张自定义表，表名一律走各 Schema 的 `table()`；新增表 / option / cron 必须同时进对应的清理清单。细节见 `01` §6–§7。
+- **数据**：41 张自定义表，表名走归属类的 `table()` / `table_name()`；新增表 / option / cron 必须同时进对应的清理清单。细节见 `01` §6–§7。
 
 ## 4. 前端架构（后台 React 岛）
 
@@ -98,7 +98,7 @@ bin/build-plugin-zip.sh --version X.Y.Z --out dist   # 本地打包（dist/ 被�
 6. 新增表 / option 必须同时进 `Uninstaller` 或所属模块 Lifecycle 的清理清单。→ `04` §5
 7. 版本号写在 `Activation::run()` 的最后。→ `01` §6
 8. 颜色只用令牌，强调色只有 `--g-accent`（`#c7335b`）；视觉改动只写 `assets/ui/`。→ `03` §2
-9. 业务代码不直接 `get_option()`，走 `Settings_Repository`；表名走 Schema 的 `table()`。→ `04` §2
+9. 业务代码不直接 `get_option()`，走 `Settings_Repository`；表名走归属类的 `table()` / `table_name()`。→ `04` §2
 10. 后台视觉改动必须在 1440 与 390 两个宽度看过，并走完「保存一次 → 开一次弹窗 → 关一次弹窗」。→ `03` §10–§12
 
 **发版与产物（同样违规即故障）**：

@@ -287,7 +287,7 @@ public function keys( array $files ): array {
 
 - **超全局**：`$_GET` / `$_POST` / `$_REQUEST` 必须 `wp_unslash()` + 按类型 sanitize（`sanitize_text_field()` / `absint()` / `wp_kses_post()`）；不要出现 `$_POST['x']` 直接进业务。
 - **nonce / capability**：每个写操作 `check_admin_referer()` 或 `check_ajax_referer()` + `current_user_can()`；REST 用 `permission_callback`（[02-新增功能](02-新增功能.md) §5）。
-- **SQL**：表名只走各 Schema 的 `table()`；值只走 `$wpdb->prepare()`；**占位符数量与参数数量一一对应**。F13 的教训：13 列对 12 个占位符，只有把参数 `substitute()` 回 SQL 的测试才抓到（[05-测试与质量](05-测试与质量.md)）。
+- **SQL**：表名只走归属类的 `table()` / `table_name()`；值只走 `$wpdb->prepare()`；**占位符数量与参数数量一一对应**。F13 的教训：13 列对 12 个占位符，只有把参数 `substitute()` 回 SQL 的测试才抓到（[05-测试与质量](05-测试与质量.md)）。
 - **option**：业务代码不直接 `get_option()`（铁律 9），走 `Settings_Repository`；新增 option 同时进 `Uninstaller`（铁律 6）。
 - **i18n**：用户可见文案 `__( '…', 'sakura-imgopt' )`；异常消息不翻译；不要拼接可翻译字符串（用 `sprintf` + 完整句式）。
 - **时间**：`time()` / `gmdate()`；不要 `date()` 依赖站点时区（现存 0 处，不要新增）。

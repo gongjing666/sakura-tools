@@ -2244,3 +2244,13 @@ Query Monitor 在环境自检页报同一条 `information_schema` 单表查询�
 **迁移**：`Support\Table_Prefix` 保存当前运行模式，`Support\Table_Prefix_Migration::run()` 在 `Plugin::boot()`（早于 Upgrade_Guard / 模块）与 `Activation::run()` 开头执行。有旧表且无旧/新冲突时，用一条 `RENAME TABLE` 原子改掉全部待迁移表，成功后写 `sakura_imgopt_table_prefix_version=1`；全无旧表视为全新/已迁移，直接写 marker；冲突或失败时 `Table_Prefix::legacy()` 置 true、保留旧表名继续访问并下次重试，不切到新名。`fast-search.php`（SHORTINIT）按同一 marker 选 `sio_sync_*` 或 `sakura_sync_*`；`Uninstaller` 新旧前缀的表都删并清理 marker/错误 transient。业务代码统一走 `Schema::table()` / `table_name()`，旧表名只留在归属类与迁移/卸载代码中。
 
 **验证**：www.nboke.com 上 41 张表全部为 `nb_sakura_*`（25 张迁移，抽奖 16 张不动），迁移 marker 为 `1`、无错误 transient；抽奖环境自检 13/13，首页 / 文章页 / `/lucky` 均 200、匿名 REST 401、fast-search 403、`debug.log` 无新增；PHPUnit 1265 tests / 6617 assertions / 5 skipped，PHPStan、PHPCS、PHPCompatibility 全过。
+
+## 抽奖环境自检 Redis 集群 PING 误报（2026-12-24，1.33.3-beta-5）
+
+**现象**：www.nboke.com 的抽奖「环境自检」在「Redis 限流」一行显示「响应异常 / 对象缓存对象存在，但 PING 没有返回：抽奖可能被限流层拒绝。」，但限流实际正常。站点为 Object Cache Pro 1.26.1 + Redis 8.12.2 三主三从集群（7001–7006）。
+
+**根因**：`Environment_Service::redis_state()` 调 `Wp_Redis_Connection::command( 'ping', array() )`；Object Cache Pro 的 `PhpRedisClusterConnection::command()` 把空参数转发给 `RedisCluster::ping()`，PhpRedis 要求至少一个 key 或节点地址，抛出 `RedisCluster::ping() expects at least 1 argument, 0 given`，异常被 catch 后统一落成「响应异常」。集群连接本身提供无参 `ping()` 并会自己选节点；限流脚本的多 key 都带 `{sakura-lottery}` hash tag，`EVAL` 在集群下合法，不受这次 PING 影响。
+
+**修改**：`Wp_Redis_Connection` 新增 `ping(): bool`：底层连接有 `ping()` 时优先调用，否则回退 `command( 'ping', array() )`；`Environment_Service::redis_state()` 改调 `$connection->ping()`。
+
+**验证**：新增 `tests/Zibll/LotteryRedisConnectionTest.php` 覆盖集群 helper 优先、单机命令回退、环境自检行返回「连接正常」；1268 tests / 6626 assertions / 5 skipped，PHPStan、PHPCS、PHPCompatibility 全过。www.nboke.com 上以新封装实测 `Wp_Redis_Connection::ping()` 为 true，升级后环境自检 Redis 行为「连接正常」，首页/文章页 200、`debug.log` 无新增。

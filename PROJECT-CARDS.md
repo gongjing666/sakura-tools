@@ -1,11 +1,11 @@
-<!-- deep-ptc:project-cards v1 next=R9,F46,Q8,T34 -->
+<!-- deep-ptc:project-cards v1 next=R9,F47,Q8,T35 -->
 # Project cards
 
 > Maintained by Deep PTC in DeepSeek Harness: edit in a Deep PTC conversation, view 特点卡片 / Project cards.
 > User-approved settings guide this project. Features and requirements are records that can be checked and corrected.
 
 ## Implemented features / 已实现功能
-<!-- card id=features kind=features rev=32 updated=2026-12-22T15:27:46.000Z -->
+<!-- card id=features kind=features rev=33 updated=2026-12-24T03:28:10.000Z -->
 
 - **F1** 切桶封存与解锁（R18）：切桶时同一次 update_option 写入 s3_options['reconcile_pending'] = {profile_id, at, bucket, from}，同步中心立刻封存；只有跑完 mode=full 或 resume 的完整核对，才由 Scan_Service::finalize() 调 Options::clear_reconcile_pending() 清零。验证：同步中心 #sakura-sync-state 的 data-reconcile-gated=1，refresh / resume / retry 三个端点返回 409 sio_reconcile_required。
 - **F2** 切桶提醒走插件弹窗（#sakura-s3-switch-modal，kicker「OBJECT STORAGE / SWITCHED」）：列出缩略图改写已关、同步中心数据仍是上一个桶的、上传行为两开关仍按原绑定三件事，按钮直达同步中心。刷新后才出现的顶部 WP admin notice 已删除。
@@ -52,6 +52,7 @@
 - **F43** 子比增强「性能优化」页迁为纯 React 岛：Performance_Payload 输出 2 张卡/1 个原生 options.php 表单，授权缓存开关、时长/单位、未验证版本确认、重新验证 AJAX、状态表全部保留；旧 zibll-performance.php 与 zibll-performance.js 已删除，bundle 缺失显示资源缺失提示。1440/390 无横溢、console 0 error；无改动保存、forever、开关关/开、AJAX 重验实测，option 已恢复。版本 1.28.8-beta-63。
 - **F44** 性能优化页布局修正：授权缓存与状态两卡改为 6/6 等宽；状态卡改用 table--records 记录式窄屏布局，值、胶囊、说明同行流式换行，胶囊不再独占一行；表格胶囊与值统一 var(--g-check-gap) 10px（系统设置运行时表复用）。1440 卡片宽 600/600、胶囊间距 10px；390 值/胶囊同行、无横溢、console 0 error。版本 1.28.8-beta-64。
 - **F45** 表前缀统一为 {prefix}sakura_*（1.33.3-beta-4）：Support\Table_Prefix + Table_Prefix_Migration；Plugin::boot/Activation 在任何查询前把 25 张旧表（sio_sync_* 6、sio_s3_* 2、sio_url_rewrites 1、sufm_* 16）用一条原子 RENAME TABLE 迁到 sakura_sync_* / sakura_s3_* / sakura_s3_url_rewrites / sakura_userfiles_*，抽奖 16 张 sakura_lottery_* 不变。成功写 sakura_imgopt_table_prefix_version=1；冲突/失败保留旧名并重试；fast-search 按 marker 选前缀，Uninstaller 新旧名都删。验证：www.nboke.com 41/41 表均新前缀、抽奖环境自检 13/13、首页/文章/REST/fast-search 冒烟正常、debug.log 无新增；1265 tests / 6617 assertions / 5 skipped，PHPStan/PHPCS/PHPCompatibility 全过。
+- **F46** 抽奖环境自检的 Redis 集群 PING 兼容（1.33.3-beta-5）：`Wp_Redis_Connection::ping()` 先调用底层连接的 `ping()`（Object Cache Pro 集群连接会自己选节点），没有该方法时回退 `command('ping', [])`；`Environment_Service::redis_state()` 改用 `ping()`，不再把 `RedisCluster::ping() expects at least 1 argument` 误报成「响应异常」。验证：tests/Zibll/LotteryRedisConnectionTest.php 覆盖三种路径；www.nboke.com 上 Redis 行恢复「连接正常」，限流/集群未改动。
 
 
 ## User requirements / 用户要求
@@ -67,7 +68,7 @@
 
 
 ## Completed tasks / 已完成任务
-<!-- card id=tasks kind=tasks rev=33 updated=2026-12-22T15:27:46.000Z -->
+<!-- card id=tasks kind=tasks rev=34 updated=2026-12-24T03:28:10.000Z -->
 
 - **T1** [done] 为 sakura-tools 插件补一篇 PHP 代码规范文档（docs/开发规则/），以 PHP 8.2–8.4 兼容 (11/24)
 - **T2** [done] 文档中所有描述实验站的地方（AGENTS.md、05 篇、09 篇、11 篇、03 篇、docs/验收脚本/README — 实验站 demo.example.com 的新部署（宝塔本机 /path/to/demo-wordpress，PHP 8.4.28 + MariaDB 12.3.2）已写进 AGENTS.md 与 05/09/11/03 篇、验收脚本，并写入记忆；文档不含密码，凭据只在 /path/to/secrets/demo-login.txt；本地提交 f343907，未 push。 (11/24)
@@ -102,6 +103,7 @@
 - **T31** [done] 调整性能优化页两张卡为一行等宽，并修正授权缓存状态胶囊的间距与移动端布局。 — 性能优化页两卡改为 6/6 等宽；状态卡改记录式窄屏布局，胶囊与值统一 10px，1440/390 验证通过，版本 1.28.8-beta-64。 (11/26)
 - **T32** [done] 以当前版本为基准，收集全部重构改动，逐份核对并更新 docs/开发规则 下的文档，修正语义冲突。 — docs/开发规则 全量对账完成；1.29.0 已提交、推送 GitHub（v1.29.0 Release）并部署生产，16 个后台页与前台冒烟通过。 (11/26)
 - **T33** [done] 读完 6 个建表归属类并统一表前缀：补 Table_Prefix 与 Table_Prefix_Migration、清业务代码手拼表名、补 schema 迁移兼容与单测，更新 04 等文档与 DECISIONS；www.nboke.com 25 张旧表原子改名、41 张全 sakura_*、13/13 自检通过，版本 1.33.3-beta-4。 (12/22)
+- **T34** [done] 排查抽奖环境自检「Redis 限流 响应异常」：根因是 Object Cache Pro 集群连接上 `command('ping', [])` 被转发为无参 RedisCluster::ping()；Wp_Redis_Connection 新增 ping() 优先走集群 helper、单机回退 command，Environment_Service 自检改调 ping()；新增 3 个单测，1268 tests / 6626 assertions / 5 skipped，www.nboke.com 自检恢复「连接正常」、debug.log 无新增，版本 1.33.3-beta-5。 (12/24)
 
 
 ## 生产环境与部署事实

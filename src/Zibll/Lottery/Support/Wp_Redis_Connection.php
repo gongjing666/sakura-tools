@@ -67,4 +67,24 @@ final class Wp_Redis_Connection implements Redis_Connection {
 	public function command( string $name, array $args ) {
 		return $this->connection->command( $name, $args );
 	}
+
+	/**
+	 * Check the connection is alive.
+	 *
+	 * Object Cache Pro's cluster connection exposes ping() with no arguments;
+	 * its command() forwards an empty argument list to RedisCluster::ping(),
+	 * which requires a key or node address. Prefer the connection helper when
+	 * it exists and fall back to a plain PING for single-node connections.
+	 *
+	 * @return bool
+	 */
+	public function ping(): bool {
+		if ( method_exists( $this->connection, 'ping' ) ) {
+			return (bool) $this->connection->ping();
+		}
+
+		$pong = $this->connection->command( 'ping', array() );
+
+		return false !== $pong && null !== $pong && '' !== $pong;
+	}
 }

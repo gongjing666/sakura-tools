@@ -602,10 +602,9 @@ final class Environment_Service {
 		}
 
 		try {
-			$pong = $connection->command( 'ping', array() );
-			// Object Cache Pro answers PING with bool(true); a raw PhpRedis answers
-			// "PONG". Both mean the connection works, so only a falsy answer fails.
-			if ( false !== $pong && null !== $pong && '' !== $pong ) {
+			// ping() uses the cluster helper when available and falls back to
+			// a plain PING for single-node connections.
+			if ( $connection->ping() ) {
 				return array(
 					'value' => __( '连接正常', 'sakura-imgopt' ),
 					'note'  => __( '六维限流、并发租约与熔断计数可用。', 'sakura-imgopt' ),

@@ -6,7 +6,7 @@
 
 Image compression · Thumbnail control · S3 object storage · Sync index · User file space · Lottery
 
-[![Version](https://img.shields.io/badge/version-1.33.3-e85d8b?style=flat-square)](https://github.com/gongjing666/sakura-tools/releases/latest)
+[![Version](https://img.shields.io/badge/version-1.33.4-e85d8b?style=flat-square)](https://github.com/gongjing666/sakura-tools/releases/latest)
 [![PHPUnit](https://img.shields.io/badge/PHPUnit-10.5-4c1?style=flat-square)](https://github.com/gongjing666/sakura-tools/actions/workflows/tests.yml)
 [![PHPStan](https://img.shields.io/badge/PHPStan-level%205-4c1?style=flat-square)](https://github.com/gongjing666/sakura-tools/actions/workflows/phpstan.yml)
 ![WordPress](https://img.shields.io/badge/WordPress-6.4%2B-21759b?style=flat-square&logo=wordpress&logoColor=white)
@@ -94,17 +94,17 @@ This is one typical path; the modules do not have to be enabled together. The co
 | View layer | `includes/views/` | Per-page PHP views (island shell and first paint); no classes |
 
 <details>
-<summary><strong>Code size and repository layout (1.33.3)</strong></summary>
+<summary><strong>Code size and repository layout (1.33.4)</strong></summary>
 
 | Metric | Value |
 | --- | --- |
-| Production PHP | 375 files / 117,968 lines (`src/` + `includes/`) |
+| Production PHP | 378 files / 119,395 lines (`src/` + `includes/`) |
 | Classes and interfaces | 350 (static count under `src/`) |
 | Registered hooks | 230 (`add_action` / `add_filter` static count) |
 | Custom tables | 41 |
 | Admin modules | 6 (23 tabs, 1 React bundle) |
 | Admin CSS/JS | 127 files / 47,719 lines (including `assets/ui/src/` and the committed `assets/ui/dist/`) |
-| Tests | 184 files / 35,808 lines; 1324 tests / 6,868 assertions / 5 skipped |
+| Tests | 184 files / 35,808 lines; 1324 tests / 6,867 assertions / 5 skipped |
 
 ```text
 sakura-tools/
@@ -222,7 +222,7 @@ composer lint:compat
 npm run build          # rebuilds the single admin-app.js into assets/ui/dist/
 ```
 
-The project uses PHPUnit 10.5, PHPStan 2.x (level 5) and WPCS 3.4.1; the PHP syntax floor is 8.2 and production is verified on 8.4. CI runs the Tests and PHPStan workflows. Current baseline: 1324 tests / 6,868 assertions / 5 skipped.
+The project uses PHPUnit 10.5, PHPStan 2.x (level 5) and WPCS 3.4.1; the PHP syntax floor is 8.2 and production is verified on 8.4. CI runs the Tests and PHPStan workflows. Current baseline: 1324 tests / 6,867 assertions / 5 skipped.
 
 ### Conventions in brief
 
@@ -238,7 +238,7 @@ The full rules live under [`docs/开发规则/`](docs/开发规则/00-索引.md)
 Version numbers must agree in three places: `Version` in `sakura-tools.php`, the `SAKURA_TOOLS_VERSION` constant, and `Stable tag` in `readme.txt`. Add the matching changelog entry to `readme.txt` before releasing.
 
 ```bash
-bin/build-plugin-zip.sh --version 1.33.3 --out dist
+bin/build-plugin-zip.sh --version 1.33.4 --out dist
 ```
 
 Pushing to `main` triggers `.github/workflows/release.yml`, which reads the version, validates `Stable tag`, and — when no `v<version>` release exists yet — builds the plugin zip and creates the tag and release. The artefact is `sakura-tools-<version>.zip` plus a matching `.sha256`. The zip keeps `vendor/s3/` and excludes `tests/`, `docs/`, `.github/`, `bin/`, Composer / PHPCS / PHPStan / PHPUnit configuration and development documents.

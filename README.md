@@ -6,7 +6,7 @@
 
 图片压缩 · 缩略图治理 · S3 对象存储 · 同步索引 · 用户文件空间 · 抽奖中心
 
-[![版本](https://img.shields.io/badge/version-1.33.3-e85d8b?style=flat-square)](https://github.com/gongjing666/sakura-tools/releases/latest)
+[![版本](https://img.shields.io/badge/version-1.33.4-e85d8b?style=flat-square)](https://github.com/gongjing666/sakura-tools/releases/latest)
 [![PHPUnit](https://img.shields.io/badge/PHPUnit-10.5-4c1?style=flat-square)](https://github.com/gongjing666/sakura-tools/actions/workflows/tests.yml)
 [![PHPStan](https://img.shields.io/badge/PHPStan-level%205-4c1?style=flat-square)](https://github.com/gongjing666/sakura-tools/actions/workflows/phpstan.yml)
 ![WordPress](https://img.shields.io/badge/WordPress-6.4%2B-21759b?style=flat-square&logo=wordpress&logoColor=white)
@@ -94,17 +94,17 @@ flowchart LR
 | 视图层 | `includes/views/` | 各页 PHP 视图（岛壳与首帧数据），不含类 |
 
 <details>
-<summary><strong>代码规模与仓库结构（1.33.3）</strong></summary>
+<summary><strong>代码规模与仓库结构（1.33.4）</strong></summary>
 
 | 指标 | 数值 |
 | --- | --- |
-| 生产 PHP | 375 文件 / 117,968 行（`src/` + `includes/`） |
+| 生产 PHP | 378 文件 / 119,395 行（`src/` + `includes/`） |
 | 类与接口 | 350（`src/` 静态计数） |
 | 注册钩子 | 230（`add_action`/`add_filter` 静态计数） |
 | 自定义表 | 41 |
 | 后台模块 | 6（23 个页签，1 个 React bundle） |
 | 后台 CSS/JS | 127 文件 / 47,719 行（含 `assets/ui/src/` 与提交进仓库的 `assets/ui/dist/`） |
-| 测试 | 184 文件 / 35,808 行；1324 tests / 6,868 assertions / 5 skipped |
+| 测试 | 184 文件 / 35,808 行；1324 tests / 6,867 assertions / 5 skipped |
 
 ```text
 sakura-tools/
@@ -313,7 +313,7 @@ composer lint:compat
 npm run build          # 重打单一 admin-app.js 并提交 assets/ui/dist/
 ```
 
-项目使用 PHPUnit 10.5、PHPStan 2.x（level 5）与 WPCS 3.4.1；PHP 语法下限 8.2，生产按 8.4 验证。CI 运行 Tests 与 PHPStan 两个 workflow；提交前至少跑一遍测试、静态分析、代码规范与 PHP 版本兼容检查。当前基线：1324 tests / 6,868 assertions / 5 skipped。
+项目使用 PHPUnit 10.5、PHPStan 2.x（level 5）与 WPCS 3.4.1；PHP 语法下限 8.2，生产按 8.4 验证。CI 运行 Tests 与 PHPStan 两个 workflow；提交前至少跑一遍测试、静态分析、代码规范与 PHP 版本兼容检查。当前基线：1324 tests / 6,867 assertions / 5 skipped。
 
 ### 代码约定
 
@@ -338,7 +338,7 @@ npm run build          # 重打单一 admin-app.js 并提交 assets/ui/dist/
 本地构建（默认当前 HEAD）：
 
 ```bash
-bin/build-plugin-zip.sh --version 1.33.3 --out dist
+bin/build-plugin-zip.sh --version 1.33.4 --out dist
 ```
 
 补建历史版本包：

@@ -1,4 +1,4 @@
-<!-- deep-ptc:project-cards v1 next=R9,F47,Q8,T35 -->
+<!-- deep-ptc:project-cards v1 next=R9,F47,Q8,T36 -->
 # Project cards
 
 > Maintained by Deep PTC in DeepSeek Harness: edit in a Deep PTC conversation, view 特点卡片 / Project cards.
@@ -68,7 +68,7 @@
 
 
 ## Completed tasks / 已完成任务
-<!-- card id=tasks kind=tasks rev=34 updated=2026-12-24T03:28:10.000Z -->
+<!-- card id=tasks kind=tasks rev=35 updated=2026-12-26T08:19:03.000Z -->
 
 - **T1** [done] 为 sakura-tools 插件补一篇 PHP 代码规范文档（docs/开发规则/），以 PHP 8.2–8.4 兼容 (11/24)
 - **T2** [done] 文档中所有描述实验站的地方（AGENTS.md、05 篇、09 篇、11 篇、03 篇、docs/验收脚本/README — 实验站 demo.example.com 的新部署（宝塔本机 /path/to/demo-wordpress，PHP 8.4.28 + MariaDB 12.3.2）已写进 AGENTS.md 与 05/09/11/03 篇、验收脚本，并写入记忆；文档不含密码，凭据只在 /path/to/secrets/demo-login.txt；本地提交 f343907，未 push。 (11/24)
@@ -104,6 +104,7 @@
 - **T32** [done] 以当前版本为基准，收集全部重构改动，逐份核对并更新 docs/开发规则 下的文档，修正语义冲突。 — docs/开发规则 全量对账完成；1.29.0 已提交、推送 GitHub（v1.29.0 Release）并部署生产，16 个后台页与前台冒烟通过。 (11/26)
 - **T33** [done] 读完 6 个建表归属类并统一表前缀：补 Table_Prefix 与 Table_Prefix_Migration、清业务代码手拼表名、补 schema 迁移兼容与单测，更新 04 等文档与 DECISIONS；www.nboke.com 25 张旧表原子改名、41 张全 sakura_*、13/13 自检通过，版本 1.33.3-beta-4。 (12/22)
 - **T34** [done] 排查抽奖环境自检「Redis 限流 响应异常」：根因是 Object Cache Pro 集群连接上 `command('ping', [])` 被转发为无参 RedisCluster::ping()；Wp_Redis_Connection 新增 ping() 优先走集群 helper、单机回退 command，Environment_Service 自检改调 ping()；新增 3 个单测，1268 tests / 6626 assertions / 5 skipped，www.nboke.com 自检恢复「连接正常」、debug.log 无新增，版本 1.33.3-beta-5。 (12/24)
+- **T35** [done] 修复 storage-sync 首屏 payload 的 DB 兼容错误：生产库实为 MySQL 9.7.4，`object_key` 是 varbinary，`regexp_like` 不接受 binary 列配 utf8mb4 模式（ERROR 3995）；`Attachment_Adopter::missing()` / `count_missing()` 的 6 处 NOT REGEXP 改为 `CAST(%s AS BINARY)`，新增 `AttachmentAdopterQueryTest`（9 用例）。beta-10 提交 d56f177 部署 www.nboke.com，HTTP 与 Playwright 浏览器验收通过；按确认清理 debug.log 7 行、属主改回 www:www、WP_DEBUG_DISPLAY 改 false；随后按「同步到 GitHub」收敛为 1.33.4 发布。 (12/26)
 
 
 ## 生产环境与部署事实

@@ -4,7 +4,7 @@ Tags: image optimization, webp, avif, imagick, media library
 Requires at least: 6.4
 Tested up to: 7.1.5
 Requires PHP: 8.2
-Stable tag: 1.33.3
+Stable tag: 1.33.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -84,6 +84,17 @@ The plugin's screens are in Chinese at present. An English localisation is not s
 
 == Changelog ==
 
+= 1.33.4 =
+
+* Changed: **plugin tables now share the `{prefix}sakura_*` prefix** — `Support\Table_Prefix` + `Table_Prefix_Migration` run before any query in `Plugin::boot()` / `Activation::run()` and move the 25 legacy tables (`sio_sync_*` x6, `sio_s3_*` x2, `sio_url_rewrites`, `sufm_*` x16) with one atomic `RENAME TABLE` to `sakura_sync_*` / `sakura_s3_url_rewrites` / `sakura_userfiles_*`; the 16 `sakura_lottery_*` tables are unchanged. Success writes `sakura_imgopt_table_prefix_version=1`; on conflict or failure the legacy names stay and the migration retries; `fast-search.php` picks the prefix by marker and `Uninstaller` drops both names.
+* Fixed: **the lottery environment self-check now works with Redis cluster PING** — `Wp_Redis_Connection::ping()` calls the underlying connection's `ping()` first and falls back to `command('ping', [])` when it is missing, so `RedisCluster::ping() expects at least 1 argument` is no longer reported as an abnormal response.
+* Fixed: **the Environment Overview failure chain now leaves searchable diagnostics** — layout saves are read back and rolled back on partial writes instead of reporting false success; environment probes fail independently; bootstrap / manifest encoding failures no longer print empty JSON; React save, navigation and error boundaries retain page/card/action, status, reference, original cause and stack without logging nonces, cookies or complete request bodies.
+* Changed: **logging and diagnostics are now one plugin-wide contract** — added `15-日志与诊断.md`, unifying `Support\Error_Logger`, severity, event naming, logging boundaries and sensitive-data rules; added the `recovered()` warning channel and a severity argument on `sakura_tools_error_log`; business code no longer calls `error_log()` directly, `Folders.php` uses the shared entry point, and `S3\Log` is explicitly a debug / compatibility channel.
+* Changed: **logging boundaries now cover all six outermost runtime surfaces** — all 145 REST routes wrap callback and permission_callback through `Rest_Route`, admin renderers are guarded by the `Menu` boundary, and 9 AJAX hooks, 9 admin-post hooks, 31 CLI commands, 16 cron hooks and 13 worker entries go through `Support\Boundary`; one failure is recorded once with a reference and a generic user message, while expected business failures stay unlogged.
+* Fixed: **first-paint JSON failures no longer print an empty node** — the 20 views encode bootstraps through `Support\Bootstrap::encode()`, which records a reference and stops with 500; a renderer with no payload no longer renders a blank page.
+* Fixed: **the sync screen's missing-media count failed on MySQL 8.0.22+** — `object_key` is varbinary and `regexp_like` refuses a binary column with a utf8mb4 pattern (ERROR 3995); the three derived-suffix patterns in `Attachment_Adopter::missing()` / `count_missing()` are now bound as `CAST(%s AS BINARY)`. Before, `missing_media` was silently 0, "restore media rows" did nothing, and WP_DEBUG_DISPLAY printed the error into the REST response.
+* Tests / docs: new table-prefix migration tests, Redis cluster ping tests, logging contract and boundary tests (`Error_Logger` / `Boundary` / `Rest_Route` / `Bootstrap` / registration-point scan) and `AttachmentAdopterQueryTest` (predicate-shape lock and a plugin-wide varbinary column scan); 02 / 03 / 04 / 05 / 06 / 10 / 14 / 15, DECISIONS and the READMEs updated.
+* Scope: no option-key, REST-route or hook-semantics changes; table names move atomically from the legacy `sio_*` / `sufm_*` prefixes to `sakura_*` (automatic migration, legacy names kept and retried on conflict); still 6 modules and 23 admin tabs. Tests: 1324 / 6867 assertions / 5 skipped.
 = 1.33.3 =
 
 * Changed: **card placement is derived from content shape** — Layout::shape() / plan() decide whether a card may take half a row from its declared shape or field structure, and Payload_Contract::replate() recalculates every card's row/column/span at the payload boundary; hand-written spans are retired. A new readout shape lets the four system diagnostics pair 2x2, while composite / table / chart always take a full row.
@@ -93,14 +104,9 @@ The plugin's screens are in Chinese at present. An English localisation is not s
 * Changed: **File space** — policy numbers gain MB / count / % / depth / request units and shrink to 80px; the Zibll table uses field__unit and stacks per role on narrow screens instead of overflowing; the appearance hex input sizes to content and the apply button matches the swatch height.
 * Changed: **Thumbnails** — the scenes card runs three columns and the size table declares px / % units; Lottery rules, board and fulfilment, queue dispatch, sync ignore and Zibll controls reuse the same fields and spacing tokens.
 * Fixed: **the card-radius default (18) disagreed with the token (22)** — Appearance::DEFAULTS and the inline-style check now follow --g-radius-card, so a radius of 18 actually takes effect.
-* Fixed: **the Environment Overview failure chain now leaves searchable diagnostics** — layout saves are read back and rolled back on partial writes instead of reporting false success; environment probes fail independently; bootstrap / manifest encoding failures no longer print empty JSON; React save, navigation and error boundaries retain page/card/action, status, reference, original cause and stack without logging nonces, cookies or complete request bodies.
-* Changed: **logging and diagnostics are now one plugin-wide contract** — added `15-日志与诊断.md`, unifying `Support\Error_Logger`, severity, event naming, logging boundaries and sensitive-data rules; added the `recovered()` warning channel and a severity argument on `sakura_tools_error_log`; business code no longer calls `error_log()` directly, `Folders.php` uses the shared entry point, and `S3\Log` is explicitly a debug / compatibility channel.
-* Changed: **logging boundaries now cover all six outermost runtime surfaces** — all 145 REST routes wrap callback and permission_callback through `Rest_Route`, admin renderers are guarded by the `Menu` boundary, and 9 AJAX hooks, 9 admin-post hooks, 31 CLI commands, 16 cron hooks and 13 worker entries go through `Support\Boundary`; one failure is recorded once with a reference and a generic user message, while expected business failures stay unlogged.
-* Fixed: **first-paint JSON failures no longer print an empty node** — the 20 views encode bootstraps through `Support\Bootstrap::encode()`, which records a reference and stops with 500; a renderer with no payload no longer renders a blank page.
-* Fixed: **the sync screen's missing-media count failed on MySQL 8.0.22+** — `object_key` is varbinary and `regexp_like` refuses a binary column with a utf8mb4 pattern (ERROR 3995); the three derived-suffix patterns in `Attachment_Adopter::missing()` / `count_missing()` are now bound as `CAST(%s AS BINARY)`. Before, `missing_media` was silently 0, "restore media rows" did nothing, and WP_DEBUG_DISPLAY printed the error into the REST response.
 * Polish: more admin CSS is tokenised (components, System, Storage, Files, Image, Lottery); added --g-field-cols and --g-check-gap field variables.
-* Tests / docs: six new admin contract tests (placement invariants, appearance defaults, kickers, storage card descriptors, system layout card, thumbnail card tokens); four logging boundary tests (Boundary, Rest_Route, Bootstrap, registration-point scan); new AttachmentAdopterQueryTest (predicate-shape lock and a plugin-wide varbinary column scan); 03 / 02 / 10 / 14 / 15 and the READMEs updated.
-* Scope: no table, option-key, REST-route or hook-semantics changes; still 6 modules and 23 admin tabs (the System tab is renamed only). Tests: 1324 / 6868 assertions / 5 skipped.
+* Tests / docs: six new admin contract tests (placement invariants, appearance defaults, kickers, storage card descriptors, system layout card, thumbnail card tokens); 03 / 02 / 10 and the READMEs updated.
+* Scope: no table, option-key, REST-route or hook-semantics changes; still 6 modules and 23 admin tabs (the System tab is renamed only). Tests: 1257 / 6473 assertions / 5 skipped.
 
 = 1.33.2 =
 

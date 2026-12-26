@@ -104,7 +104,7 @@ This is one typical path; the modules do not have to be enabled together. The co
 | Custom tables | 41 |
 | Admin modules | 6 (23 tabs, 1 React bundle) |
 | Admin CSS/JS | 127 files / 47,719 lines (including `assets/ui/src/` and the committed `assets/ui/dist/`) |
-| Tests | 183 files / 35,465 lines; 1315 tests / 6,838 assertions / 5 skipped |
+| Tests | 184 files / 35,808 lines; 1324 tests / 6,868 assertions / 5 skipped |
 
 ```text
 sakura-tools/
@@ -222,7 +222,7 @@ composer lint:compat
 npm run build          # rebuilds the single admin-app.js into assets/ui/dist/
 ```
 
-The project uses PHPUnit 10.5, PHPStan 2.x (level 5) and WPCS 3.4.1; the PHP syntax floor is 8.2 and production is verified on 8.4. CI runs the Tests and PHPStan workflows. Current baseline: 1315 tests / 6,838 assertions / 5 skipped.
+The project uses PHPUnit 10.5, PHPStan 2.x (level 5) and WPCS 3.4.1; the PHP syntax floor is 8.2 and production is verified on 8.4. CI runs the Tests and PHPStan workflows. Current baseline: 1324 tests / 6,868 assertions / 5 skipped.
 
 ### Conventions in brief
 

@@ -216,15 +216,18 @@ final class Attachment_Adopter {
 			return array();
 		}
 
+		// object_key is varbinary, and MySQL 8.0.22+ refuses a binary subject
+		// with a non-binary pattern in regexp_like(); casting the pattern keeps
+		// both sides binary and the match case-sensitive.
 		$like = self::KEY_PREFIX . '%';
 		$rows = $wpdb->get_col(
 			$wpdb->prepare(
 				"SELECT SUBSTRING(i.object_key, %d) FROM {$this->index} i
 				LEFT JOIN {$wpdb->postmeta} pm ON pm.meta_key='_wp_attached_file' AND pm.meta_value=SUBSTRING(i.object_key, %d)
 				WHERE i.target_hash=%s AND i.seen_local=1 AND i.object_key LIKE %s AND pm.post_id IS NULL
-				AND i.object_key NOT REGEXP %s
-				AND i.object_key NOT REGEXP %s
-				AND i.object_key NOT REGEXP %s
+				AND i.object_key NOT REGEXP CAST(%s AS BINARY)
+				AND i.object_key NOT REGEXP CAST(%s AS BINARY)
+				AND i.object_key NOT REGEXP CAST(%s AS BINARY)
 				ORDER BY i.object_key ASC LIMIT %d",
 				strlen( self::KEY_PREFIX ) + 1,
 				strlen( self::KEY_PREFIX ) + 1,
@@ -252,15 +255,16 @@ final class Attachment_Adopter {
 			return 0;
 		}
 
+		// Same binary-pattern cast as missing().
 		$like = self::KEY_PREFIX . '%';
 		return (int) $wpdb->get_var(
 			$wpdb->prepare(
 				"SELECT COUNT(*) FROM {$this->index} i
 				LEFT JOIN {$wpdb->postmeta} pm ON pm.meta_key='_wp_attached_file' AND pm.meta_value=SUBSTRING(i.object_key, %d)
 				WHERE i.target_hash=%s AND i.seen_local=1 AND i.object_key LIKE %s AND pm.post_id IS NULL
-				AND i.object_key NOT REGEXP %s
-				AND i.object_key NOT REGEXP %s
-				AND i.object_key NOT REGEXP %s",
+				AND i.object_key NOT REGEXP CAST(%s AS BINARY)
+				AND i.object_key NOT REGEXP CAST(%s AS BINARY)
+				AND i.object_key NOT REGEXP CAST(%s AS BINARY)",
 				strlen( self::KEY_PREFIX ) + 1,
 				$bucket,
 				$like,

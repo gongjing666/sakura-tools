@@ -4,7 +4,7 @@ Tags: image optimization, webp, avif, imagick, media library
 Requires at least: 6.4
 Tested up to: 7.1.5
 Requires PHP: 8.2
-Stable tag: 1.33.3-beta-9
+Stable tag: 1.33.3-beta-10
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -94,9 +94,10 @@ Access Key 和 Secret 会加密后存进数据库，页面和源码都不会显�
 * 调整：**日志与诊断提升为全插件契约**——新增 `15-日志与诊断.md`，统一 `Support\Error_Logger`、severity、事件命名、记录边界与敏感信息边界；新增 `recovered()` warning 通道，`sakura_tools_error_log` hook 追加 severity；业务代码不再直接 `error_log()`，`Folders.php` 改走统一入口，`S3\Log` 明确为 debug / 兼容通道。
 * 调整：**六类最外层运行边界统一接入日志**——REST 145 条路由的 callback 与 permission_callback 由 `Rest_Route` 统一包装；admin renderer 由 `Menu` 边界兜底；AJAX 9 个 hook、admin-post 9 个 hook、CLI 31 个子命令、cron 16 个 hook、worker 13 个入口全部走 `Support\Boundary`；异常只记录一次并返回通用中文 + reference，预期业务失败不记录。
 * 修复：**首帧 JSON 编码失败不再输出空节点**——20 个视图的 bootstrap 改走 `Support\Bootstrap::encode()`，失败时记录 reference 并以 500 结束；renderer 缺少 payload 不再静默空白。
+* 修复：**同步中心「缺失媒体库记录」在 MySQL 8.0.22+ 上查询失败**——`object_key` 是 varbinary，`regexp_like` 不接受 binary 列配 utf8mb4 模式（ERROR 3995）；`Attachment_Adopter::missing()` / `count_missing()` 的三个派生后缀模式改为 `CAST(%s AS BINARY)`。此前首屏 `missing_media` 静默为 0、「补建媒体库记录」空转，错误还会被 WP_DEBUG_DISPLAY 打进 REST 响应。
 * 优化：后台样式继续令牌化（组件、系统、存储、文件、图片、抽奖页），移除裸 px 字号与间距；新增 --g-field-cols、--g-check-gap 等字段变量。
-* 测试 / 文档：新增 6 个后台契约测试（卡片放置不变量、外观默认值、kicker、存储卡描述符、系统布局卡、缩略图卡令牌）；新增 4 个日志边界测试（`Boundary` / `Rest_Route` / `Bootstrap` / 注册点扫描）；03 / 02 / 10 / 14 / 15 与 README 同步。
-* 影响范围：不改表结构、option 键名、REST 路由与钩子语义；后台保持 6 模块 23 个页签（系统页签仅改名）。测试 1315 / 6838 assertions / 5 skipped。
+* 测试 / 文档：新增 6 个后台契约测试（卡片放置不变量、外观默认值、kicker、存储卡描述符、系统布局卡、缩略图卡令牌）；新增 4 个日志边界测试（`Boundary` / `Rest_Route` / `Bootstrap` / 注册点扫描）；新增 `AttachmentAdopterQueryTest`（谓词写法锁 + 全仓 varbinary 列扫描）；03 / 02 / 10 / 14 / 15 与 README 同步。
+* 影响范围：不改表结构、option 键名、REST 路由与钩子语义；后台保持 6 模块 23 个页签（系统页签仅改名）。测试 1324 / 6868 assertions / 5 skipped。
 
 = 1.33.2 =
 

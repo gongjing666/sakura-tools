@@ -104,7 +104,7 @@ flowchart LR
 | 自定义表 | 41 |
 | 后台模块 | 6（23 个页签，1 个 React bundle） |
 | 后台 CSS/JS | 127 文件 / 47,719 行（含 `assets/ui/src/` 与提交进仓库的 `assets/ui/dist/`） |
-| 测试 | 183 文件 / 35,465 行；1315 tests / 6,838 assertions / 5 skipped |
+| 测试 | 184 文件 / 35,808 行；1324 tests / 6,868 assertions / 5 skipped |
 
 ```text
 sakura-tools/
@@ -313,7 +313,7 @@ composer lint:compat
 npm run build          # 重打单一 admin-app.js 并提交 assets/ui/dist/
 ```
 
-项目使用 PHPUnit 10.5、PHPStan 2.x（level 5）与 WPCS 3.4.1；PHP 语法下限 8.2，生产按 8.4 验证。CI 运行 Tests 与 PHPStan 两个 workflow；提交前至少跑一遍测试、静态分析、代码规范与 PHP 版本兼容检查。当前基线：1315 tests / 6,838 assertions / 5 skipped。
+项目使用 PHPUnit 10.5、PHPStan 2.x（level 5）与 WPCS 3.4.1；PHP 语法下限 8.2，生产按 8.4 验证。CI 运行 Tests 与 PHPStan 两个 workflow；提交前至少跑一遍测试、静态分析、代码规范与 PHP 版本兼容检查。当前基线：1324 tests / 6,868 assertions / 5 skipped。
 
 ### 代码约定
 

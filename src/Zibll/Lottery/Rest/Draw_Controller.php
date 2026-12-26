@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Sakura\ImageOptimizer\Zibll\Lottery\Rest;
 
+use Sakura\ImageOptimizer\Support\Rest_Route;
 use Sakura\ImageOptimizer\Zibll\Lottery\Context;
 use Sakura\ImageOptimizer\Zibll\Lottery\Frontend\State;
 use Sakura\ImageOptimizer\Zibll\Lottery\Schema;
@@ -43,7 +44,7 @@ final class Draw_Controller {
 	 * @return void
 	 */
 	public static function register(): void {
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/lottery/draw',
 			array(

@@ -11,6 +11,7 @@ namespace Sakura\ImageOptimizer\Sync;
 
 use Sakura\ImageOptimizer\Contracts\Module;
 use Sakura\ImageOptimizer\S3\Options;
+use Sakura\ImageOptimizer\Support\Boundary;
 use Sakura\ImageOptimizer\Support\Hook_Loader;
 use Sakura\ImageOptimizer\Support\Profiler;
 
@@ -74,7 +75,7 @@ final class Verify_Worker implements Module {
 		$hooks->add_filter( 'cron_schedules', array( __CLASS__, 'add_schedule' ) );
 		$hooks->add_action( 'init', array( $this, 'ensure_scheduled' ) );
 		$hooks->add_action( 'admin_init', array( $this, 'ensure_scheduled' ) );
-		$hooks->add_action( self::HOOK, array( $this, 'run' ) );
+		$hooks->add_action( self::HOOK, Boundary::cron( 's3/cron/sync-verify-tick', array( $this, 'run' ) ) );
 	}
 
 	/**
@@ -117,6 +118,17 @@ final class Verify_Worker implements Module {
 	 * Run one bounded verification tick.
 	 */
 	public function run(): void {
+		Boundary::worker(
+			's3/worker/verify-tick',
+			fn() => $this->run_worker(),
+			null
+		);
+	}
+
+	/**
+	 * Verification tick body; failures escape to run().
+	 */
+	private function run_worker(): void {
 		$service = new Verify_Service( $this->options, $this->index );
 		$result  = Profiler::measure(
 			'verify tick',

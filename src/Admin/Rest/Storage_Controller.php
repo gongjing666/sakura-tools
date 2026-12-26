@@ -23,6 +23,7 @@ use Sakura\ImageOptimizer\S3\Probe_Runner;
 use Sakura\ImageOptimizer\S3\Save_Refused;
 use Sakura\ImageOptimizer\S3\S3_Storage_Page;
 use Sakura\ImageOptimizer\S3\Settings_Saver;
+use Sakura\ImageOptimizer\Support\Rest_Route;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -45,7 +46,7 @@ final class Storage_Controller {
 	 * Register every route this controller owns.
 	 */
 	public static function register(): void {
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/storage',
 			array(
@@ -55,7 +56,7 @@ final class Storage_Controller {
 			)
 		);
 
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/storage/cards/(?P<card>[a-z]+)',
 			array(
@@ -72,7 +73,7 @@ final class Storage_Controller {
 			)
 		);
 
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/storage/profile',
 			array(
@@ -82,7 +83,7 @@ final class Storage_Controller {
 			)
 		);
 
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/storage/profile/delete',
 			array(
@@ -92,7 +93,7 @@ final class Storage_Controller {
 			)
 		);
 
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/storage/probe',
 			array(
@@ -102,7 +103,7 @@ final class Storage_Controller {
 			)
 		);
 
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/storage/probe/profile',
 			array(
@@ -112,7 +113,7 @@ final class Storage_Controller {
 			)
 		);
 
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/storage/doge-buckets',
 			array(

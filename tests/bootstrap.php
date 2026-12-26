@@ -1359,6 +1359,32 @@ if ( ! class_exists( 'WP_REST_Response', false ) ) {
 	}
 }
 
+if ( ! class_exists( 'WP_CLI', false ) ) {
+	/**
+	 * Minimal WP-CLI shim so CLI boundary tests can assert the reported error.
+	 */
+	class WP_CLI {
+
+		/**
+		 * Record the CLI error and abort the test path.
+		 *
+		 * @param string $message Error message.
+		 * @param bool   $exit    Whether to exit.
+		 * @return void
+		 */
+		public static function error( $message, $exit = true ) {
+			$GLOBALS['sakura_test_wp_cli_errors'][] = array(
+				'message' => (string) $message,
+				'exit'    => (bool) $exit,
+			);
+
+			if ( $exit ) {
+				throw new RuntimeException( 'WP_CLI::error: ' . (string) $message );
+			}
+		}
+	}
+}
+
 if ( ! function_exists( 'rest_ensure_response' ) ) {
 	/**
 	 * Wrap the payload like WordPress does.
@@ -2239,6 +2265,52 @@ if ( ! function_exists( 'wp_send_json_error' ) ) {
 	 */
 	function wp_send_json_error( $data = null, $status_code = null ) {
 		$GLOBALS['sakura_test_json'][] = array( 'success' => false, 'data' => $data, 'status' => $status_code );
+	}
+}
+
+if ( ! function_exists( 'wp_die' ) ) {
+	/**
+	 * Minimal wp_die() shim: records the HTML failure and aborts the test path.
+	 *
+	 * WordPress exits the process here; throwing keeps the failure observable
+	 * while still allowing tests to assert the reference in the message.
+	 *
+	 * @param string $message Message.
+	 * @param string $title   Title.
+	 * @param mixed  $args    Arguments.
+	 * @return void
+	 */
+	function wp_die( $message = '', $title = '', $args = array() ) {
+		$GLOBALS['sakura_test_wp_die'][] = array(
+			'message' => (string) $message,
+			'title'   => (string) $title,
+			'args'    => $args,
+		);
+
+		throw new RuntimeException( 'wp_die: ' . wp_strip_all_tags( (string) $message ) );
+	}
+}
+
+if ( ! function_exists( 'status_header' ) ) {
+	/**
+	 * Minimal status_header() shim.
+	 *
+	 * @param int $code HTTP status code.
+	 * @return void
+	 */
+	function status_header( $code ) {
+		$GLOBALS['sakura_test_status_headers'][] = (int) $code;
+	}
+}
+
+if ( ! function_exists( 'current_action' ) ) {
+	/**
+	 * Minimal current_action() shim.
+	 *
+	 * @return string
+	 */
+	function current_action() {
+		return (string) ( $GLOBALS['sakura_test_current_action'] ?? '' );
 	}
 }
 

@@ -77,9 +77,9 @@ final class SystemDiagnosticsSourceTest extends TestCase {
 		$view = $this->source( 'includes/views/system-settings.php' );
 		$page = $this->source( 'src/Admin/UI/Page.php' );
 
-		self::assertStringContainsString( 'system-settings/bootstrap-encode', $view );
+		self::assertStringContainsString( 'system-settings/admin/bootstrap-encode', $view );
 		self::assertStringContainsString( 'false === $bootstrap', $view );
-		self::assertStringContainsString( 'admin-page/manifest-encode', $page );
+		self::assertStringContainsString( 'admin-page/admin/manifest-encode', $page );
 		self::assertStringContainsString( 'false === $manifest', $page );
 	}
 }

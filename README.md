@@ -104,7 +104,7 @@ flowchart LR
 | 自定义表 | 41 |
 | 后台模块 | 6（23 个页签，1 个 React bundle） |
 | 后台 CSS/JS | 127 文件 / 47,719 行（含 `assets/ui/src/` 与提交进仓库的 `assets/ui/dist/`） |
-| 测试 | 179 文件 / 34,310 行；1288 tests / 6,688 assertions / 5 skipped |
+| 测试 | 183 文件 / 35,465 行；1315 tests / 6,838 assertions / 5 skipped |
 
 ```text
 sakura-tools/
@@ -293,7 +293,7 @@ git clone https://github.com/gongjing666/sakura-tools.git
 | [12 React 代码规范](docs/开发规则/12-React代码规范.md) | 岛结构、状态与保存、副作用、Actions、性能、DOM 契约、禁止清单 |
 | [13 PHP 代码规范](docs/开发规则/13-PHP代码规范.md) | PHP 8.2–8.4 语法边界、8.4 弃用、向下兼容、自查清单 |
 | [14 后台页面契约](docs/开发规则/14-后台页面契约.md) | payload 六键、REST 动作、禁整页刷新、共享 Dialog、契约测试 |
-| [15 日志与诊断](docs/开发规则/15-日志与诊断.md) | 全插件 Error_Logger、severity、记录边界、敏感信息边界、模块领域字段 |
+| [15 日志与诊断](docs/开发规则/15-日志与诊断.md) | 全插件 Error_Logger、severity、记录边界、敏感信息边界、模块领域字段；六类最外层边界经 Boundary / Rest_Route 接入 |
 
 > **08 已废弃**：OpenList 搬桶方案在 2026-11-18 决定不做，文档已删除，编号不复用；换桶见 07 §6。
 
@@ -313,7 +313,7 @@ composer lint:compat
 npm run build          # 重打单一 admin-app.js 并提交 assets/ui/dist/
 ```
 
-项目使用 PHPUnit 10.5、PHPStan 2.x（level 5）与 WPCS 3.4.1；PHP 语法下限 8.2，生产按 8.4 验证。CI 运行 Tests 与 PHPStan 两个 workflow；提交前至少跑一遍测试、静态分析、代码规范与 PHP 版本兼容检查。当前基线：1288 tests / 6,688 assertions / 5 skipped。
+项目使用 PHPUnit 10.5、PHPStan 2.x（level 5）与 WPCS 3.4.1；PHP 语法下限 8.2，生产按 8.4 验证。CI 运行 Tests 与 PHPStan 两个 workflow；提交前至少跑一遍测试、静态分析、代码规范与 PHP 版本兼容检查。当前基线：1315 tests / 6,838 assertions / 5 skipped。
 
 ### 代码约定
 

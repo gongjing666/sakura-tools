@@ -16,6 +16,7 @@ namespace Sakura\ImageOptimizer\Admin\Rest;
 use Sakura\ImageOptimizer\Admin\App_Manifest;
 use Sakura\ImageOptimizer\Admin\Queue_Payload;
 use Sakura\ImageOptimizer\S3\Delete_Jobs;
+use Sakura\ImageOptimizer\Support\Rest_Route;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -48,7 +49,7 @@ final class Queue_Controller {
 	public static function register(): void {
 		$args = self::query_args();
 
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/storage/queue',
 			array(
@@ -59,7 +60,7 @@ final class Queue_Controller {
 			)
 		);
 
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/storage/queue/dispatch',
 			array(
@@ -75,7 +76,7 @@ final class Queue_Controller {
 		 * remote request stopped. The endpoint therefore only clears the gate;
 		 * the operator re-sends from the upload block afterwards.
 		 */
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/storage/queue/release',
 			array(
@@ -85,7 +86,7 @@ final class Queue_Controller {
 			)
 		);
 
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/storage/queue/(?P<action>retry|drop)',
 			array(

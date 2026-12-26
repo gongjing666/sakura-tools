@@ -11,6 +11,7 @@ namespace Nboke\UserFiles\Editor;
 
 use Nboke\UserFiles\Repositories\Folders;
 use Nboke\UserFiles\Rest\Picker_Controller;
+use Sakura\ImageOptimizer\Support\Boundary;
 use Sakura\ImageOptimizer\Support\Hook_Loader;
 
 defined( 'ABSPATH' ) || exit;
@@ -28,7 +29,7 @@ final class Module {
 	public function register_hooks( Hook_Loader $hooks ): void {
 		// The picker route is registered everywhere: it is read-only and decides
 		// per request who may use it.
-		$hooks->add_action( 'rest_api_init', array( $this, 'register_rest' ) );
+		$hooks->add_action( 'rest_api_init', Boundary::rest_registration( 'user-files/rest/register-picker-routes', array( $this, 'register_rest' ) ) );
 
 		// `wp` is late enough for is_page_template() and get_query_var() but
 		// still before the footer, where TinyMCE reads the button filters.

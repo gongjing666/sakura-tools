@@ -11,6 +11,7 @@ namespace Nboke\UserFiles\Services;
 
 use Nboke\UserFiles\Repositories\Notifications;
 use Nboke\UserFiles\Schema;
+use Sakura\ImageOptimizer\Support\Boundary;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -221,6 +222,20 @@ final class Notifier {
 	 * @return int Delivered count.
 	 */
 	public function deliver_due( int $limit = 20 ): int {
+		return (int) Boundary::worker(
+			'user-files/worker/notifier',
+			fn() => $this->deliver_due_worker( $limit ),
+			0
+		);
+	}
+
+	/**
+	 * Delivery body; failures escape to deliver_due().
+	 *
+	 * @param int $limit Row cap.
+	 * @return int Delivered count.
+	 */
+	private function deliver_due_worker( int $limit = 20 ): int {
 		$sent = 0;
 
 		$this->outbox->reclaim_stale();

@@ -9,6 +9,7 @@ namespace Sakura\ImageOptimizer\Sync;
 
 use Sakura\ImageOptimizer\Contracts\Module;
 use Sakura\ImageOptimizer\S3\Upload_Metrics;
+use Sakura\ImageOptimizer\Support\Boundary;
 use Sakura\ImageOptimizer\Support\Hook_Loader;
 use Sakura\ImageOptimizer\Support\Profiler;
 
@@ -77,11 +78,11 @@ final class Scan_Worker implements Module {
 	 * @param Hook_Loader $hooks Loader.
 	 */
 	public function register_hooks( Hook_Loader $hooks ): void {
-		$hooks->add_action( 'sakura_imgopt_sync_scan_tick', array( $this, 'run' ), 10, 1 );
-		$hooks->add_action( self::CLEANUP_HOOK, array( $this, 'cleanup' ) );
-		$hooks->add_action( self::DAILY_HOOK, array( $this, 'daily_reconcile' ) );
-		$hooks->add_action( Schema::BACKFILL_HOOK, array( $this, 'kind_backfill' ) );
-		$hooks->add_action( Schema::BACKFILL_RECENT_HOOK, array( $this, 'recent_backfill' ) );
+		$hooks->add_action( 'sakura_imgopt_sync_scan_tick', Boundary::cron( 's3/cron/sync-scan-tick', array( $this, 'run' ) ), 10, 1 );
+		$hooks->add_action( self::CLEANUP_HOOK, Boundary::cron( 's3/cron/sync-cleanup', array( $this, 'cleanup' ) ) );
+		$hooks->add_action( self::DAILY_HOOK, Boundary::cron( 's3/cron/sync-daily-reconcile', array( $this, 'daily_reconcile' ) ) );
+		$hooks->add_action( Schema::BACKFILL_HOOK, Boundary::cron( 's3/cron/sync-kind-backfill', array( $this, 'kind_backfill' ) ) );
+		$hooks->add_action( Schema::BACKFILL_RECENT_HOOK, Boundary::cron( 's3/cron/sync-recent-backfill', array( $this, 'recent_backfill' ) ) );
 	}
 
 	/**
@@ -115,6 +116,19 @@ final class Scan_Worker implements Module {
 	 * @param int $scan_id Scan ID.
 	 */
 	public function run( int $scan_id ): void {
+		Boundary::worker(
+			's3/worker/scan-tick',
+			fn() => $this->run_worker( $scan_id ),
+			null
+		);
+	}
+
+	/**
+	 * Scan tick body; failures escape to run().
+	 *
+	 * @param int $scan_id Scan ID.
+	 */
+	private function run_worker( int $scan_id ): void {
 		$scan = $this->index->scan( $scan_id );
 		if ( ! $scan || ! in_array( (string) $scan->state, array( 'queued', 'running' ), true ) ) {
 			return;

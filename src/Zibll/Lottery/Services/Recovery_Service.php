@@ -16,6 +16,7 @@ use Sakura\ImageOptimizer\Zibll\Lottery\Schema;
 use Sakura\ImageOptimizer\Zibll\Lottery\Support\Clock;
 use Sakura\ImageOptimizer\Zibll\Lottery\Support\Db;
 use Sakura\ImageOptimizer\Zibll\Lottery\Support\Db_Errors;
+use Sakura\ImageOptimizer\Support\Boundary;
 
 /**
  * Scan admitted requests and settle them with their original snapshot.
@@ -57,6 +58,21 @@ final class Recovery_Service {
 	 * @return array{scanned:int,settled:int,failed:int,retry_wait:int}
 	 */
 	public function recover( int $limit = 20, int $age = self::AGE_SECONDS ): array {
+		return (array) Boundary::worker(
+			'lottery/worker/recover',
+			fn() => $this->recover_worker( $limit, $age ),
+			array()
+		);
+	}
+
+	/**
+	 * Recovery body; failures escape to recover().
+	 *
+	 * @param int $limit Batch size.
+	 * @param int $age   Minimum age in seconds.
+	 * @return array{scanned:int,settled:int,failed:int,retry_wait:int}
+	 */
+	private function recover_worker( int $limit = 20, int $age = self::AGE_SECONDS ): array {
 		$table  = $this->deps['schema']->table( 'requests' );
 		$cutoff = gmdate( 'Y-m-d H:i:s', (int) strtotime( $this->deps['clock']->now() ) - max( 1, $age ) );
 		$rows   = $this->deps['db']->get_results(

@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace Sakura\ImageOptimizer\Zibll\Lottery\Support;
 
+use Sakura\ImageOptimizer\Support\Boundary;
 use Sakura\ImageOptimizer\Zibll\Lottery\Context;
 
 /**
@@ -43,6 +44,16 @@ final class Cli {
 	 * @return void
 	 */
 	public static function recover( array $args, array $assoc ): void {
+		Boundary::cli( 'lottery/cli/recover', static fn() => self::recover_command( $args, $assoc ) );
+	}
+
+	/**
+	 * Execute the recover command body.
+	 *
+	 * @param array<int,string>    $args  Positional args.
+	 * @param array<string,string> $assoc Assoc args.
+	 */
+	private static function recover_command( array $args, array $assoc ): void {
 		global $wpdb;
 
 		$limit = isset( $assoc['limit'] ) ? max( 1, (int) $assoc['limit'] ) : 20;
@@ -60,6 +71,16 @@ final class Cli {
 	 * @return void
 	 */
 	public static function preflight( array $args, array $assoc ): void {
+		Boundary::cli( 'lottery/cli/preflight', static fn() => self::preflight_command( $args, $assoc ) );
+	}
+
+	/**
+	 * Execute the preflight command body.
+	 *
+	 * @param array<int,string>    $args  Args.
+	 * @param array<string,string> $assoc Assoc args.
+	 */
+	private static function preflight_command( array $args, array $assoc ): void {
 		unset( $args, $assoc );
 		global $wpdb;
 
@@ -74,6 +95,16 @@ final class Cli {
 	 * @return void
 	 */
 	public static function import_options( array $args, array $assoc ): void {
+		Boundary::cli( 'lottery/cli/import-options', static fn() => self::import_options_command( $args, $assoc ) );
+	}
+
+	/**
+	 * Execute the import-options command body.
+	 *
+	 * @param array<int,string>    $args  Args.
+	 * @param array<string,string> $assoc Assoc args.
+	 */
+	private static function import_options_command( array $args, array $assoc ): void {
 		unset( $args );
 		global $wpdb;
 
@@ -94,6 +125,16 @@ final class Cli {
 	 * @return void
 	 */
 	public static function import_pools( array $args, array $assoc ): void {
+		Boundary::cli( 'lottery/cli/import-pools', static fn() => self::import_pools_command( $args, $assoc ) );
+	}
+
+	/**
+	 * Execute the import-pools command body.
+	 *
+	 * @param array<int,string>    $args  Args.
+	 * @param array<string,string> $assoc Assoc args.
+	 */
+	private static function import_pools_command( array $args, array $assoc ): void {
 		unset( $args );
 		global $wpdb;
 
@@ -114,6 +155,16 @@ final class Cli {
 	 * @return void
 	 */
 	public static function snapshot( array $args, array $assoc ): void {
+		Boundary::cli( 'lottery/cli/snapshot', static fn() => self::snapshot_command( $args, $assoc ) );
+	}
+
+	/**
+	 * Execute the snapshot command body.
+	 *
+	 * @param array<int,string>    $args  Args.
+	 * @param array<string,string> $assoc Assoc args.
+	 */
+	private static function snapshot_command( array $args, array $assoc ): void {
 		unset( $args, $assoc );
 		global $wpdb;
 
@@ -133,6 +184,16 @@ final class Cli {
 	 * @return void
 	 */
 	public static function verify( array $args, array $assoc ): void {
+		Boundary::cli( 'lottery/cli/verify', static fn() => self::verify_command( $args, $assoc ) );
+	}
+
+	/**
+	 * Execute the verify command body.
+	 *
+	 * @param array<int,string>    $args  Args.
+	 * @param array<string,string> $assoc Assoc args.
+	 */
+	private static function verify_command( array $args, array $assoc ): void {
 		unset( $args, $assoc );
 		global $wpdb;
 
@@ -153,6 +214,16 @@ final class Cli {
 	 * @return void
 	 */
 	public static function grants( array $args, array $assoc ): void {
+		Boundary::cli( 'lottery/cli/grants', static fn() => self::grants_command( $args, $assoc ) );
+	}
+
+	/**
+	 * Execute the grants command body.
+	 *
+	 * @param array<int,string>    $args  Positional args.
+	 * @param array<string,string> $assoc Assoc args.
+	 */
+	private static function grants_command( array $args, array $assoc ): void {
 		global $wpdb;
 
 		$limit = isset( $assoc['limit'] ) ? max( 1, (int) $assoc['limit'] ) : 20;

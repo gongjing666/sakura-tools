@@ -26,7 +26,7 @@ final class ErrorLoggerTest extends TestCase {
 
 		try {
 			$reference = Error_Logger::exception(
-				'system-settings/rest-save',
+				'system-settings/rest/save',
 				new \RuntimeException( 'layout write failed' ),
 				array(
 					'route' => 'sakura-tools/v1/system/layout',
@@ -41,7 +41,7 @@ final class ErrorLoggerTest extends TestCase {
 		$actions = (array) $GLOBALS['sakura_test_actions'];
 
 		self::assertMatchesRegularExpression( '/^sakura-[a-f0-9]{12}$/', $reference );
-		self::assertStringContainsString( '[sakura-tools][reference=' . $reference . '][severity=error][system-settings/rest-save]', $log );
+		self::assertStringContainsString( '[sakura-tools][reference=' . $reference . '][severity=error][system-settings/rest/save]', $log );
 		self::assertStringContainsString( 'RuntimeException: layout write failed', $log );
 		self::assertStringContainsString( 'context={"route":"sakura-tools\/v1\/system\/layout","user":1}', $log );
 		self::assertStringContainsString( __FILE__, $log );
@@ -62,7 +62,7 @@ final class ErrorLoggerTest extends TestCase {
 
 		try {
 			$reference = Error_Logger::exception(
-				'system-settings/probe-test',
+				'system-settings/probe/test',
 				new \RuntimeException( "first line\r\n[sakura-tools] forged line\n" . str_repeat( 'x', 3000 ) ),
 				array( 'invalid_utf8' => "\xB1\x31" )
 			);
@@ -72,7 +72,7 @@ final class ErrorLoggerTest extends TestCase {
 
 		$log = (string) file_get_contents( $file );
 
-		self::assertStringContainsString( '[reference=' . $reference . '][severity=error][system-settings/probe-test]', $log );
+		self::assertStringContainsString( '[reference=' . $reference . '][severity=error][system-settings/probe/test]', $log );
 		self::assertStringNotContainsString( "\r", $log );
 		self::assertStringNotContainsString( "\n[sakura-tools] forged line", $log );
 		self::assertStringContainsString( 'context_encode_error=', $log );

@@ -12,6 +12,7 @@ namespace Nboke\UserFiles\Admin;
 use Nboke\UserFiles\Capabilities;
 use Nboke\UserFiles\Repositories\Events;
 use Sakura\ImageOptimizer\Admin\Registry;
+use Sakura\ImageOptimizer\Support\Boundary;
 use Sakura\ImageOptimizer\Support\Hook_Loader;
 
 defined( 'ABSPATH' ) || exit;
@@ -258,7 +259,7 @@ final class Capability_Matrix {
 	 * @return void
 	 */
 	public static function register( Hook_Loader $hooks ): void {
-		$hooks->add_action( 'admin_post_' . self::ACTION, array( __CLASS__, 'save' ) );
+		$hooks->add_action( 'admin_post_' . self::ACTION, Boundary::admin_post( 'user-files/admin/post-save-caps', array( __CLASS__, 'save' ) ) );
 	}
 
 	/**

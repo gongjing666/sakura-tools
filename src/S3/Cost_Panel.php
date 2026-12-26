@@ -62,7 +62,7 @@ final class Cost_Panel implements Module {
 		$data = App_Manifest::payload( Cost_Payload::PAGE );
 
 		if ( null === $data ) {
-			return;
+			throw new \RuntimeException( 'The storage-cost route returned no payload.' );
 		}
 
 		require __DIR__ . '/../../includes/views/cost-island.php';

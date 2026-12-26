@@ -17,6 +17,7 @@ use Sakura\ImageOptimizer\Admin\App_Manifest;
 use Sakura\ImageOptimizer\S3\Url_Rewrite_Repository;
 use Sakura\ImageOptimizer\S3\Url_Rewrite_Scope;
 use Sakura\ImageOptimizer\S3\Url_Rewrite_Service;
+use Sakura\ImageOptimizer\Support\Rest_Route;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -233,7 +234,7 @@ final class Rewrite_Controller {
 	 * @param array<string,array<string,mixed>> $args     Request arguments.
 	 */
 	private static function add( string $path, string $callback, array $args = array() ): void {
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			self::BASE . '/' . $path,
 			array(

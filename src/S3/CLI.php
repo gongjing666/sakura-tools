@@ -5,6 +5,7 @@ use Sakura\ImageOptimizer\S3\Client_Factory;
 use Sakura\ImageOptimizer\S3\History_Migrator;
 use Sakura\ImageOptimizer\S3\Options;
 use Sakura\ImageOptimizer\S3\Storage_Adapter;
+use Sakura\ImageOptimizer\Support\Boundary;
 
 if ( ! defined( 'ABSPATH' ) || ! defined( 'WP_CLI' ) || true !== WP_CLI || ! class_exists( 'WP_CLI' ) ) {
 	return;
@@ -77,6 +78,16 @@ class CLI {
 	 * @subcommand remote-operations
 	 */
 	public function remote_operations( $args, $assoc_args ): void {
+		Boundary::cli( 's3/cli/remote-operations', fn() => $this->remote_operations_command( $args, $assoc_args ) );
+	}
+
+	/**
+	 * Execute the remote-operations command body.
+	 *
+	 * @param array<int,string>   $args       Positional arguments.
+	 * @param array<string,mixed> $assoc_args Associative arguments.
+	 */
+	private function remote_operations_command( $args, $assoc_args ): void {
 		$guard = new \Sakura\ImageOptimizer\S3\Remote_Operation_Guard( '' );
 		$action = $args[0] ?? 'list';
 		if ( 'list' === $action ) {
@@ -201,6 +212,16 @@ class CLI {
 	 * @when after_wp_load
 	 */
 	public function upload( $args, $assoc_args ) {
+		Boundary::cli( 's3/cli/upload', fn() => $this->upload_command( $args, $assoc_args ) );
+	}
+
+	/**
+	 * Execute the upload command body.
+	 *
+	 * @param array<int,string>   $args       Positional arguments.
+	 * @param array<string,mixed> $assoc_args Associative arguments.
+	 */
+	private function upload_command( $args, $assoc_args ) {
 		$path     = isset( $args[0] ) ? $args[0] : '';
 		$resolved = $this->resolve_path( $path, true );
 		if ( false === $resolved ) {
@@ -280,6 +301,16 @@ class CLI {
 	 * @when after_wp_load
 	 */
 	public function upload_file( $args, $assoc_args ) {
+		Boundary::cli( 's3/cli/upload-file', fn() => $this->upload_file_command( $args, $assoc_args ) );
+	}
+
+	/**
+	 * Execute the upload-file command body.
+	 *
+	 * @param array<int,string>   $args       Positional arguments.
+	 * @param array<string,mixed> $assoc_args Associative arguments.
+	 */
+	private function upload_file_command( $args, $assoc_args ) {
 		$resolved = $this->resolve_path( isset( $args[0] ) ? $args[0] : '', false );
 		if ( false === $resolved || ! is_file( $resolved[0] ) ) {
 			\WP_CLI::error( 'Use a readable file inside the WordPress root.' );
@@ -339,6 +370,16 @@ class CLI {
 	 * @when after_wp_load
 	 */
 	public function migrate( $args, $assoc_args ) {
+		Boundary::cli( 's3/cli/migrate', fn() => $this->migrate_command( $args, $assoc_args ) );
+	}
+
+	/**
+	 * Execute the migrate command body.
+	 *
+	 * @param array<int,string>   $args       Positional arguments.
+	 * @param array<string,mixed> $assoc_args Associative arguments.
+	 */
+	private function migrate_command( $args, $assoc_args ) {
 		$this->require_configuration();
 		$migrator = new History_Migrator( $this->options(), $this->adapter() );
 		$batch    = isset( $assoc_args['batch-size'] ) ? absint( $assoc_args['batch-size'] ) : History_Migrator::DEFAULT_BATCH;
@@ -432,6 +473,16 @@ class CLI {
 	 * @param array<string,mixed> $assoc_args Associative arguments.
 	 */
 	public function deletes( $args, $assoc_args ): void {
+		Boundary::cli( 's3/cli/deletes', fn() => $this->deletes_command( $args, $assoc_args ) );
+	}
+
+	/**
+	 * Execute the deletes command body.
+	 *
+	 * @param array<int,string>   $args       Positional arguments.
+	 * @param array<string,mixed> $assoc_args Associative arguments.
+	 */
+	private function deletes_command( $args, $assoc_args ): void {
 		global $wpdb;
 
 		$jobs_class = '\\Sakura\\ImageOptimizer\\S3\\Delete_Jobs';
@@ -520,6 +571,16 @@ class CLI {
 	 * @param array<string,mixed> $assoc_args Associative arguments.
 	 */
 	public function health( $args, $assoc_args ): void {
+		Boundary::cli( 's3/cli/health', fn() => $this->health_command( $args, $assoc_args ) );
+	}
+
+	/**
+	 * Execute the health command body.
+	 *
+	 * @param array<int,string>   $args       Positional arguments.
+	 * @param array<string,mixed> $assoc_args Associative arguments.
+	 */
+	private function health_command( $args, $assoc_args ): void {
 		$snapshot = ( new \Sakura\ImageOptimizer\S3\Upload_Metrics() )->snapshot();
 		$today    = isset( $snapshot['today'] ) && is_array( $snapshot['today'] ) ? $snapshot['today'] : array();
 		$week     = isset( $snapshot['week'] ) && is_array( $snapshot['week'] ) ? $snapshot['week'] : array();

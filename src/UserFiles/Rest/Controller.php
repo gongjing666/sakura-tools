@@ -28,6 +28,7 @@ use Nboke\UserFiles\Services\Uploader;
 use Nboke\UserFiles\Settings;
 use Nboke\UserFiles\Support\Client_Policy;
 use Nboke\UserFiles\Support\Time;
+use Sakura\ImageOptimizer\Support\Rest_Route;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -64,7 +65,7 @@ final class Controller {
 	 * @return void
 	 */
 	public static function register_space_routes(): void {
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/space/plans',
 			array(
@@ -74,7 +75,7 @@ final class Controller {
 			)
 		);
 
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/space/orders',
 			array(
@@ -84,7 +85,7 @@ final class Controller {
 			)
 		);
 
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/space/orders/(?P<num>[A-Za-z0-9]+)/status',
 			array(
@@ -94,7 +95,7 @@ final class Controller {
 			)
 		);
 
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/space/grants',
 			array(
@@ -104,7 +105,7 @@ final class Controller {
 			)
 		);
 
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/space/redeem',
 			array(
@@ -114,7 +115,7 @@ final class Controller {
 			)
 		);
 
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/admin/space/grants',
 			array(
@@ -124,7 +125,7 @@ final class Controller {
 			)
 		);
 
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/admin/space/reconcile',
 			array(
@@ -134,7 +135,7 @@ final class Controller {
 			)
 		);
 
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/admin/space/grants',
 			array(
@@ -144,7 +145,7 @@ final class Controller {
 			)
 		);
 
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/admin/space/grants/(?P<id>\d+)/revoke',
 			array(
@@ -154,7 +155,7 @@ final class Controller {
 			)
 		);
 
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/admin/space/grants/(?P<id>\d+)/extend',
 			array(
@@ -164,7 +165,7 @@ final class Controller {
 			)
 		);
 
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/admin/caps',
 			array(
@@ -715,7 +716,7 @@ final class Controller {
 		);
 
 		foreach ( $routes as $route ) {
-			register_rest_route(
+			Rest_Route::register(
 				self::NS,
 				$route[0],
 				array(

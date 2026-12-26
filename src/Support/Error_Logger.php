@@ -30,7 +30,7 @@ final class Error_Logger {
 	/**
 	 * Log one unexpected exception at the outermost runtime boundary.
 	 *
-	 * @param string               $context Stable operation id, e.g. `system-settings/rest-save`.
+	 * @param string               $context Stable operation id, e.g. `system-settings/rest/save`.
 	 * @param \Throwable           $error   Exception or error.
 	 * @param array<string, mixed> $details Non-secret diagnostic context.
 	 * @return string Searchable reference shown to the operator.

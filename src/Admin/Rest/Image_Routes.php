@@ -10,6 +10,7 @@ declare( strict_types=1 );
 namespace Sakura\ImageOptimizer\Admin\Rest;
 
 use Sakura\ImageOptimizer\Contracts\Module;
+use Sakura\ImageOptimizer\Support\Boundary;
 use Sakura\ImageOptimizer\Support\Hook_Loader;
 
 defined( 'ABSPATH' ) || exit;
@@ -29,6 +30,6 @@ final class Image_Routes implements Module {
 	 * @param Hook_Loader $hooks Loader.
 	 */
 	public function register_hooks( Hook_Loader $hooks ): void {
-		$hooks->add_action( 'rest_api_init', array( Image_Controller::class, 'register' ) );
+		$hooks->add_action( 'rest_api_init', Boundary::rest_registration( 'image/rest/register-routes', array( Image_Controller::class, 'register' ) ) );
 	}
 }

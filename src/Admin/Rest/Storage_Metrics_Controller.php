@@ -11,6 +11,7 @@ namespace Sakura\ImageOptimizer\Admin\Rest;
 
 use Sakura\ImageOptimizer\Admin\App_Manifest;
 use Sakura\ImageOptimizer\Admin\Storage_Metrics_Card;
+use Sakura\ImageOptimizer\Support\Rest_Route;
 use WP_REST_Response;
 use WP_REST_Server;
 
@@ -49,7 +50,7 @@ final class Storage_Metrics_Controller {
 	 * Register the route.
 	 */
 	public static function register(): void {
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			self::ROUTE,
 			array(

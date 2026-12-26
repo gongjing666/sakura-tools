@@ -10,6 +10,7 @@ declare( strict_types = 1 );
 namespace Sakura\ImageOptimizer\Zibll\Rest;
 
 use Sakura\ImageOptimizer\Contracts\Module;
+use Sakura\ImageOptimizer\Support\Boundary;
 use Sakura\ImageOptimizer\Support\Hook_Loader;
 
 defined( 'ABSPATH' ) || exit;
@@ -26,6 +27,6 @@ final class Performance_Routes implements Module {
 	 * @return void
 	 */
 	public function register_hooks( Hook_Loader $hooks ): void {
-		$hooks->add_action( 'rest_api_init', array( Performance_Controller::class, 'register' ) );
+		$hooks->add_action( 'rest_api_init', Boundary::rest_registration( 'zibll/rest/register-routes', array( Performance_Controller::class, 'register' ) ) );
 	}
 }

@@ -15,6 +15,7 @@ use Sakura\ImageOptimizer\S3\Storage_Adapter;
 use Sakura\ImageOptimizer\S3\Sync_Status;
 use Sakura\ImageOptimizer\S3\Synchronous_Uploader;
 use Sakura\ImageOptimizer\S3\Sync_Actions;
+use Sakura\ImageOptimizer\Support\Boundary;
 use Sakura\ImageOptimizer\Support\Hook_Loader;
 use Sakura\ImageOptimizer\Support\Profiler;
 
@@ -61,7 +62,7 @@ final class Action_Worker implements Module {
 	 * @param Hook_Loader $hooks Loader.
 	 */
 	public function register_hooks( Hook_Loader $hooks ): void {
-		$hooks->add_action( self::HOOK, array( $this, 'run' ) );
+		$hooks->add_action( self::HOOK, Boundary::cron( 's3/cron/sync-job-tick', array( $this, 'run' ) ) );
 	}
 
 	/**
@@ -83,6 +84,19 @@ final class Action_Worker implements Module {
 	 * @return void
 	 */
 	public function run(): void {
+		Boundary::worker(
+			's3/worker/job-tick',
+			fn() => $this->run_worker(),
+			null
+		);
+	}
+
+	/**
+	 * Action tick body; failures escape to run().
+	 *
+	 * @return void
+	 */
+	private function run_worker(): void {
 		Profiler::start( 'action queue tick' );
 		try {
 			$jobs = $this->index->due_jobs( self::BATCH );

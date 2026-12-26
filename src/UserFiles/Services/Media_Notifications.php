@@ -4,10 +4,24 @@ declare( strict_types=1 );
 namespace Nboke\UserFiles\Services;
 use Nboke\UserFiles\Schema;
 use Nboke\UserFiles\Support\Time;
+use Sakura\ImageOptimizer\Support\Boundary;
 defined( 'ABSPATH' ) || exit;
 final class Media_Notifications {
 	/** One operation is a merged message to each affected owner. */
 	public function deliver_due( int $limit = 10 ): int {
+		return (int) Boundary::worker(
+			'user-files/worker/media-notifications',
+			fn() => $this->deliver_due_worker( $limit ),
+			0
+		);
+	}
+	/**
+	 * Delivery body; failures escape to deliver_due().
+	 *
+	 * @param int $limit Row cap.
+	 * @return int Sent count.
+	 */
+	private function deliver_due_worker( int $limit = 10 ): int {
 		global $wpdb;
 		$table = Schema::table( 'media_operations' );
 		$ids = (array) $wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$table} WHERE notification_status='pending' AND next_at<=%s ORDER BY id LIMIT %d", Time::now(), max( 1, min( 20, $limit ) ) ) );

@@ -10,6 +10,7 @@ declare( strict_types=1 );
 namespace Sakura\ImageOptimizer\Admin;
 
 use Sakura\ImageOptimizer\Contracts\Module;
+use Sakura\ImageOptimizer\Support\Boundary;
 use Sakura\ImageOptimizer\Support\Hook_Loader;
 use Sakura\ImageOptimizer\Support\Profiler;
 
@@ -144,8 +145,18 @@ final class Menu implements Module {
 		if ( is_callable( $renderer ) ) {
 			Profiler::measure(
 				'admin page ' . $module . '/' . $tab,
-				static function () use ( $renderer ): void {
-					call_user_func( $renderer );
+				static function () use ( $module, $tab, $renderer ): void {
+					Boundary::admin(
+						Registry::log_module( $module ) . '/admin/render',
+						static function () use ( $renderer ): void {
+							call_user_func( $renderer );
+						},
+						array(
+							'module' => $module,
+							'tab'    => $tab,
+							'page'   => Route::current_page(),
+						)
+					);
 				}
 			);
 			return;

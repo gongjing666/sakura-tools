@@ -10,6 +10,7 @@ declare( strict_types=1 );
 namespace Sakura\ImageOptimizer\S3;
 
 use Sakura\ImageOptimizer\Contracts\Module;
+use Sakura\ImageOptimizer\Support\Boundary;
 use Sakura\ImageOptimizer\Support\Hook_Loader;
 use Sakura\ImageOptimizer\Sync\Index_Repository;
 
@@ -72,9 +73,24 @@ final class Prometheus implements Module {
 
 	/** Register the endpoint hooks. */
 	public function register_hooks( Hook_Loader $hooks ): void {
-		$hooks->add_action( 'init', array( __CLASS__, 'maybe_serve' ), 0 );
-		$hooks->add_action( 'admin_post_' . self::ACTION, array( __CLASS__, 'output' ) );
-		$hooks->add_action( 'admin_post_nopriv_' . self::ACTION, array( __CLASS__, 'output' ) );
+		$hooks->add_action(
+			'init',
+			Boundary::frontend(
+				's3/frontend/metrics',
+				array( __CLASS__, 'maybe_serve' ),
+				static function ( string $reference ): void {
+					if ( ! headers_sent() ) {
+						status_header( 500 );
+						header( 'Content-Type: text/plain; charset=utf-8' );
+					}
+					echo "# sakura-tools metrics failed; reference={$reference}\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Plain text exposition format; reference is server-generated.
+					exit;
+				}
+			),
+			0
+		);
+		$hooks->add_action( 'admin_post_' . self::ACTION, Boundary::admin_post( 's3/admin/post-metrics', array( __CLASS__, 'output' ) ) );
+		$hooks->add_action( 'admin_post_nopriv_' . self::ACTION, Boundary::admin_post( 's3/admin/post-metrics', array( __CLASS__, 'output' ) ) );
 	}
 
 	/**

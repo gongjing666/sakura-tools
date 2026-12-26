@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Sakura\ImageOptimizer\Zibll\Lottery\Rest;
 
 use Sakura\ImageOptimizer\Admin\App_Manifest;
+use Sakura\ImageOptimizer\Support\Rest_Route;
 use Sakura\ImageOptimizer\Zibll\Lottery\Context;
 use WP_Error;
 use WP_REST_Request;
@@ -31,7 +32,7 @@ final class Pools_Controller {
 	 * @return void
 	 */
 	public static function register(): void {
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/zibll/lottery/pools/(?P<game>[a-z]+)',
 			array(
@@ -40,7 +41,7 @@ final class Pools_Controller {
 				'permission_callback' => array( __CLASS__, 'can_manage' ),
 			)
 		);
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/zibll/lottery/pools/(?P<game>[a-z]+)/draft',
 			array(
@@ -51,7 +52,7 @@ final class Pools_Controller {
 		);
 		// The id travels in the body so the payload can hand the island one absolute
 		// URL: building `…/items/{id}/toggle` in JSX would violate 14 §3.
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/zibll/lottery/pools/(?P<game>[a-z]+)/toggle',
 			array(
@@ -60,7 +61,7 @@ final class Pools_Controller {
 				'permission_callback' => array( __CLASS__, 'can_manage' ),
 			)
 		);
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/zibll/lottery/pools/(?P<game>[a-z]+)/toggle-batch',
 			array(
@@ -69,7 +70,7 @@ final class Pools_Controller {
 				'permission_callback' => array( __CLASS__, 'can_manage' ),
 			)
 		);
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/zibll/lottery/pools/(?P<game>[a-z]+)/items/(?P<id>\d+)/toggle',
 			array(

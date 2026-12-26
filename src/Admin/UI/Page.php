@@ -61,7 +61,7 @@ final class Page {
 				 * exact encoding failure stays searchable in the PHP log.
 				 */
 				Error_Logger::exception(
-					'admin-page/manifest-encode',
+					'admin-page/admin/manifest-encode',
 					new \RuntimeException( json_last_error_msg() ),
 					array(
 						'page'   => $id,

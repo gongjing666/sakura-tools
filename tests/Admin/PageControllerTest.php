@@ -67,8 +67,8 @@ final class PageControllerTest extends TestCase {
 		$route = $routes['sakura-tools/v1/pages/(?P<page>[a-z0-9-]+)'];
 
 		self::assertSame( 'GET', $route['methods'] );
-		self::assertSame( array( Page_Controller::class, 'can_read' ), $route['permission_callback'] );
-		self::assertSame( array( Page_Controller::class, 'read' ), $route['callback'] );
+		self::assertIsCallable( $route['permission_callback'] );
+		self::assertIsCallable( $route['callback'] );
 	}
 
 	/**

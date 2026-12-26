@@ -67,11 +67,33 @@ final class UserFilesCapabilitySplitTest extends TestCase {
 
 	private function route_callback( string $route ): string {
 		$args     = $GLOBALS['sakura_test_rest_routes'][ Controller::NS . $route ] ?? array();
-		$callback = $args['permission_callback'] ?? null;
+		$callback = $this->original_permission_callback( $args['permission_callback'] ?? null );
 
 		return is_array( $callback ) && isset( $callback[1] ) && is_string( $callback[1] )
 			? $callback[1]
 			: '';
+	}
+
+	/**
+	 * Unwrap Boundary::rest_permission() back to the registered method array.
+	 *
+	 * @param mixed $callback Registered permission callback.
+	 * @return array<int, string>
+	 */
+	private function original_permission_callback( $callback ): array {
+		if ( is_array( $callback ) ) {
+			return $callback;
+		}
+
+		if ( $callback instanceof \Closure ) {
+			$variables = ( new \ReflectionFunction( $callback ) )->getStaticVariables();
+
+			if ( isset( $variables['callback'] ) && is_array( $variables['callback'] ) ) {
+				return $variables['callback'];
+			}
+		}
+
+		return array();
 	}
 
 	private function route_allows( string $route ): bool {

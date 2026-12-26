@@ -149,6 +149,25 @@ final class Registry {
 	}
 
 	/**
+	 * Stable module name used in diagnostic event contexts.
+	 *
+	 * @param string $module Registry module id.
+	 * @return string
+	 */
+	public static function log_module( string $module ): string {
+		$map = array(
+			'system'  => 'system-settings',
+			'image'   => 'image',
+			'storage' => 's3',
+			'files'   => 'user-files',
+			'zibll'   => 'zibll',
+			'lottery' => 'lottery',
+		);
+
+		return $map[ $module ] ?? 'admin-page';
+	}
+
+	/**
 	 * Old menu slugs and where they now live.
 	 *
 	 * @return array<string, array{0:string,1:string}>
@@ -353,7 +372,7 @@ final class Registry {
 				$enabled = (bool) call_user_func( $gate['when'] );
 			} catch ( \Throwable $e ) {
 				Error_Logger::exception(
-					'admin-route/gate-when',
+					'admin-page/admin/gate-when',
 					$e,
 					array(
 						'module' => $module,
@@ -373,7 +392,7 @@ final class Registry {
 				$note = (string) call_user_func( $gate['note'] );
 			} catch ( \Throwable $e ) {
 				Error_Logger::exception(
-					'admin-route/gate-note',
+					'admin-page/admin/gate-note',
 					$e,
 					array(
 						'module' => $module,

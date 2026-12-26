@@ -259,7 +259,7 @@ $sufm_space_json_flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_
 </dialog>
 
 <?php // JSON copy: readable (and parseable) even when this markup is injected by AJAX. ?>
-<script type="application/json" data-sufm-space-json><?php echo wp_json_encode( $data, $sufm_space_json_flags ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></script>
+<script type="application/json" data-sufm-space-json><?php echo \Sakura\ImageOptimizer\Support\Bootstrap::encode( $data, 'sufm-space-json', 'userfiles-space-panel', 'user-files/frontend/bootstrap-encode', $sufm_space_json_flags ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Encoded with JSON_HEX_TAG and JSON_HEX_APOS/QUOT. ?></script>
 <script type="text/javascript">
-	window.sufmSpacePanel = <?php echo wp_json_encode( $data, $sufm_space_json_flags ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?> || {};
+	window.sufmSpacePanel = <?php echo \Sakura\ImageOptimizer\Support\Bootstrap::encode( $data, 'sufm-space-panel', 'userfiles-space-panel', 'user-files/frontend/bootstrap-encode', $sufm_space_json_flags ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Encoded with JSON_HEX_TAG and JSON_HEX_APOS/QUOT. ?> || {};
 </script>

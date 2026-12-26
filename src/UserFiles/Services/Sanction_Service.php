@@ -19,6 +19,7 @@ use Nboke\UserFiles\Repositories\Events;
 use Nboke\UserFiles\Repositories\Notifications;
 use Nboke\UserFiles\Repositories\Sanctions;
 use Nboke\UserFiles\Support\Time;
+use Sakura\ImageOptimizer\Support\Boundary;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
@@ -252,6 +253,20 @@ final class Sanction_Service {
 	 * @return int Rows that got a closing notice from this call.
 	 */
 	public function expire_due( int $limit = 50 ): int {
+		return (int) Boundary::worker(
+			'user-files/worker/sanction-expire',
+			fn() => $this->expire_due_worker( $limit ),
+			0
+		);
+	}
+
+	/**
+	 * Expiry body; failures escape to expire_due().
+	 *
+	 * @param int $limit Row cap.
+	 * @return int Rows that got a closing notice from this call.
+	 */
+	private function expire_due_worker( int $limit = 50 ): int {
 		$closed = 0;
 
 		foreach ( $this->repo->due_to_expire( $limit ) as $row ) {

@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Sakura\ImageOptimizer\Zibll\Lottery\Rest;
 
 use Sakura\ImageOptimizer\Admin\App_Manifest;
+use Sakura\ImageOptimizer\Support\Rest_Route;
 use Sakura\ImageOptimizer\Zibll\Lottery\Context;
 use Sakura\ImageOptimizer\Zibll\Lottery\Services\Fulfillment_Service;
 use WP_Error;
@@ -34,7 +35,7 @@ final class Fulfillment_Controller {
 	 * @return void
 	 */
 	public static function register(): void {
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/zibll/lottery/fulfillment',
 			array(

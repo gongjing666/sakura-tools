@@ -11,6 +11,7 @@ namespace Sakura\ImageOptimizer\Admin\Rest;
 
 use Sakura\ImageOptimizer\Admin\App_Manifest;
 use Sakura\ImageOptimizer\Support\Error_Logger;
+use Sakura\ImageOptimizer\Support\Rest_Route;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -36,7 +37,7 @@ final class Page_Controller {
 	 * @return void
 	 */
 	public static function register(): void {
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/pages/(?P<page>[a-z0-9-]+)',
 			array(
@@ -71,7 +72,7 @@ final class Page_Controller {
 			$payload = App_Manifest::payload( $page );
 		} catch ( \Throwable $error ) {
 			$reference = Error_Logger::exception(
-				'admin-page/rest-read',
+				'admin-page/rest/read',
 				$error,
 				array(
 					'page'   => $page,

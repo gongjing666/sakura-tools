@@ -12,6 +12,7 @@ namespace Sakura\ImageOptimizer\Sync;
 use Sakura\ImageOptimizer\Contracts\Module;
 use Sakura\ImageOptimizer\S3\Options;
 use Sakura\ImageOptimizer\S3\Storage_Adapter;
+use Sakura\ImageOptimizer\Support\Boundary;
 use Sakura\ImageOptimizer\Support\Hook_Loader;
 
 defined( 'ABSPATH' ) || exit;
@@ -110,8 +111,8 @@ final class Sync_Calibrator implements Module {
 		$hooks->add_filter( 'cron_schedules', array( __CLASS__, 'add_schedule' ) );
 		$hooks->add_action( 'init', array( $this, 'ensure_scheduled' ) );
 		$hooks->add_action( 'admin_init', array( $this, 'ensure_scheduled' ) );
-		$hooks->add_action( self::CALIBRATE_HOOK, array( $this, 'calibrate' ) );
-		$hooks->add_action( self::KICK_HOOK, array( $this, 'calibrate' ) );
+		$hooks->add_action( self::CALIBRATE_HOOK, Boundary::cron( 's3/cron/sync-calibrate', array( $this, 'calibrate' ) ) );
+		$hooks->add_action( self::KICK_HOOK, Boundary::cron( 's3/cron/sync-calibrate-now', array( $this, 'calibrate' ) ) );
 	}
 
 	/**
@@ -229,6 +230,17 @@ final class Sync_Calibrator implements Module {
 	 * Start an unattended incremental scan when the numbers went stale.
 	 */
 	public function calibrate(): void {
+		Boundary::worker(
+			's3/worker/calibrate',
+			fn() => $this->calibrate_worker(),
+			null
+		);
+	}
+
+	/**
+	 * Calibration tick body; failures escape to calibrate().
+	 */
+	private function calibrate_worker(): void {
 		if ( ! $this->should_calibrate() ) {
 			return;
 		}

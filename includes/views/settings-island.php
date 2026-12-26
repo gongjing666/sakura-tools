@@ -12,6 +12,7 @@
  */
 
 use Sakura\ImageOptimizer\Admin\UI;
+use Sakura\ImageOptimizer\Support\Bootstrap;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -26,7 +27,7 @@ if ( ! current_user_can( 'manage_options' ) ) {
  * .sakura-admin, so anything inside it would be replaced on mount.
  */
 echo '<script type="application/json" id="sakura-image-bootstrap">';
-echo wp_json_encode( $payload, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Encoded with JSON_HEX_TAG.
+echo Bootstrap::encode( $payload, 'sakura-image-bootstrap' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Encoded with JSON_HEX_TAG.
 echo '</script>';
 
 UI::page(

@@ -18,6 +18,7 @@ use Nboke\UserFiles\Repositories\Folders;
 use Nboke\UserFiles\Schema;
 use Nboke\UserFiles\Services\Quota;
 use Nboke\UserFiles\Settings;
+use Sakura\ImageOptimizer\Support\Rest_Route;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -70,7 +71,7 @@ final class Picker_Controller {
 	 * @return void
 	 */
 	public function register(): void {
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/picker/item',
 			array(
@@ -84,7 +85,7 @@ final class Picker_Controller {
 			)
 		);
 
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/picker/items',
 			array(

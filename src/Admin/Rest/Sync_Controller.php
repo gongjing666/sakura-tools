@@ -15,6 +15,8 @@ namespace Sakura\ImageOptimizer\Admin\Rest;
 
 use Sakura\ImageOptimizer\Admin\App_Manifest;
 use Sakura\ImageOptimizer\S3\Sync_Center_Module;
+use Sakura\ImageOptimizer\Support\Error_Logger;
+use Sakura\ImageOptimizer\Support\Rest_Route;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
@@ -58,7 +60,7 @@ final class Sync_Controller {
 		);
 
 		foreach ( $routes as $route => $callback ) {
-			register_rest_route(
+			Rest_Route::register(
 				self::NS,
 				$route,
 				array(
@@ -75,7 +77,7 @@ final class Sync_Controller {
 		 * instead of travelling through the JSON encoder.
 		 */
 		foreach ( array( '/storage/sync/export' => 'export', '/storage/sync/media' => 'media' ) as $route => $callback ) {
-			register_rest_route(
+			Rest_Route::register(
 				self::NS,
 				$route,
 				array(
@@ -93,19 +95,46 @@ final class Sync_Controller {
 	 * WP sends Content-Type: application/json before dispatch and JSON-encodes
 	 * the body afterwards; rest_pre_serve_request is the supported way out.
 	 *
-	 * @param string   $route Route path, as WP_REST_Request::get_route() reports it.
-	 * @param callable $serve Callback that sets headers and streams the body.
+	 * @param string   $context Boundary context for unexpected failures.
+	 * @param string   $route   Route path, as WP_REST_Request::get_route() reports it.
+	 * @param callable $serve   Callback that sets headers and streams the body.
 	 * @return WP_REST_Response
 	 */
-	private static function stream( string $route, callable $serve ): WP_REST_Response {
+	private static function stream( string $context, string $route, callable $serve ): WP_REST_Response {
 		add_filter(
 			'rest_pre_serve_request',
-			static function ( $served, $result, $request ) use ( $route, $serve ) {
+			static function ( $served, $result, $request ) use ( $context, $route, $serve ) {
 				if ( $served || ! $request instanceof WP_REST_Request || $route !== $request->get_route() ) {
 					return $served;
 				}
 
-				$serve();
+				try {
+					$serve();
+				} catch ( \Throwable $error ) {
+					$reference = Error_Logger::exception(
+						$context,
+						$error,
+						array(
+							'route'  => (string) $request->get_route(),
+							'method' => (string) $request->get_method(),
+							'user'   => get_current_user_id(),
+						)
+					);
+
+					if ( function_exists( 'status_header' ) && ! headers_sent() ) {
+						status_header( 500 );
+						header( 'Content-Type: text/plain; charset=utf-8' );
+						echo esc_html(
+							sprintf(
+								/* translators: %s: searchable error reference. */
+								__( '操作失败，请查看站点错误日志。错误编号：%s', 'sakura-imgopt' ),
+								$reference
+							)
+						);
+					}
+
+					return true;
+				}
 
 				return true;
 			},
@@ -123,6 +152,7 @@ final class Sync_Controller {
 	 */
 	public static function export(): WP_REST_Response {
 		return self::stream(
+			's3/rest/sync-export',
 			'/sakura-tools/v1/storage/sync/export',
 			static function (): void {
 				self::module()->serve_export();
@@ -137,6 +167,7 @@ final class Sync_Controller {
 	 */
 	public static function media(): WP_REST_Response {
 		return self::stream(
+			's3/rest/sync-media',
 			'/sakura-tools/v1/storage/sync/media',
 			static function (): void {
 				self::module()->serve_media();

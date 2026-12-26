@@ -11,6 +11,7 @@ namespace Sakura\ImageOptimizer\Zibll\Rest;
 
 use Sakura\ImageOptimizer\Admin\App_Manifest;
 use Sakura\ImageOptimizer\Admin\Card_Form;
+use Sakura\ImageOptimizer\Support\Rest_Route;
 use Sakura\ImageOptimizer\Zibll\License_Cache;
 use Sakura\ImageOptimizer\Zibll\Performance_Payload;
 use Sakura\ImageOptimizer\Zibll\Revalidate;
@@ -37,7 +38,7 @@ final class Performance_Controller {
 	 * @return void
 	 */
 	public static function register(): void {
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/zibll/performance',
 			array(
@@ -47,7 +48,7 @@ final class Performance_Controller {
 			)
 		);
 
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/zibll/performance/warm',
 			array(

@@ -457,7 +457,7 @@ final class Environment_Report {
 	 */
 	private static function probe_failure( string $key, string $label, \Throwable $error ): void {
 		$reference = Error_Logger::exception(
-			'system-settings/probe-' . $key,
+			'system-settings/probe/' . $key,
 			$error,
 			array(
 				'probe' => $key,
@@ -483,7 +483,7 @@ final class Environment_Report {
 	 */
 	private static function probe_warning( string $key, string $label, string $warning ): void {
 		Error_Logger::exception(
-			'system-settings/probe-warning-' . $key,
+			'system-settings/probe/' . $key . '-warning',
 			new \RuntimeException( $warning ),
 			array(
 				'probe' => $key,

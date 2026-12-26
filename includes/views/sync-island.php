@@ -19,7 +19,7 @@ if ( ! current_user_can( 'manage_options' ) ) {
 }
 
 echo '<script type="application/json" id="sakura-sync-bootstrap">';
-echo wp_json_encode( $payload, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON inside a script tag; the encode flags escape it.
+echo \Sakura\ImageOptimizer\Support\Bootstrap::encode( $payload, 'sakura-sync-bootstrap' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON inside a script tag; the encode flags escape it.
 echo '</script>';
 
 \Sakura\ImageOptimizer\Admin\UI::page(

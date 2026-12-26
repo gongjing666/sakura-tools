@@ -16,6 +16,7 @@ use Sakura\ImageOptimizer\Admin\Assets;
 use Sakura\ImageOptimizer\Admin\Page_Assets;
 use Sakura\ImageOptimizer\Admin\Registry;
 use Sakura\ImageOptimizer\Admin\Route;
+use Sakura\ImageOptimizer\Support\Boundary;
 use Sakura\ImageOptimizer\Support\Hook_Loader;
 
 defined( 'ABSPATH' ) || exit;
@@ -63,7 +64,7 @@ final class Page {
 		$hooks->add_action( 'admin_init', array( $this, 'register_settings' ) );
 		$hooks->add_action( 'admin_enqueue_scripts', array( $this, 'enqueue' ) );
 		$hooks->add_action( 'update_option_' . Settings::OPTION, array( $this, 'flush_entry_cache' ) );
-		$hooks->add_action( 'admin_post_sakura_sufm_download', array( $this, 'download_request_file' ) );
+		$hooks->add_action( 'admin_post_sakura_sufm_download', Boundary::admin_post( 'user-files/admin/post-download-request-file', array( $this, 'download_request_file' ) ) );
 
 		Capability_Matrix::register( $hooks );
 

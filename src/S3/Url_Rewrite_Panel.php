@@ -96,7 +96,7 @@ final class Url_Rewrite_Panel implements Module {
 		$data = App_Manifest::payload( Rewrite_Payload::PAGE );
 
 		if ( null === $data ) {
-			return;
+			throw new \RuntimeException( 'The storage-rewrite route returned no payload.' );
 		}
 
 		require __DIR__ . '/../../includes/views/rewrite-island.php';

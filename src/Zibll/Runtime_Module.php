@@ -10,6 +10,7 @@ declare( strict_types = 1 );
 namespace Sakura\ImageOptimizer\Zibll;
 
 use Sakura\ImageOptimizer\Contracts\Module;
+use Sakura\ImageOptimizer\Support\Boundary;
 use Sakura\ImageOptimizer\Support\Hook_Loader;
 
 defined( 'ABSPATH' ) || exit;
@@ -34,7 +35,7 @@ final class Runtime_Module implements Module {
 		// the theme callback up by name and removes it only when the cache holds.
 		$hooks->add_action( 'init', array( Request_Guard::class, 'maybe_skip_auth' ), -PHP_INT_MAX );
 		$hooks->add_action( 'init', array( Revalidate::class, 'ensure' ), 20 );
-		$hooks->add_action( Revalidate::HOOK, array( Revalidate::class, 'run' ) );
+		$hooks->add_action( Revalidate::HOOK, Boundary::cron( 'zibll/cron/revalidate', array( Revalidate::class, 'run' ) ) );
 
 		/*
 		 * A cached verdict is bound to the site URL and the license payload, so

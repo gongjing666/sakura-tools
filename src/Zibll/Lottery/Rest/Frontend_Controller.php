@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace Sakura\ImageOptimizer\Zibll\Lottery\Rest;
 
+use Sakura\ImageOptimizer\Support\Rest_Route;
 use Sakura\ImageOptimizer\Zibll\Lottery\Context;
 use Sakura\ImageOptimizer\Zibll\Lottery\Frontend\Center;
 use Sakura\ImageOptimizer\Zibll\Lottery\Frontend\State;
@@ -36,7 +37,7 @@ final class Frontend_Controller {
 	 * @return void
 	 */
 	public static function register(): void {
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/lottery/page',
 			array(
@@ -45,7 +46,7 @@ final class Frontend_Controller {
 				'permission_callback' => '__return_true',
 			)
 		);
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/lottery/config',
 			array(
@@ -54,7 +55,7 @@ final class Frontend_Controller {
 				'permission_callback' => '__return_true',
 			)
 		);
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/lottery/records',
 			array(
@@ -63,7 +64,7 @@ final class Frontend_Controller {
 				'permission_callback' => array( __CLASS__, 'logged_in' ),
 			)
 		);
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/lottery/center/rows',
 			array(
@@ -72,7 +73,7 @@ final class Frontend_Controller {
 				'permission_callback' => array( __CLASS__, 'logged_in' ),
 			)
 		);
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/lottery/center/summary',
 			array(
@@ -81,7 +82,7 @@ final class Frontend_Controller {
 				'permission_callback' => array( __CLASS__, 'logged_in' ),
 			)
 		);
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/lottery/claim',
 			array(

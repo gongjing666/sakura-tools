@@ -9,6 +9,8 @@ declare( strict_types=1 );
 
 namespace Nboke\UserFiles;
 
+use Sakura\ImageOptimizer\Support\Boundary;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -48,6 +50,13 @@ final class CLI {
 	 * @return void
 	 */
 	public function status(): void {
+		Boundary::cli( 'user-files/cli/status', fn() => $this->status_command() );
+	}
+
+	/**
+	 * Execute the status command body.
+	 */
+	private function status_command(): void {
 		global $wpdb;
 
 		Schema::maybe_install();
@@ -91,6 +100,16 @@ final class CLI {
 	 * @return void
 	 */
 	public function tick( array $args, array $assoc_args ): void {
+		Boundary::cli( 'user-files/cli/tick', fn() => $this->tick_command( $args, $assoc_args ) );
+	}
+
+	/**
+	 * Execute the tick command body.
+	 *
+	 * @param array<string, mixed> $args       Positional arguments.
+	 * @param array<string, mixed> $assoc_args Associative arguments.
+	 */
+	private function tick_command( array $args, array $assoc_args ): void {
 		$budget   = isset( $assoc_args['budget'] ) ? max( 1, (int) $assoc_args['budget'] ) : 40;
 		$services = self::services();
 
@@ -109,6 +128,13 @@ final class CLI {
 	 * @return void
 	 */
 	public function reconcile(): void {
+		Boundary::cli( 'user-files/cli/reconcile', fn() => $this->reconcile_command() );
+	}
+
+	/**
+	 * Execute the reconcile command body.
+	 */
+	private function reconcile_command(): void {
 		global $wpdb;
 
 		$usage = Schema::table( 'usage' );
@@ -170,6 +196,16 @@ final class CLI {
 	 * @return void
 	 */
 	public function recount( array $args, array $assoc_args ): void {
+		Boundary::cli( 'user-files/cli/recount', fn() => $this->recount_command( $args, $assoc_args ) );
+	}
+
+	/**
+	 * Execute the recount command body.
+	 *
+	 * @param array<string, mixed> $args       Positional arguments.
+	 * @param array<string, mixed> $assoc_args Associative arguments.
+	 */
+	private function recount_command( array $args, array $assoc_args ): void {
 		global $wpdb;
 
 		Schema::maybe_install();
@@ -243,6 +279,16 @@ final class CLI {
 	 * @return void
 	 */
 	public function grants( array $args, array $assoc_args ): void {
+		Boundary::cli( 'user-files/cli/grants', fn() => $this->grants_command( $args, $assoc_args ) );
+	}
+
+	/**
+	 * Execute the grants command body.
+	 *
+	 * @param array<string, mixed> $args       Positional arguments.
+	 * @param array<string, mixed> $assoc_args Associative arguments.
+	 */
+	private function grants_command( array $args, array $assoc_args ): void {
 		$apply = isset( $assoc_args['apply'] );
 		$limit = isset( $assoc_args['limit'] ) ? max( 1, (int) $assoc_args['limit'] ) : 100;
 
@@ -307,6 +353,16 @@ final class CLI {
 	 * @return void
 	 */
 	public function notify( array $args, array $assoc_args ): void {
+		Boundary::cli( 'user-files/cli/notify', fn() => $this->notify_command( $args, $assoc_args ) );
+	}
+
+	/**
+	 * Execute the notify command body.
+	 *
+	 * @param array<string, mixed> $args       Positional arguments.
+	 * @param array<string, mixed> $assoc_args Associative arguments.
+	 */
+	private function notify_command( array $args, array $assoc_args ): void {
 		$limit = isset( $assoc_args['limit'] ) ? max( 1, (int) $assoc_args['limit'] ) : 20;
 		$sent  = self::services()['notifier']->deliver_due( $limit );
 
@@ -321,6 +377,13 @@ final class CLI {
 	 * @return void
 	 */
 	public function backfill(): void {
+		Boundary::cli( 'user-files/cli/backfill', fn() => $this->backfill_command() );
+	}
+
+	/**
+	 * Execute the backfill command body.
+	 */
+	private function backfill_command(): void {
 		$groups = 0;
 		$tokens = 0;
 

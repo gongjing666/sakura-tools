@@ -16,6 +16,7 @@ namespace Nboke\UserFiles\Services;
 
 use Nboke\UserFiles\Schema;
 use Nboke\UserFiles\Space_Settings;
+use Sakura\ImageOptimizer\Support\Boundary;
 use WP_Error;
 
 /**
@@ -2895,6 +2896,19 @@ final class Space_Store {
 	 * @return void
 	 */
 	public function tick(): void {
+		Boundary::worker(
+			'user-files/worker/space-tick',
+			fn() => $this->tick_worker(),
+			null
+		);
+	}
+
+	/**
+	 * Tick body; failures escape to tick().
+	 *
+	 * @return void
+	 */
+	private function tick_worker(): void {
 		$start    = microtime( true );
 		$swept    = 0;
 		$retried  = 0;
@@ -3044,7 +3058,7 @@ final class Space_Store {
 		add_action( 'order_refunded', array( __CLASS__, 'handle_order_refunded' ), 12, 1 );
 
 		// Runs on the plugin's own minute cron; independent from the sale switch.
-		add_action( 'sufm_tick', array( __CLASS__, 'handle_tick' ), 20 );
+		add_action( 'sufm_tick', Boundary::cron( 'user-files/cron/space-tick', array( __CLASS__, 'handle_tick' ) ), 20 );
 
 		// Order-centre presentation for this module's order type.
 		\Nboke\UserFiles\Space\Zibll_Order_Card::register();

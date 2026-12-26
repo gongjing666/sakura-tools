@@ -302,7 +302,7 @@ final class Sync_Center_Module implements Module {
 		$payload = App_Manifest::payload( 'storage-sync' );
 
 		if ( null === $payload ) {
-			return;
+			throw new \RuntimeException( 'The storage-sync route returned no payload.' );
 		}
 
 		$view = isset( $payload['data']['view'] ) && is_array( $payload['data']['view'] ) ? $payload['data']['view'] : array();

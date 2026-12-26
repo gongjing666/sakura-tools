@@ -24,6 +24,7 @@ use Sakura\ImageOptimizer\Admin\Thumb_Settings;
 use Sakura\ImageOptimizer\Image\Crop_Config_Scanner;
 use Sakura\ImageOptimizer\Settings\Settings_Repository;
 use Sakura\ImageOptimizer\Stats\Stats_Repository;
+use Sakura\ImageOptimizer\Support\Rest_Route;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
@@ -53,7 +54,7 @@ final class Image_Controller {
 	 * Register the routes.
 	 */
 	public static function register(): void {
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/image/rules',
 			array(
@@ -63,7 +64,7 @@ final class Image_Controller {
 			)
 		);
 
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/image/rules/scan',
 			array(
@@ -73,7 +74,7 @@ final class Image_Controller {
 			)
 		);
 
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/image/rules/cards/(?P<card>[a-z]+)',
 			array(
@@ -90,7 +91,7 @@ final class Image_Controller {
 			)
 		);
 
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/image/thumb',
 			array(
@@ -100,7 +101,7 @@ final class Image_Controller {
 			)
 		);
 
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/image/thumb/cards/(?P<card>[a-z]+)',
 			array(
@@ -117,7 +118,7 @@ final class Image_Controller {
 			)
 		);
 
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/image/backup',
 			array(
@@ -127,7 +128,7 @@ final class Image_Controller {
 			)
 		);
 
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/image/backup/cards/access',
 			array(
@@ -138,7 +139,7 @@ final class Image_Controller {
 		);
 
 		foreach ( array( 'refresh', 'clean', 'purge', 'probe' ) as $backup_action ) {
-			register_rest_route(
+			Rest_Route::register(
 				self::NS,
 				'/image/backup/' . $backup_action,
 				array(
@@ -149,7 +150,7 @@ final class Image_Controller {
 			);
 		}
 
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/image/stats',
 			array(
@@ -181,7 +182,7 @@ final class Image_Controller {
 				)
 			);
 
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/image/stats/reset',
 			array(
@@ -226,10 +227,7 @@ final class Image_Controller {
 		$scan = Crop_Config_Scanner::stored();
 
 		if ( null === $scan ) {
-			return new WP_REST_Response(
-				array( 'message' => __( '扫描结果保存失败，请检查数据库写入权限。', 'sakura-imgopt' ) ),
-				500
-			);
+			throw new \RuntimeException( 'The image rule scan was not persisted.' );
 		}
 
 		$settings = new Settings_Repository();
@@ -432,11 +430,7 @@ final class Image_Controller {
 	 * @return WP_REST_Response
 	 */
 	public static function backup_probe(): WP_REST_Response {
-		try {
-			$probe = ( new Exposure_Probe() )->run( true );
-		} catch ( \Exception $exception ) {
-			return new WP_REST_Response( array( 'message' => $exception->getMessage() ), 500 );
-		}
+		$probe = ( new Exposure_Probe() )->run( true );
 
 		$state = isset( $probe['state'] ) ? (string) $probe['state'] : '';
 

@@ -12,6 +12,7 @@ namespace Sakura\ImageOptimizer\Zibll\Lottery\Services;
 use Sakura\ImageOptimizer\Zibll\Lottery\Repositories\Grants;
 use Sakura\ImageOptimizer\Zibll\Lottery\Repositories\Events;
 use Sakura\ImageOptimizer\Zibll\Lottery\Repositories\Requests;
+use Sakura\ImageOptimizer\Support\Boundary;
 use RuntimeException;
 use Throwable;
 use WP_Error;
@@ -103,6 +104,20 @@ final class Grant_Service {
 	 * @return array{processed:int,fulfilled:int,awaiting_claim:int,failed:int,recovered:int,counts:array<string,int>}
 	 */
 	public function process( int $limit = 20 ): array {
+		return (array) Boundary::worker(
+			'lottery/worker/grants',
+			fn() => $this->process_worker( $limit ),
+			array()
+		);
+	}
+
+	/**
+	 * Process body; failures escape to process().
+	 *
+	 * @param int $limit Batch size.
+	 * @return array{processed:int,fulfilled:int,awaiting_claim:int,failed:int,recovered:int,counts:array<string,int>}
+	 */
+	private function process_worker( int $limit = 20 ): array {
 		$recovered = $this->grants->recover_expired_leases();
 		$due       = $this->grants->due( max( 1, $limit ) );
 		$out       = array( 'processed' => 0, 'fulfilled' => 0, 'awaiting_claim' => 0, 'failed' => 0, 'recovered' => $recovered );

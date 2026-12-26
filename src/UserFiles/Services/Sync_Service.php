@@ -16,6 +16,7 @@ namespace Nboke\UserFiles\Services;
 use Nboke\UserFiles\Repositories\Files;
 use Nboke\UserFiles\Schema;
 use Nboke\UserFiles\Support\Time;
+use Sakura\ImageOptimizer\Support\Boundary;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
@@ -129,6 +130,20 @@ final class Sync_Service {
 	 * @return array<string, mixed>
 	 */
 	public function tick( int $budget_ms = 1500 ): array {
+		return (array) Boundary::worker(
+			'user-files/worker/sync-tick',
+			fn() => $this->tick_worker( $budget_ms ),
+			array()
+		);
+	}
+
+	/**
+	 * Tick body; failures escape to tick().
+	 *
+	 * @param int $budget_ms Milliseconds this tick may spend.
+	 * @return array<string, mixed>
+	 */
+	private function tick_worker( int $budget_ms = 1500 ): array {
 		global $wpdb;
 
 		$state = $this->state();

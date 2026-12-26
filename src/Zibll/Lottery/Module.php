@@ -11,6 +11,7 @@ declare(strict_types=1);
 namespace Sakura\ImageOptimizer\Zibll\Lottery;
 
 use Sakura\ImageOptimizer\Contracts\Module as Module_Contract;
+use Sakura\ImageOptimizer\Support\Boundary;
 use Sakura\ImageOptimizer\Support\Hook_Loader;
 use Sakura\ImageOptimizer\Zibll\Lottery\Frontend\Center;
 use Sakura\ImageOptimizer\Zibll\Lottery\Frontend\Page;
@@ -39,8 +40,8 @@ final class Module implements Module_Contract {
 	 * @return void
 	 */
 	public function register_hooks( Hook_Loader $hooks ): void {
-		$hooks->add_action( 'rest_api_init', array( $this, 'register_routes' ) );
-		$hooks->add_action( 'sakura_lottery_process_grants', array( $this, 'process_grants' ) );
+		$hooks->add_action( 'rest_api_init', Boundary::rest_registration( 'lottery/rest/register-routes', array( $this, 'register_routes' ) ) );
+		$hooks->add_action( 'sakura_lottery_process_grants', Boundary::cron( 'lottery/cron/process-grants', array( $this, 'process_grants' ) ) );
 		$hooks->add_action( 'cli_init', array( \Sakura\ImageOptimizer\Zibll\Lottery\Support\Cli::class, 'register' ) );
 		$hooks->add_action( 'admin_init', array( $this, 'maybe_install_admin' ) );
 

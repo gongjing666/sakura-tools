@@ -23,6 +23,7 @@ use Sakura\ImageOptimizer\Admin\App_Manifest;
 use Sakura\ImageOptimizer\Admin\Queue_Payload;
 use Sakura\ImageOptimizer\Admin\Page_Assets;
 use Sakura\ImageOptimizer\Admin\Registry;
+use Sakura\ImageOptimizer\Support\Boundary;
 use Sakura\ImageOptimizer\Support\Hook_Loader;
 
 /**
@@ -42,8 +43,8 @@ final class Queue_Control_Panel {
 	 * @param Hook_Loader $hooks Hook loader.
 	 */
 	public function register_hooks( Hook_Loader $hooks ): void {
-		$hooks->add_action( 'admin_post_sakura_s3_delete_queue', array( $this, 'handle_action' ) );
-		$hooks->add_action( 'admin_post_sakura_s3_upload_export', array( $this, 'handle_upload_export' ) );
+		$hooks->add_action( 'admin_post_sakura_s3_delete_queue', Boundary::admin_post( 's3/admin/post-delete-queue', array( $this, 'handle_action' ) ) );
+		$hooks->add_action( 'admin_post_sakura_s3_upload_export', Boundary::admin_post( 's3/admin/post-upload-export', array( $this, 'handle_upload_export' ) ) );
 		$hooks->add_action( 'admin_enqueue_scripts', array( $this, 'enqueue' ) );
 	}
 
@@ -223,7 +224,7 @@ final class Queue_Control_Panel {
 		$payload = App_Manifest::payload( Queue_Payload::PAGE );
 
 		if ( null === $payload ) {
-			return;
+			throw new \RuntimeException( 'The storage-queue route returned no payload.' );
 		}
 
 		require __DIR__ . '/../../includes/views/queue-island.php';

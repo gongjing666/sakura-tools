@@ -12,6 +12,7 @@ namespace Nboke\UserFiles\Rest;
 use Nboke\UserFiles\Admin\Files_Settings_Payload;
 use Nboke\UserFiles\Admin\Settings_Cards;
 use Sakura\ImageOptimizer\Admin\App_Manifest;
+use Sakura\ImageOptimizer\Support\Rest_Route;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -39,7 +40,7 @@ final class Settings_Controller {
 	 * @return void
 	 */
 	public function register(): void {
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			self::PATH,
 			array(

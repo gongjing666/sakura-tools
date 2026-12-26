@@ -12,6 +12,7 @@ namespace Sakura\ImageOptimizer\Sync;
 use Sakura\ImageOptimizer\S3\Options;
 use Sakura\ImageOptimizer\S3\Storage_Adapter;
 use Sakura\ImageOptimizer\S3\Upload_Metrics;
+use Sakura\ImageOptimizer\Support\Boundary;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -95,6 +96,16 @@ final class CLI {
 	 * @param array<string,string> $assoc Associative args.
 	 */
 	public function scan( array $args, array $assoc ): void {
+		Boundary::cli( 's3/cli/scan', fn() => $this->scan_command( $args, $assoc ) );
+	}
+
+	/**
+	 * Execute the scan command body.
+	 *
+	 * @param array<int,string>    $args  Positional args.
+	 * @param array<string,string> $assoc Associative args.
+	 */
+	private function scan_command( array $args, array $assoc ): void {
 		$profile = isset( $assoc['profile'] ) ? (string) $assoc['profile'] : '';
 		$root    = isset( $assoc['local-root'] ) ? (string) $assoc['local-root'] : null;
 		$pages   = isset( $assoc['pages'] ) ? max( 1, (int) $assoc['pages'] ) : 50;
@@ -160,6 +171,16 @@ final class CLI {
 	 * @param array<string,mixed> $assoc Associative args.
 	 */
 	public function stats( array $args, array $assoc ): void {
+		Boundary::cli( 's3/cli/stats', fn() => $this->stats_command( $args, $assoc ) );
+	}
+
+	/**
+	 * Execute the stats command body.
+	 *
+	 * @param array<int,string>    $args  Positional args.
+	 * @param array<string,string> $assoc Associative args.
+	 */
+	private function stats_command( array $args, array $assoc ): void {
 		$snapshot = ( new Upload_Metrics() )->snapshot();
 
 		if ( isset( $assoc['format'] ) && 'json' === $assoc['format'] ) {
@@ -209,6 +230,16 @@ final class CLI {
 	 * @param array<string,string> $assoc Associative args.
 	 */
 	public function status( array $args, array $assoc ): void {
+		Boundary::cli( 's3/cli/status', fn() => $this->status_command( $args, $assoc ) );
+	}
+
+	/**
+	 * Execute the status command body.
+	 *
+	 * @param array<int,string>    $args  Positional args.
+	 * @param array<string,string> $assoc Associative args.
+	 */
+	private function status_command( array $args, array $assoc ): void {
 		$profile = isset( $assoc['profile'] ) ? (string) $assoc['profile'] : (string) $this->options->active_profile_id();
 		if ( '' === $profile ) {
 			\WP_CLI::error( __( '尚未选择 S3 配置。', 'sakura-imgopt' ) );
@@ -272,6 +303,16 @@ final class CLI {
 	 * @param array<string,string> $assoc Associative args.
 	 */
 	public function verify( array $args, array $assoc ): void {
+		Boundary::cli( 's3/cli/verify', fn() => $this->verify_command( $args, $assoc ) );
+	}
+
+	/**
+	 * Execute the verify command body.
+	 *
+	 * @param array<int,string>    $args  Positional args.
+	 * @param array<string,string> $assoc Associative args.
+	 */
+	private function verify_command( array $args, array $assoc ): void {
 		$profile = isset( $assoc['profile'] ) ? (string) $assoc['profile'] : '';
 		$seconds = isset( $assoc['seconds'] ) ? (int) $assoc['seconds'] : 20;
 		$limit   = isset( $assoc['limit'] ) ? (int) $assoc['limit'] : 0;
@@ -348,6 +389,16 @@ final class CLI {
 	 * @param array<string,string> $assoc Associative args.
 	 */
 	public function rebuild( array $args, array $assoc ): void {
+		Boundary::cli( 's3/cli/rebuild', fn() => $this->rebuild_command( $args, $assoc ) );
+	}
+
+	/**
+	 * Execute the rebuild command body.
+	 *
+	 * @param array<int,string>    $args  Positional args.
+	 * @param array<string,string> $assoc Associative args.
+	 */
+	private function rebuild_command( array $args, array $assoc ): void {
 		$profile = isset( $assoc['profile'] ) ? (string) $assoc['profile'] : (string) $this->options->active_profile_id();
 		if ( '' === $profile ) {
 			\WP_CLI::error( __( '尚未选择 S3 配置。', 'sakura-imgopt' ) );
@@ -384,6 +435,16 @@ final class CLI {
 	 * @param array<string,string> $assoc Associative args.
 	 */
 	public function cleanup( array $args, array $assoc ): void {
+		Boundary::cli( 's3/cli/cleanup', fn() => $this->cleanup_command( $args, $assoc ) );
+	}
+
+	/**
+	 * Execute the cleanup command body.
+	 *
+	 * @param array<int,string>    $args  Positional args.
+	 * @param array<string,string> $assoc Associative args.
+	 */
+	private function cleanup_command( array $args, array $assoc ): void {
 		$this->index->cleanup();
 		\WP_CLI::success( __( '清理完成（事件 30 天、扫描记录 90 天、死任务 30 天）。', 'sakura-imgopt' ) );
 	}
@@ -403,6 +464,16 @@ final class CLI {
 	 * @param array<string,string> $assoc Associative args.
 	 */
 	public function purge( array $args, array $assoc ): void {
+		Boundary::cli( 's3/cli/purge', fn() => $this->purge_command( $args, $assoc ) );
+	}
+
+	/**
+	 * Execute the purge command body.
+	 *
+	 * @param array<int,string>    $args  Positional args.
+	 * @param array<string,string> $assoc Associative args.
+	 */
+	private function purge_command( array $args, array $assoc ): void {
 		$profile = isset( $assoc['profile'] ) ? (string) $assoc['profile'] : (string) $this->options->active_profile_id();
 		if ( '' === $profile ) {
 			\WP_CLI::error( __( '尚未选择 S3 配置。', 'sakura-imgopt' ) );

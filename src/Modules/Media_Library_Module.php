@@ -13,6 +13,7 @@ use Sakura\ImageOptimizer\Filesystem\File_System_Repository;
 use Sakura\ImageOptimizer\Settings\Settings_Repository;
 use Sakura\ImageOptimizer\S3\Sync_Status;
 use Sakura\ImageOptimizer\Stats\Stats_Repository;
+use Sakura\ImageOptimizer\Support\Boundary;
 use Sakura\ImageOptimizer\Support\Hook_Loader;
 use Sakura\ImageOptimizer\Image\Image_Processor;
 
@@ -134,21 +135,21 @@ class Media_Library_Module implements Module {
 		$hooks->add_filter( 'admin_title', array( $this, 'filter_progress_admin_title' ), 10, 2 );
 
 		// ── AJAX 处理 ─────────────────────────────
-		$hooks->add_action( 'wp_ajax_sakura_process_batch', array( $this, 'ajax_process_batch' ) );
-		$hooks->add_action( 'wp_ajax_sakura_get_progress', array( $this, 'ajax_get_progress' ) );
+		$hooks->add_action( 'wp_ajax_sakura_process_batch', Boundary::ajax( 'image/ajax/process-batch', array( $this, 'ajax_process_batch' ) ) );
+		$hooks->add_action( 'wp_ajax_sakura_get_progress', Boundary::ajax( 'image/ajax/get-progress', array( $this, 'ajax_get_progress' ) ) );
 
 		// ── 单张还原：附件编辑页按钮 + AJAX ────────
 		$hooks->add_filter( 'attachment_fields_to_edit', array( $this, 'add_restore_field' ), 10, 2 );
-		$hooks->add_action( 'wp_ajax_sakura_restore_single', array( $this, 'ajax_restore_single' ) );
+		$hooks->add_action( 'wp_ajax_sakura_restore_single', Boundary::ajax( 'image/ajax/restore-single', array( $this, 'ajax_restore_single' ) ) );
 
 		// ── 备份管理：一键清空全部备份 ────────────
-		$hooks->add_action( 'wp_ajax_sakura_purge_backup', array( $this, 'ajax_purge_backup' ) );
+		$hooks->add_action( 'wp_ajax_sakura_purge_backup', Boundary::ajax( 'image/ajax/purge-backup', array( $this, 'ajax_purge_backup' ) ) );
 		// ── 备份管理：刷新占用统计 ────────────────
-		$hooks->add_action( 'wp_ajax_sakura_refresh_backup', array( $this, 'ajax_refresh_backup' ) );
+		$hooks->add_action( 'wp_ajax_sakura_refresh_backup', Boundary::ajax( 'image/ajax/refresh-backup', array( $this, 'ajax_refresh_backup' ) ) );
 		// ── 备份管理：立即清理过期备份 ────────────
-		$hooks->add_action( 'wp_ajax_sakura_clean_expired_backup', array( $this, 'ajax_clean_expired_backup' ) );
+		$hooks->add_action( 'wp_ajax_sakura_clean_expired_backup', Boundary::ajax( 'image/ajax/clean-expired-backup', array( $this, 'ajax_clean_expired_backup' ) ) );
 		// ── 备份管理：探测目录是否可被公网访问 ────
-		$hooks->add_action( 'wp_ajax_sakura_probe_backup', array( $this, 'ajax_probe_backup' ) );
+		$hooks->add_action( 'wp_ajax_sakura_probe_backup', Boundary::ajax( 'image/ajax/probe-backup', array( $this, 'ajax_probe_backup' ) ) );
 
 		// ── S3 同步状态列 ──────────────────────────
 		$hooks->add_filter( 'manage_media_columns', array( $this, 'add_s3_sync_column' ) );
@@ -961,12 +962,8 @@ class Media_Library_Module implements Module {
 			wp_send_json_error( __( '权限不足', 'sakura-imgopt' ) );
 		}
 
-		try {
-			$probe = new Exposure_Probe();
-			wp_send_json_success( $probe->run( true ) );
-		} catch ( \Throwable $e ) {
-			wp_send_json_error( $e->getMessage() );
-		}
+		$probe = new Exposure_Probe();
+		wp_send_json_success( $probe->run( true ) );
 	}
 
 	// ══════════════════════════════════════════════════

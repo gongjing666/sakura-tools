@@ -17,6 +17,7 @@ use Sakura\ImageOptimizer\Admin\App_Manifest;
 use Sakura\ImageOptimizer\Admin\System_Layout_Settings;
 use Sakura\ImageOptimizer\Admin\System_Payload;
 use Sakura\ImageOptimizer\Support\Error_Logger;
+use Sakura\ImageOptimizer\Support\Rest_Route;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -39,7 +40,7 @@ final class System_Controller {
 	 * @return void
 	 */
 	public static function register(): void {
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/system',
 			array(
@@ -49,7 +50,7 @@ final class System_Controller {
 			)
 		);
 
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/system/layout',
 			array(
@@ -71,7 +72,7 @@ final class System_Controller {
 			return rest_ensure_response( System_Payload::build() );
 		} catch ( \Throwable $error ) {
 			$reference = Error_Logger::exception(
-				'system-settings/rest-read',
+				'system-settings/rest/read',
 				$error,
 				array(
 					'route'  => self::NS . '/system',
@@ -124,7 +125,7 @@ final class System_Controller {
 			);
 		} catch ( \Throwable $error ) {
 			$reference = Error_Logger::exception(
-				'system-settings/rest-save',
+				'system-settings/rest/save',
 				$error,
 				array(
 					'route'  => self::NS . '/system/layout',

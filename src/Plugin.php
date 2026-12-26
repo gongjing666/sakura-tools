@@ -29,6 +29,7 @@ use Sakura\ImageOptimizer\Sync\Index_Repository;
 use Sakura\ImageOptimizer\Sync\Scan_Service;
 use Sakura\ImageOptimizer\Sync\Scan_Worker;
 use Sakura\ImageOptimizer\Sync\Sync_Calibrator;
+use Sakura\ImageOptimizer\Support\Boundary;
 use Sakura\ImageOptimizer\Support\Hook_Loader;
 use Sakura\ImageOptimizer\Support\Profiler;
 use Sakura\ImageOptimizer\Backup\Backup;
@@ -133,7 +134,7 @@ final class Plugin {
 
 		// Backup is a legacy class (src/Backup.php) and still load-bearing;
 		// read the manifest in sakura-tools.php before touching that directory.
-		$this->hooks->add_action( 'sakura_imgopt_daily_backup_cleanup', array( Backup::class, 'clean_expired' ) );
+		$this->hooks->add_action( 'sakura_imgopt_daily_backup_cleanup', Boundary::cron( 'image/cron/backup-cleanup', array( Backup::class, 'clean_expired' ) ) );
 		Profiler::measure(
 			'register hooks',
 			function (): void {

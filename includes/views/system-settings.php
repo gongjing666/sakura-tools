@@ -31,7 +31,7 @@ $bootstrap = wp_json_encode( $payload, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCA
 
 if ( false === $bootstrap ) {
 	$reference = Error_Logger::exception(
-		'system-settings/bootstrap-encode',
+		'system-settings/admin/bootstrap-encode',
 		new RuntimeException( json_last_error_msg() ),
 		array(
 			'page'    => 'system-settings',

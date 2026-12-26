@@ -27,6 +27,7 @@ use Nboke\UserFiles\Services\Sync_Service;
 use Nboke\UserFiles\Services\Theme_Limits;
 use Nboke\UserFiles\Services\Uploader;
 use Sakura\ImageOptimizer\Contracts\Module as Module_Contract;
+use Sakura\ImageOptimizer\Support\Boundary;
 use Sakura\ImageOptimizer\Support\Hook_Loader;
 
 defined( 'ABSPATH' ) || exit;
@@ -73,10 +74,10 @@ final class Module implements Module_Contract {
 		$hooks->add_action( 'update_option_' . Settings::OPTION, array( $this, 'sync_theme_limits' ), 10, 2 );
 		$hooks->add_filter( 'cron_schedules', array( $this, 'cron_schedules' ) );
 		$hooks->add_action( 'init', array( $this, 'schedule' ) );
-		$hooks->add_action( self::TICK, array( $this, 'tick' ) );
+		$hooks->add_action( self::TICK, Boundary::cron( 'user-files/cron/tick', array( $this, 'tick' ) ) );
 		// The executor schedules this one second after a confirmation; without a
 		// listener the event is dropped and deletion waits for the next minute tick.
-		$hooks->add_action( self::DELETE_TICK, array( $this, 'delete_tick' ) );
+		$hooks->add_action( self::DELETE_TICK, Boundary::cron( 'user-files/cron/delete-tick', array( $this, 'delete_tick' ) ) );
 
 		$services = $this->services();
 
@@ -100,7 +101,7 @@ final class Module implements Module_Contract {
 		// endpoints as well as the self-service upload routes, so it is always
 		// registered; each route decides on its own whether the current user may
 		// act (self-service routes also require the entry switch).
-		$hooks->add_action( 'rest_api_init', array( $this, 'register_rest' ) );
+		$hooks->add_action( 'rest_api_init', Boundary::rest_registration( 'user-files/rest/register-routes', array( $this, 'register_rest' ) ) );
 
 		// Only the front-end entry follows the entry switch: which user centre a
 		// theme exposes is a theme question, the media library is not.

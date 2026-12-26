@@ -9,6 +9,8 @@ declare( strict_types=1 );
 
 namespace Sakura\ImageOptimizer\Thumbnail;
 
+use Sakura\ImageOptimizer\Support\Boundary;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -20,6 +22,13 @@ final class CLI {
 	 * Print the current configuration.
 	 */
 	public function status(): void {
+		Boundary::cli( 'image/cli/status', fn() => $this->status_command() );
+	}
+
+	/**
+	 * Execute the status command body.
+	 */
+	private function status_command(): void {
 		$opt   = Settings::get();
 		$mode  = Settings::effective_mode();
 		$stats = Stats::summary();
@@ -52,6 +61,16 @@ final class CLI {
 	 * @param array<string,string> $assoc_args Flags.
 	 */
 	public function engine( array $args, array $assoc_args ): void {
+		Boundary::cli( 'image/cli/engine', fn() => $this->engine_command( $args, $assoc_args ) );
+	}
+
+	/**
+	 * Execute the engine command body.
+	 *
+	 * @param array<int,string>    $args       Positional args.
+	 * @param array<string,string> $assoc_args Flags.
+	 */
+	private function engine_command( array $args, array $assoc_args ): void {
 		$engine = strtolower( (string) ( $args[0] ?? '' ) );
 		if ( ! in_array( $engine, array( 'url', 'html', 'off' ), true ) ) {
 			\WP_CLI::error( __( 'engine 必须是 url、html 或 off。', 'sakura-imgopt' ) );
@@ -80,6 +99,16 @@ final class CLI {
 	 * @param array<string,string> $assoc_args Flags.
 	 */
 	public function toggle( array $args, array $assoc_args ): void {
+		Boundary::cli( 'image/cli/toggle', fn() => $this->toggle_command( $args, $assoc_args ) );
+	}
+
+	/**
+	 * Execute the toggle command body.
+	 *
+	 * @param array<int,string>    $args       Positional args.
+	 * @param array<string,string> $assoc_args Flags.
+	 */
+	private function toggle_command( array $args, array $assoc_args ): void {
 		$state = strtolower( (string) ( $args[0] ?? '' ) );
 		if ( ! in_array( $state, array( 'on', 'off' ), true ) ) {
 			\WP_CLI::error( __( 'state 必须是 on 或 off。', 'sakura-imgopt' ) );
@@ -101,6 +130,13 @@ final class CLI {
 	 * Clear stored statistics.
 	 */
 	public function reset_stats(): void {
+		Boundary::cli( 'image/cli/reset-stats', fn() => $this->reset_stats_command() );
+	}
+
+	/**
+	 * Execute the reset-stats command body.
+	 */
+	private function reset_stats_command(): void {
 		update_option( Settings::STATS_OPTION, array(), false );
 		\WP_CLI::success( __( '统计已清空。', 'sakura-imgopt' ) );
 	}

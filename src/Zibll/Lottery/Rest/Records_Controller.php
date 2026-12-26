@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Sakura\ImageOptimizer\Zibll\Lottery\Rest;
 
 use Sakura\ImageOptimizer\Admin\App_Manifest;
+use Sakura\ImageOptimizer\Support\Rest_Route;
 use Sakura\ImageOptimizer\Zibll\Lottery\Context;
 use WP_Error;
 use WP_REST_Request;
@@ -31,7 +32,7 @@ final class Records_Controller {
 	 * @return void
 	 */
 	public static function register(): void {
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/zibll/lottery/records',
 			array(
@@ -40,7 +41,7 @@ final class Records_Controller {
 				'permission_callback' => array( __CLASS__, 'can_manage' ),
 			)
 		);
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/zibll/lottery/records/(?P<id>\d+)',
 			array(
@@ -56,7 +57,7 @@ final class Records_Controller {
 				),
 			)
 		);
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/zibll/lottery/audit',
 			array(
@@ -65,7 +66,7 @@ final class Records_Controller {
 				'permission_callback' => array( __CLASS__, 'can_manage' ),
 			)
 		);
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/zibll/lottery/audit/(?P<id>\d+)',
 			array(

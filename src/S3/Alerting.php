@@ -10,6 +10,7 @@ declare( strict_types=1 );
 namespace Sakura\ImageOptimizer\S3;
 
 use Sakura\ImageOptimizer\Contracts\Module;
+use Sakura\ImageOptimizer\Support\Boundary;
 use Sakura\ImageOptimizer\Support\Hook_Loader;
 
 defined( 'ABSPATH' ) || exit;
@@ -372,7 +373,7 @@ final class Alerting implements Module {
 	/** Register hooks. */
 	public function register_hooks( Hook_Loader $hooks ): void {
 		$hooks->add_filter( 'cron_schedules', array( __CLASS__, 'add_schedule' ) );
-		$hooks->add_action( self::HOOK, array( __CLASS__, 'check' ) );
+		$hooks->add_action( self::HOOK, Boundary::cron( 's3/cron/alert-check', array( __CLASS__, 'check' ) ) );
 		$hooks->add_action( 'init', array( __CLASS__, 'schedule' ) );
 		$hooks->add_action( 'admin_init', array( __CLASS__, 'schedule' ) );
 	}

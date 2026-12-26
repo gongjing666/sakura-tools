@@ -35,8 +35,11 @@ if ( ! $state ) {
 }
 
 $payload = $state->build();
-$flags   = wp_json_encode(
+$flags   = \Sakura\ImageOptimizer\Support\Bootstrap::encode(
 	$payload,
+	'sakura-lottery-bootstrap',
+	'',
+	'lottery/frontend/bootstrap-encode',
 	JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
 );
 ?>

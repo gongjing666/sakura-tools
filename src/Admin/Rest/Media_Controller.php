@@ -16,6 +16,7 @@ declare(strict_types=1);
 namespace Sakura\ImageOptimizer\Admin\Rest;
 
 use Nboke\UserFiles\Schema;
+use Sakura\ImageOptimizer\Support\Rest_Route;
 use WP_REST_Request;
 use WP_REST_Response;
 
@@ -42,7 +43,7 @@ final class Media_Controller {
 	 * @return void
 	 */
 	public static function register(): void {
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/media/folders',
 			array(
@@ -51,7 +52,7 @@ final class Media_Controller {
 				'permission_callback' => array( __CLASS__, 'can_manage' ),
 			)
 		);
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/media/delete',
 			array(
@@ -60,7 +61,7 @@ final class Media_Controller {
 				'permission_callback' => array( __CLASS__, 'can_manage' ),
 			)
 		);
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/media/items',
 			array(
@@ -69,7 +70,7 @@ final class Media_Controller {
 				'permission_callback' => array( __CLASS__, 'can_manage' ),
 			)
 		);
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/media/summary',
 			array(
@@ -78,7 +79,7 @@ final class Media_Controller {
 				'permission_callback' => array( __CLASS__, 'can_manage' ),
 			)
 		);
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/media/capacity',
 			array(

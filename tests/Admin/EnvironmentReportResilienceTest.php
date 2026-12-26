@@ -45,7 +45,7 @@ final class EnvironmentReportResilienceTest extends TestCase {
 		self::assertMatchesRegularExpression( '/^检测失败（sakura-[a-f0-9]{12}）$/', $checks['probe-editor-image-webp']['value'] );
 		self::assertNotEmpty( $report['probe_errors'] );
 		self::assertSame( 'sakura_tools_error_log', $GLOBALS['sakura_test_actions'][0][0] );
-		self::assertContains( 'system-settings/probe-editor-image-webp', $this->contexts() );
+		self::assertContains( 'system-settings/probe/editor-image-webp', $this->contexts() );
 	}
 
 	public function test_database_probe_failure_does_not_abort_the_report(): void {
@@ -72,6 +72,6 @@ final class EnvironmentReportResilienceTest extends TestCase {
 		self::assertArrayHasKey( 'probe-database', $checks );
 		self::assertSame( 'fail', $checks['probe-database']['state'] );
 		self::assertSame( '', $report['wordpress']['db_version'] );
-		self::assertContains( 'system-settings/probe-database', $this->contexts() );
+		self::assertContains( 'system-settings/probe/database', $this->contexts() );
 	}
 }

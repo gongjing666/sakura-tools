@@ -43,7 +43,7 @@ npm install             # React / esbuild 构建链（首次）
 npm run build           # 构建 assets/ui/dist/admin-app.js；产物必须提交
 npm run watch           # 开发期增量构建
 npm run fixture         # 改 Shell.php / shared/ui.jsx / Registry 标签后重生成 hydration 夹具
-composer test           # PHPUnit（当前 1288 tests / 6688 assertions / 5 skipped）
+composer test           # PHPUnit（当前 1315 tests / 6838 assertions / 5 skipped）
 composer phpstan        # level 5，必须 [OK] No errors
 composer lint:strict    # PHPCS，0 error / 0 warning
 composer lint:compat    # PHPCompatibility，8.2 语法下限 / 8.4 生产运行时
@@ -128,7 +128,7 @@ php -l <每个改动的 PHP>; node --check <每个改动的普通 JS>; git diff 
 
 | 关 | 红线 | 说明 |
 |---|---|---|
-| PHPUnit | 0 failure / 0 error | 基线 1288 / 6688 / 5 skipped；shim 里没有的 WP 函数先补桩 |
+| PHPUnit | 0 failure / 0 error | 基线 1315 / 6838 / 5 skipped；shim 里没有的 WP 函数先补桩 |
 | PHPStan | `[OK] No errors` | level 5；`reportUnmatchedIgnoredErrors` 让豁免失效时报错 |
 | PHPCS | 0 error / 0 warning | warning 也算失败；纯格式 sniff 已关，**不要重排对齐** |
 | PHPCompat | 0 error / 0 warning | 8.2 语法下限 / 8.4 生产运行时 |

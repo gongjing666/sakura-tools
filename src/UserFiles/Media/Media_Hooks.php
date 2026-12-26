@@ -33,6 +33,7 @@ use Sakura\ImageOptimizer\S3\Delete_Jobs;
 use Sakura\ImageOptimizer\S3\Options;
 use Sakura\ImageOptimizer\S3\Synchronous_Uploader;
 use Sakura\ImageOptimizer\S3\Sync_Status;
+use Sakura\ImageOptimizer\Support\Error_Logger;
 use Sakura\ImageOptimizer\Support\Hook_Loader;
 use WP_Error;
 use WP_Post;
@@ -729,52 +730,82 @@ final class Media_Hooks {
 	 * @return mixed
 	 */
 	public function guard_rest_delete( $result, $server, $request ) {
-		if ( $result instanceof WP_Error || ! $request instanceof WP_REST_Request ) {
-			return $result;
-		}
+		$log_route  = '';
+		$log_method = '';
 
-		$method = strtoupper( (string) $request->get_method() );
-		if ( ! in_array( $method, array( 'DELETE', 'POST' ), true ) ) {
-			return $result;
-		}
-
-		$route = rtrim( (string) $request->get_route(), '/' );
-		if ( 0 !== strpos( $route, '/wp/v2/' ) ) {
-			return $result;
-		}
-
-		if ( 'DELETE' === $method && preg_match( '#^/wp/v2/(?:media|attachments)/(\d+)$#', $route, $matches ) ) {
-			$attachment_id = (int) $matches[1];
-
-			if ( ! current_user_can( 'delete_post', $attachment_id ) ) {
+		try {
+			if ( $result instanceof WP_Error || ! $request instanceof WP_REST_Request ) {
 				return $result;
 			}
 
-			$file = $this->files->get_by_attachment( $attachment_id );
-
-			if ( $file && Files::LIFECYCLE_DELETING === (string) $file->lifecycle ) {
-				return current_user_can( Capabilities::DELETE_FILES ) ? $result : $this->deleting_error();
+			$log_method = (string) $request->get_method();
+			$method     = strtoupper( $log_method );
+			if ( ! in_array( $method, array( 'DELETE', 'POST' ), true ) ) {
+				return $result;
 			}
 
-			/* Gate by the ledger, not by the row's source: an adoption from the
-			 * media library is charged to its author exactly like a user-space
-			 * upload, so both answer with the request-flow message instead of
-			 * letting core return its generic "不能删除这篇文章" 500. */
-			if ( $file && Files::LIFECYCLE_PURGED !== (string) $file->lifecycle && ! current_user_can( Capabilities::DELETE_FILES ) ) {
-				return $this->managed_error();
+			$log_route = (string) $request->get_route();
+			$route     = rtrim( $log_route, '/' );
+			if ( 0 !== strpos( $route, '/wp/v2/' ) ) {
+				return $result;
+			}
+
+			if ( 'DELETE' === $method && preg_match( '#^/wp/v2/(?:media|attachments)/(\d+)$#', $route, $matches ) ) {
+				$attachment_id = (int) $matches[1];
+
+				if ( ! current_user_can( 'delete_post', $attachment_id ) ) {
+					return $result;
+				}
+
+				$file = $this->files->get_by_attachment( $attachment_id );
+
+				if ( $file && Files::LIFECYCLE_DELETING === (string) $file->lifecycle ) {
+					return current_user_can( Capabilities::DELETE_FILES ) ? $result : $this->deleting_error();
+				}
+
+				/* Gate by the ledger, not by the row's source: an adoption from the
+				 * media library is charged to its author exactly like a user-space
+				 * upload, so both answer with the request-flow message instead of
+				 * letting core return its generic "不能删除这篇文章" 500. */
+				if ( $file && Files::LIFECYCLE_PURGED !== (string) $file->lifecycle && ! current_user_can( Capabilities::DELETE_FILES ) ) {
+					return $this->managed_error();
+				}
+
+				return $result;
+			}
+
+			if ( 'POST' === $method && preg_match( '#^/wp/v2/(?:media|attachments)/batch$#', $route ) ) {
+				$ids = $this->batch_attachment_ids( $request );
+				if ( $ids && $this->batch_contains_managed( $ids ) && ! current_user_can( Capabilities::DELETE_FILES ) ) {
+					return $this->managed_error();
+				}
 			}
 
 			return $result;
-		}
+		} catch ( \Throwable $error ) {
+			$reference = Error_Logger::exception(
+				'user-files/rest/media-delete-guard',
+				$error,
+				array(
+					'route'  => $log_route,
+					'method' => $log_method,
+					'user'   => get_current_user_id(),
+				)
+			);
 
-		if ( 'POST' === $method && preg_match( '#^/wp/v2/(?:media|attachments)/batch$#', $route ) ) {
-			$ids = $this->batch_attachment_ids( $request );
-			if ( $ids && $this->batch_contains_managed( $ids ) && ! current_user_can( Capabilities::DELETE_FILES ) ) {
-				return $this->managed_error();
-			}
+			return new WP_Error(
+				'sakura_user_files_media_delete_guard_failed',
+				sprintf(
+					/* translators: %s: searchable error reference. */
+					__( '操作失败，请查看站点错误日志。错误编号：%s', 'sakura-imgopt' ),
+					$reference
+				),
+				array(
+					'status'    => 500,
+					'reference' => $reference,
+				)
+			);
 		}
-
-		return $result;
 	}
 
 	/**

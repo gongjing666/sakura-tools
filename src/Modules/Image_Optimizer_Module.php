@@ -59,7 +59,7 @@ class Image_Optimizer_Module implements Module {
 		$payload = App_Manifest::payload( 'image-rules' );
 
 		if ( null === $payload ) {
-			return;
+			throw new \RuntimeException( 'The image-rules route returned no payload.' );
 		}
 
 		require SAKURA_TOOLS_INC . 'views/settings-island.php';
@@ -74,7 +74,7 @@ class Image_Optimizer_Module implements Module {
 		$payload = App_Manifest::payload( 'image-backup' );
 
 		if ( null === $payload ) {
-			return;
+			throw new \RuntimeException( 'The image-backup route returned no payload.' );
 		}
 
 		require SAKURA_TOOLS_INC . 'views/settings-island.php';
@@ -89,7 +89,7 @@ class Image_Optimizer_Module implements Module {
 		$payload = App_Manifest::payload( 'image-stats' );
 
 		if ( null === $payload ) {
-			return;
+			throw new \RuntimeException( 'The image-stats route returned no payload.' );
 		}
 
 		require SAKURA_TOOLS_INC . 'views/settings-island.php';

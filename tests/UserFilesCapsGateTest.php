@@ -41,6 +41,28 @@ final class UserFilesCapsGateTest extends TestCase {
 	}
 
 	/**
+	 * Unwrap Boundary::rest_permission() back to the registered method array.
+	 *
+	 * @param mixed $callback Registered permission callback.
+	 * @return array<int, string>
+	 */
+	private function original_permission_callback( $callback ): array {
+		if ( is_array( $callback ) ) {
+			return $callback;
+		}
+
+		if ( $callback instanceof \Closure ) {
+			$variables = ( new \ReflectionFunction( $callback ) )->getStaticVariables();
+
+			if ( isset( $variables['callback'] ) && is_array( $variables['callback'] ) ) {
+				return $variables['callback'];
+			}
+		}
+
+		return array();
+	}
+
+	/**
 	 * The caps route must point at the review-aware gate.
 	 *
 	 * @return void
@@ -48,7 +70,7 @@ final class UserFilesCapsGateTest extends TestCase {
 	public function test_caps_route_uses_the_review_aware_gate(): void {
 		$args = $GLOBALS['sakura_test_rest_routes'][ Controller::NS . '/admin/caps' ] ?? array();
 
-		self::assertSame( array( Controller::class, 'space_can_edit_caps' ), $args['permission_callback'] ?? null );
+		self::assertSame( array( Controller::class, 'space_can_edit_caps' ), $this->original_permission_callback( $args['permission_callback'] ?? null ) );
 	}
 
 	/**
@@ -119,7 +141,7 @@ final class UserFilesCapsGateTest extends TestCase {
 	public function test_grant_routes_keep_the_manage_only_gate(): void {
 		$args = $GLOBALS['sakura_test_rest_routes'][ Controller::NS . '/admin/space/grants' ] ?? array();
 
-		self::assertSame( array( Controller::class, 'space_can_manage' ), $args['permission_callback'] ?? null );
+		self::assertSame( array( Controller::class, 'space_can_manage' ), $this->original_permission_callback( $args['permission_callback'] ?? null ) );
 	}
 
 	/**
@@ -150,7 +172,7 @@ final class UserFilesCapsGateTest extends TestCase {
 
 			self::assertSame(
 				array( Controller::class, $callback ),
-				$args['permission_callback'] ?? null,
+				$this->original_permission_callback( $args['permission_callback'] ?? null ),
 				'Unexpected permission gate on ' . $route
 			);
 		}

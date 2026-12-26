@@ -14,6 +14,7 @@ namespace Sakura\ImageOptimizer\Admin\Rest;
 
 use Sakura\ImageOptimizer\Admin\App_Manifest;
 use Sakura\ImageOptimizer\S3\Cost_Estimator;
+use Sakura\ImageOptimizer\Support\Rest_Route;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -40,7 +41,7 @@ final class Cost_Controller {
 	 * Register every route this controller owns.
 	 */
 	public static function register(): void {
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/storage/cost/estimate',
 			array(

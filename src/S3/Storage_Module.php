@@ -17,6 +17,7 @@ use Sakura\ImageOptimizer\S3\Delete_Worker;
 use Sakura\ImageOptimizer\S3\Doge_Cloud_Resolver;
 use Sakura\ImageOptimizer\Sync\Action_Worker;
 use Sakura\ImageOptimizer\Sync\Index_Repository;
+use Sakura\ImageOptimizer\Support\Boundary;
 use Sakura\ImageOptimizer\Support\Hook_Loader;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -54,9 +55,9 @@ class Storage_Module implements Module {
 
 	/** @param Hook_Loader $hooks Hook loader. */
 	public function register_hooks( Hook_Loader $hooks ): void {
-		$hooks->add_action( 'admin_post_sakura_s3_alerts_save', array( $this, 'save_alerts' ) );
-		$hooks->add_action( 'admin_post_sakura_s3_alerts_test', array( $this, 'test_alert' ) );
-		$hooks->add_action( 'admin_post_sakura_s3_prometheus_rotate', array( $this, 'rotate_prometheus' ) );
+		$hooks->add_action( 'admin_post_sakura_s3_alerts_save', Boundary::admin_post( 's3/admin/post-alerts-save', array( $this, 'save_alerts' ) ) );
+		$hooks->add_action( 'admin_post_sakura_s3_alerts_test', Boundary::admin_post( 's3/admin/post-alerts-test', array( $this, 'test_alert' ) ) );
+		$hooks->add_action( 'admin_post_sakura_s3_prometheus_rotate', Boundary::admin_post( 's3/admin/post-prometheus-rotate', array( $this, 'rotate_prometheus' ) ) );
 		$hooks->add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 	}
 

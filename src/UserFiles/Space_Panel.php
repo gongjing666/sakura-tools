@@ -16,6 +16,7 @@ namespace Nboke\UserFiles;
 use Nboke\UserFiles\Services\Space_Rules;
 use Nboke\UserFiles\Services\Space_Store;
 use Nboke\UserFiles\Services\Zibll_Bridge;
+use Sakura\ImageOptimizer\Support\Boundary;
 
 /**
  * Server side rendering + asset loading for the front end panel.
@@ -36,7 +37,7 @@ final class Space_Panel {
 		// Priority 5 runs before the theme prints late assets for AJAX tab loads.
 		add_filter( self::FILTER, array( __CLASS__, 'enqueue_late' ), 5, 2 );
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'enqueue' ) );
-		add_action( 'rest_api_init', array( __CLASS__, 'register_rest' ) );
+		add_action( 'rest_api_init', Boundary::rest_registration( 'user-files/rest/register-space-routes', array( __CLASS__, 'register_rest' ) ) );
 		add_action( 'payment_order_success', array( __CLASS__, 'on_payment_success' ), 12, 1 );
 
 		// Ledger hooks (refund + minute cron) live in Space_Store.

@@ -10,6 +10,7 @@ declare( strict_types=1 );
 namespace Sakura\ImageOptimizer\S3;
 
 use Sakura\ImageOptimizer\Contracts\Module;
+use Sakura\ImageOptimizer\Support\Boundary;
 use Sakura\ImageOptimizer\Support\Hook_Loader;
 use Sakura\ImageOptimizer\Support\Profiler;
 
@@ -48,7 +49,7 @@ final class Delete_Worker implements Module {
 		$hooks->add_filter( 'cron_schedules', array( __CLASS__, 'add_schedule' ) );
 		$hooks->add_action( 'init', array( $this, 'ensure_scheduled' ) );
 		$hooks->add_action( 'admin_init', array( $this, 'ensure_scheduled' ) );
-		$hooks->add_action( self::HOOK, array( $this, 'run' ) );
+		$hooks->add_action( self::HOOK, Boundary::cron( 's3/cron/delete-tick', array( $this, 'run' ) ) );
 	}
 
 	/**
@@ -102,6 +103,15 @@ final class Delete_Worker implements Module {
 
 	/** Process due deletions within the existing time and batch bounds. */
 	public function run( $max_seconds = self::MAX_SECONDS ): void {
+		Boundary::worker(
+			's3/worker/delete-tick',
+			fn() => $this->run_worker( $max_seconds ),
+			null
+		);
+	}
+
+	/** Delete tick body; failures escape to run(). */
+	private function run_worker( $max_seconds = self::MAX_SECONDS ): void {
 		// Cron invokes this hook with the event's (empty) argument list; never
 		// let an empty string turn the time budget into a TypeError.
 		if ( ! is_numeric( $max_seconds ) ) {

@@ -9,6 +9,7 @@ namespace Sakura\ImageOptimizer\Modules;
 
 use Sakura\ImageOptimizer\Contracts\Module;
 use Sakura\ImageOptimizer\Oss\Html_Filter;
+use Sakura\ImageOptimizer\Support\Boundary;
 use Sakura\ImageOptimizer\Support\Hook_Loader;
 use Sakura\ImageOptimizer\Thumbnail\Admin_Thumbnails;
 use Sakura\ImageOptimizer\Thumbnail\Context;
@@ -42,8 +43,8 @@ class Thumbnail_Optimizer_Module implements Module {
 
 		// Kept for the HTML rollback engine and backward compatibility.
 		$hooks->add_action( 'template_redirect', array( $this, 'start_scoped_buffer' ), 0 );
-		$hooks->add_action( 'wp_ajax_ajax_widget_ui', array( $this, 'start_sidebar_ajax_buffer' ), 0 );
-		$hooks->add_action( 'wp_ajax_nopriv_ajax_widget_ui', array( $this, 'start_sidebar_ajax_buffer' ), 0 );
+		$hooks->add_action( 'wp_ajax_ajax_widget_ui', Boundary::ajax( 'image/ajax/sidebar-widget-buffer', array( $this, 'start_sidebar_ajax_buffer' ) ), 0 );
+		$hooks->add_action( 'wp_ajax_nopriv_ajax_widget_ui', Boundary::ajax( 'image/ajax/sidebar-widget-buffer', array( $this, 'start_sidebar_ajax_buffer' ) ), 0 );
 
 		$hooks->add_action( 'admin_init', array( $this, 'migrate_legacy_options' ) );
 		$hooks->add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_assets' ) );
@@ -326,7 +327,7 @@ class Thumbnail_Optimizer_Module implements Module {
 		$payload = \Sakura\ImageOptimizer\Admin\App_Manifest::payload( 'image-thumb' );
 
 		if ( null === $payload ) {
-			return;
+			throw new \RuntimeException( 'The image-thumb route returned no payload.' );
 		}
 
 		require SAKURA_TOOLS_INC . 'views/settings-island.php';

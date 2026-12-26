@@ -17,6 +17,7 @@ use Nboke\UserFiles\Repositories\Folders;
 use Nboke\UserFiles\Repositories\Requests;
 use Nboke\UserFiles\Schema;
 use Nboke\UserFiles\Support\Time;
+use Sakura\ImageOptimizer\Support\Boundary;
 use Sakura\ImageOptimizer\Support\Text;
 use WP_Error;
 
@@ -371,6 +372,20 @@ final class Executor {
 	 * @return int Processed item count.
 	 */
 	public function tick( int $budget = 40 ): int {
+		return (int) Boundary::worker(
+			'user-files/worker/executor-tick',
+			fn() => $this->tick_worker( $budget ),
+			0
+		);
+	}
+
+	/**
+	 * Tick body; failures escape to tick().
+	 *
+	 * @param int $budget Maximum items to touch in this request.
+	 * @return int Processed item count.
+	 */
+	private function tick_worker( int $budget = 40 ): int {
 		// Settle deletions interrupted mid-way before claiming new work: the
 		// file may already be gone while the charge is still on the ledger.
 		$this->recover_deleting();

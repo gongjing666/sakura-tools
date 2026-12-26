@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Sakura\ImageOptimizer\Zibll\Lottery\Rest;
 
 use Sakura\ImageOptimizer\Admin\App_Manifest;
+use Sakura\ImageOptimizer\Support\Rest_Route;
 use Sakura\ImageOptimizer\Zibll\Lottery\Admin\Environment_Payload;
 use Sakura\ImageOptimizer\Zibll\Lottery\Admin\Environment_Service;
 use WP_Error;
@@ -32,7 +33,7 @@ final class Environment_Controller {
 	 * @return void
 	 */
 	public static function register(): void {
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/zibll/lottery/health',
 			array(
@@ -41,7 +42,7 @@ final class Environment_Controller {
 				'permission_callback' => array( __CLASS__, 'can_manage' ),
 			)
 		);
-		register_rest_route(
+		Rest_Route::register(
 			self::NS,
 			'/zibll/lottery/repair',
 			array(

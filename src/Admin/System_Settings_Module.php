@@ -8,6 +8,7 @@
 namespace Sakura\ImageOptimizer\Admin;
 
 use Sakura\ImageOptimizer\Contracts\Module;
+use Sakura\ImageOptimizer\Support\Error_Logger;
 use Sakura\ImageOptimizer\Support\Hook_Loader;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -51,13 +52,64 @@ class System_Settings_Module implements Module {
 			return;
 		}
 
-		$payload = App_Manifest::payload( 'system-settings' );
+		try {
+			$payload = App_Manifest::payload( 'system-settings' );
+		} catch ( \Throwable $error ) {
+			$this->render_failure( $error );
 
-		if ( null === $payload ) {
 			return;
 		}
 
-		require SAKURA_TOOLS_INC . 'views/system-settings.php';
+		if ( null === $payload ) {
+			$this->render_failure( new \RuntimeException( 'The system-settings route returned no payload.' ) );
+
+			return;
+		}
+
+		try {
+			require SAKURA_TOOLS_INC . 'views/system-settings.php';
+		} catch ( \Throwable $error ) {
+			/*
+			 * The view prints the bootstrap, manifest, page head and skeleton.
+			 * A failure in that second half must use the same searchable
+			 * reference as a payload-builder failure instead of ending as an
+			 * unlabelled PHP fatal.
+			 */
+			$this->render_failure( $error );
+		}
+	}
+
+	/**
+	 * Log a first-paint failure with a reference the operator can quote.
+	 *
+	 * @param \Throwable $error Failure.
+	 * @return void
+	 */
+	private function render_failure( \Throwable $error ): void {
+		$reference = Error_Logger::exception(
+			'system-settings/render',
+			$error,
+			array(
+				'page'   => 'system-settings',
+				'route'  => 'admin.php?page=sakura-tools',
+				'method' => 'GET',
+				'user'   => get_current_user_id(),
+			)
+		);
+
+		if ( function_exists( 'wp_die' ) ) {
+			wp_die(
+				esc_html(
+					sprintf(
+						/* translators: %s: searchable error reference. */
+						__( '环境概览加载失败，请查看站点错误日志。错误编号：%s', 'sakura-imgopt' ),
+						$reference
+					)
+				),
+				esc_html__( '环境概览加载失败', 'sakura-imgopt' ),
+				array( 'response' => 500 )
+			);
+		}
 	}
 
 	/**

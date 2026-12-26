@@ -10,6 +10,7 @@ declare( strict_types=1 );
 namespace Sakura\ImageOptimizer\Admin\Rest;
 
 use Sakura\ImageOptimizer\Admin\App_Manifest;
+use Sakura\ImageOptimizer\Support\Error_Logger;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -65,7 +66,35 @@ final class Page_Controller {
 	 */
 	public static function read( WP_REST_Request $request ) {
 		$page    = sanitize_key( (string) $request->get_param( 'page' ) );
-		$payload = App_Manifest::payload( $page );
+
+		try {
+			$payload = App_Manifest::payload( $page );
+		} catch ( \Throwable $error ) {
+			$reference = Error_Logger::exception(
+				'admin-page/rest-read',
+				$error,
+				array(
+					'page'   => $page,
+					'route'  => self::NS . '/pages/' . $page,
+					'method' => 'GET',
+					'user'   => get_current_user_id(),
+				)
+			);
+
+			return new WP_Error(
+				'sakura_page_read_failed',
+				sprintf(
+					/* translators: 1: page id, 2: searchable error reference. */
+					__( '后台页面 %1$s 读取失败，请查看站点错误日志。错误编号：%2$s', 'sakura-imgopt' ),
+					$page,
+					$reference
+				),
+				array(
+					'status'    => 500,
+					'reference' => $reference,
+				)
+			);
+		}
 
 		if ( null === $payload ) {
 			return new WP_Error(

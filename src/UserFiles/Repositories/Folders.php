@@ -10,6 +10,7 @@ declare( strict_types=1 );
 namespace Nboke\UserFiles\Repositories;
 
 use Nboke\UserFiles\Support\Db_Transaction;
+use Sakura\ImageOptimizer\Support\Error_Logger;
 
 use Nboke\UserFiles\Schema;
 use Nboke\UserFiles\Services\Folder_Counters;
@@ -1059,10 +1060,35 @@ final class Folders {
 				continue;
 			}
 
-			// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- Debug-only diagnostic, gated by WP_DEBUG.
-			if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) { error_log( 'sufm folder write failed: ' . $message ); }
+			/*
+			 * The transaction has already been rolled back and the caller gets a
+			 * stable 409, so this is a contained failure rather than a request
+			 * error. Keep one warning with the original throwable; the retry
+			 * loop above deliberately does not log every attempt.
+			 */
+			$reference = Error_Logger::recovered(
+				'user-files/repository/folder-transaction',
+				$e,
+				array(
+					'owner_id'           => $owner_id,
+					'attempt'            => $attempt,
+					'retryable'          => $retryable,
+					'transaction_started' => $started,
+				)
+			);
 
-			return new WP_Error( 'sufm_folder_conflict', __( '目录状态已变化或写入失败，本次整理未提交，请刷新后重试。', 'sakura-imgopt' ), array( 'status' => 409 ) );
+			return new WP_Error(
+				'sufm_folder_conflict',
+				sprintf(
+					/* translators: %s: searchable error reference. */
+					__( '目录状态已变化或写入失败，本次整理未提交，请刷新后重试。错误编号：%s', 'sakura-imgopt' ),
+					$reference
+				),
+				array(
+					'status'    => 409,
+					'reference' => $reference,
+				)
+			);
 		} finally {
 			$this->write_lock = false;
 			$this->write_owner = null;

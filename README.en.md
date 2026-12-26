@@ -98,13 +98,13 @@ This is one typical path; the modules do not have to be enabled together. The co
 
 | Metric | Value |
 | --- | --- |
-| Production PHP | 375 files / 117,435 lines (`src/` + `includes/` + three root entries) |
-| Classes and interfaces | 347 (static count under `src/`) |
+| Production PHP | 375 files / 117,968 lines (`src/` + `includes/`) |
+| Classes and interfaces | 350 (static count under `src/`) |
 | Registered hooks | 230 (`add_action` / `add_filter` static count) |
 | Custom tables | 41 |
 | Admin modules | 6 (23 tabs, 1 React bundle) |
-| Admin CSS/JS | 126 files / 46,986 lines (including `assets/ui/src/` and the committed `assets/ui/dist/`) |
-| Tests | 172 files / 33,075 lines; 1257 tests / 6,473 assertions / 5 skipped |
+| Admin CSS/JS | 127 files / 47,719 lines (including `assets/ui/src/` and the committed `assets/ui/dist/`) |
+| Tests | 179 files / 34,310 lines; 1288 tests / 6,688 assertions / 5 skipped |
 
 ```text
 sakura-tools/
@@ -222,7 +222,7 @@ composer lint:compat
 npm run build          # rebuilds the single admin-app.js into assets/ui/dist/
 ```
 
-The project uses PHPUnit 10.5, PHPStan 2.x (level 5) and WPCS 3.4.1; the PHP syntax floor is 8.2 and production is verified on 8.4. CI runs the Tests and PHPStan workflows. Current baseline: 1257 tests / 6,473 assertions / 5 skipped.
+The project uses PHPUnit 10.5, PHPStan 2.x (level 5) and WPCS 3.4.1; the PHP syntax floor is 8.2 and production is verified on 8.4. CI runs the Tests and PHPStan workflows. Current baseline: 1288 tests / 6,688 assertions / 5 skipped.
 
 ### Conventions in brief
 

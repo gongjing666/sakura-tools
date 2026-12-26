@@ -4,7 +4,7 @@ Tags: image optimization, webp, avif, imagick, media library
 Requires at least: 6.4
 Tested up to: 7.1.5
 Requires PHP: 8.2
-Stable tag: 1.33.3-beta-5
+Stable tag: 1.33.3-beta-8
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -83,16 +83,18 @@ Access Key 和 Secret 会加密后存进数据库，页面和源码都不会显�
 
 = 1.33.3 =
 
-* 调整：**后台卡片放置改由内容形态推导**——Layout::shape() / plan() 按卡片声明或字段结构判断能否占半列，Payload_Contract::replate() 在页面出口统一重算行/列/跨度；手写 span 退役。新增 readout 形态让四张系统诊断卡两两并排，composite / table / chart 恒整行。
+* 调整：**后台卡片放置改由内容形态推导**——Layout::shape() / plan() 按卡片声明或字段结构判断能否占半列，Payload_Contract::replate() 在页面出口统一重算行/列/跨度；手写 span 退役。环境概览的运行参数、图像能力、检查结果与其他扩展融合成一张整行「环境诊断」卡，重复读数只保留一处，异常检查才进入卡内列表；composite / table / chart 恒整行。
 * 调整：**字段控件统一成「标签 / 控件 / 说明」三带**——PHP Field 与 React shared/ui.jsx 同一口径，说明从标签带移到控件下方；新增 field--w-short / url / fit 宽度描述符、span.field__unit 单位约定与 card--stack 两段式卡；系统、图片、存储、文件、抽奖、队列等页的数字、下拉与地址框按内容定宽并补单位。
-* 调整：**系统设置页签改名「环境概览」**，布局设置卡并入本页收尾，页面宽度、卡片样式与间隔和四张诊断卡同屏；五个布局数字统一 width=fit 与 px 单位。
+* 调整：**系统设置页签改名「环境概览」**，布局设置卡并入本页收尾，页面宽度、卡片样式与间隔和环境诊断卡同屏；五个布局数字统一 width=fit 与 px 单位。
 * 调整：**存储页**「监控与告警」改整行、告警阈值三列；「添加存储配置」短字段 360px、地址与密钥 560px 并补服务商与密钥说明；「上传高级设置」下拉按内容宽度、数字框补单位与读屏标签。
 * 调整：**文件空间**「上传与配额策略」数字字段补 MB / 个 / % / 层 / 次 单位并收窄到 80px，「子比上传兼容」单位改用 field__unit、窄屏按角色堆叠不再横向溢出；「文件夹样式」十六进制输入按内容宽度、应用按钮与色块同高。
 * 调整：**缩略图**场景卡三列并排、尺寸表补 px / % 单位；抽奖规则、棋盘与履约，队列调度、同步忽略与子比控件沿用统一字段与间距令牌。
 * 修复：**卡片圆角默认值 18 与令牌 22 不一致**——Appearance::DEFAULTS 与行内样式判断都对齐 --g-radius-card，圆角填 18 现在会真正生效。
+* 修复：**环境概览失败链路补齐可检索日志**——布局保存读回校验并在部分写入时回滚，不再假成功；环境探针逐项隔离；bootstrap / manifest 编码失败不再输出空 JSON；React 保存、导航与错误边界保留 page/card/action、status、错误编号、原始 cause 与 stack，同时不记录 nonce、cookie 或完整请求体。
+* 调整：**日志与诊断提升为全插件契约**——新增 `15-日志与诊断.md`，统一 `Support\Error_Logger`、severity、事件命名、记录边界与敏感信息边界；新增 `recovered()` warning 通道，`sakura_tools_error_log` hook 追加 severity；业务代码不再直接 `error_log()`，`Folders.php` 改走统一入口，`S3\Log` 明确为 debug / 兼容通道。
 * 优化：后台样式继续令牌化（组件、系统、存储、文件、图片、抽奖页），移除裸 px 字号与间距；新增 --g-field-cols、--g-check-gap 等字段变量。
 * 测试 / 文档：新增 6 个后台契约测试（卡片放置不变量、外观默认值、kicker、存储卡描述符、系统布局卡、缩略图卡令牌）；03 / 02 / 10 与 README 同步。
-* 影响范围：不改表结构、option 键名、REST 路由与钩子语义；后台保持 6 模块 23 个页签（系统页签仅改名）。测试 1257 / 6473 assertions / 5 skipped。
+* 影响范围：不改表结构、option 键名、REST 路由与钩子语义；后台保持 6 模块 23 个页签（系统页签仅改名）。测试 1288 / 6688 assertions / 5 skipped。
 
 = 1.33.2 =
 

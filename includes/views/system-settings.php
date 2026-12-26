@@ -13,6 +13,7 @@
  */
 
 use Sakura\ImageOptimizer\Admin\UI;
+use Sakura\ImageOptimizer\Support\Error_Logger;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -26,8 +27,35 @@ if ( ! current_user_can( 'manage_options' ) ) {
  * The bootstrap lives outside the mount node: React takes over the children of
  * .sakura-admin, so anything inside it would be replaced on hydration.
  */
+$bootstrap = wp_json_encode( $payload, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+
+if ( false === $bootstrap ) {
+	$reference = Error_Logger::exception(
+		'system-settings/bootstrap-encode',
+		new RuntimeException( json_last_error_msg() ),
+		array(
+			'page'    => 'system-settings',
+			'script'  => 'sakura-system-bootstrap',
+			'keys'    => array_keys( $payload ),
+			'version' => isset( $payload['version'] ) ? (string) $payload['version'] : '',
+		)
+	);
+
+	wp_die(
+		esc_html(
+			sprintf(
+				/* translators: %s: searchable error reference. */
+				__( '环境概览数据编码失败，请查看站点错误日志。错误编号：%s', 'sakura-imgopt' ),
+				$reference
+			)
+		),
+		esc_html__( '环境概览加载失败', 'sakura-imgopt' ),
+		array( 'response' => 500 )
+	);
+}
+
 echo '<script type="application/json" id="sakura-system-bootstrap">';
-echo wp_json_encode( $payload, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Encoded with JSON_HEX_TAG.
+echo $bootstrap; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Encoded with JSON_HEX_TAG and verified non-false above.
 echo '</script>';
 
 /*

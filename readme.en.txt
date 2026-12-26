@@ -93,9 +93,11 @@ The plugin's screens are in Chinese at present. An English localisation is not s
 * Changed: **File space** — policy numbers gain MB / count / % / depth / request units and shrink to 80px; the Zibll table uses field__unit and stacks per role on narrow screens instead of overflowing; the appearance hex input sizes to content and the apply button matches the swatch height.
 * Changed: **Thumbnails** — the scenes card runs three columns and the size table declares px / % units; Lottery rules, board and fulfilment, queue dispatch, sync ignore and Zibll controls reuse the same fields and spacing tokens.
 * Fixed: **the card-radius default (18) disagreed with the token (22)** — Appearance::DEFAULTS and the inline-style check now follow --g-radius-card, so a radius of 18 actually takes effect.
+* Fixed: **the Environment Overview failure chain now leaves searchable diagnostics** — layout saves are read back and rolled back on partial writes instead of reporting false success; environment probes fail independently; bootstrap / manifest encoding failures no longer print empty JSON; React save, navigation and error boundaries retain page/card/action, status, reference, original cause and stack without logging nonces, cookies or complete request bodies.
+* Changed: **logging and diagnostics are now one plugin-wide contract** — added `15-日志与诊断.md`, unifying `Support\Error_Logger`, severity, event naming, logging boundaries and sensitive-data rules; added the `recovered()` warning channel and a severity argument on `sakura_tools_error_log`; business code no longer calls `error_log()` directly, `Folders.php` uses the shared entry point, and `S3\Log` is explicitly a debug / compatibility channel.
 * Polish: more admin CSS is tokenised (components, System, Storage, Files, Image, Lottery); added --g-field-cols and --g-check-gap field variables.
 * Tests / docs: six new admin contract tests (placement invariants, appearance defaults, kickers, storage card descriptors, system layout card, thumbnail card tokens); 03 / 02 / 10 and the READMEs updated.
-* Scope: no table, option-key, REST-route or hook-semantics changes; still 6 modules and 23 admin tabs (the System tab is renamed only). Tests: 1257 / 6473 assertions / 5 skipped.
+* Scope: no table, option-key, REST-route or hook-semantics changes; still 6 modules and 23 admin tabs (the System tab is renamed only). Tests: 1288 / 6688 assertions / 5 skipped.
 
 = 1.33.2 =
 

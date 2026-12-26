@@ -24,36 +24,115 @@
 	max-width: 100%;
 	margin-inline-start: 8px;
 	color: var(--g-muted);
-	font-size: 12px;
+	font-size: var(--g-fs-meta);
 	line-height: 1.5;
 	overflow-wrap: anywhere;
 	vertical-align: baseline;
-}
-
-/* 状态列只有一颗胶囊时它自己就是行首，不要再缩进。 */
-.sakura-admin[data-sakura-page="system-settings"] .table--checks td:nth-child(2) .badge {
-	margin-inline-start: 0;
 }
 
 .sakura-admin[data-sakura-page="system-settings"] .table td:first-child {
 	width: 30%;
 }
 
-.sakura-admin[data-sakura-page="system-settings"] .system-check-note {
-	color: var(--g-muted);
-	font-size: 12.5px;
-	line-height: 1.55;
+/*
+ * Four former cards now share one surface. The card keeps a single visible
+ * border; groups are separated by spacing and one soft rule, never by nested
+ * panels (03 §4). The left column carries the long runtime table; the right
+ * column stacks image capabilities, actionable checks and the remaining
+ * extensions so the two columns finish at a similar height.
+ */
+.sakura-admin[data-sakura-page="system-settings"] .system-env {
+	display: grid;
+	grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+	gap: var(--g-space-5);
 }
 
-/* 窄屏专用：说明并进值的行内副本，桌面宽度下由第 4 列负责显示。 */
-.sakura-admin[data-sakura-page="system-settings"] .system-check-note--inline {
-	display: none;
+.sakura-admin[data-sakura-page="system-settings"] .system-env__column {
+	display: flex;
+	flex-direction: column;
+	gap: var(--g-space-5);
+	min-width: 0;
+}
+
+.sakura-admin[data-sakura-page="system-settings"] .system-env__group {
+	min-width: 0;
+}
+
+.sakura-admin[data-sakura-page="system-settings"] .system-env__group + .system-env__group {
+	padding-top: var(--g-space-5);
+	border-top: 1px solid var(--g-line-soft);
+}
+
+.sakura-admin[data-sakura-page="system-settings"] .system-env__title {
+	margin: 0;
+	color: var(--g-ink);
+	font-size: var(--g-fs-h3);
+	font-weight: 650;
+	line-height: var(--g-lh-tight);
+}
+
+.sakura-admin[data-sakura-page="system-settings"] .system-env__desc {
+	margin: var(--g-space-1) 0 var(--g-space-3);
+	color: var(--g-muted);
+	font-size: var(--g-fs-meta);
+	line-height: var(--g-lh-body);
+}
+
+.sakura-admin[data-sakura-page="system-settings"] .system-env__empty {
+	margin: 0;
+	color: var(--g-ink-soft);
+	font-size: var(--g-fs-small);
+	line-height: var(--g-lh-body);
+}
+
+.sakura-admin[data-sakura-page="system-settings"] .system-issues {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.sakura-admin[data-sakura-page="system-settings"] .system-issues__item {
+	padding: var(--g-space-2) 0;
+	border-top: 1px solid var(--g-line-soft);
+}
+
+.sakura-admin[data-sakura-page="system-settings"] .system-issues__item:first-child {
+	padding-top: 0;
+	border-top: 0;
+}
+
+.sakura-admin[data-sakura-page="system-settings"] .system-issues__head {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: var(--g-check-gap);
+}
+
+.sakura-admin[data-sakura-page="system-settings"] .system-issues__head .badge {
+	flex: 0 0 auto;
+}
+
+.sakura-admin[data-sakura-page="system-settings"] .system-issues__note {
+	margin: var(--g-space-1) 0 0;
+	color: var(--g-muted);
+	font-size: var(--g-fs-meta);
+	line-height: var(--g-lh-body);
+}
+
+.sakura-admin[data-sakura-page="system-settings"] .system-env__notes {
+	grid-column: 1 / -1;
+	padding-top: var(--g-space-3);
+	border-top: 1px solid var(--g-line-soft);
+}
+
+.sakura-admin[data-sakura-page="system-settings"] .system-env__notes .system-note + .system-note {
+	margin-top: var(--g-space-1);
 }
 
 .sakura-admin[data-sakura-page="system-settings"] .system-ext-grid {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 8px;
+	gap: var(--g-check-gap);
 }
 
 .sakura-admin[data-sakura-page="system-settings"] .progress {
@@ -148,6 +227,30 @@
 }
 
 @media (max-width: 782px) {
+	.sakura-admin[data-sakura-page="system-settings"] .system-env {
+		display: flex;
+		flex-direction: column;
+		gap: var(--g-space-5);
+	}
+
+	/*
+	 * The desktop columns only exist for balance. Removing their boxes lets the
+	 * four groups become direct flex items, so narrow screens read in the
+	 * natural order: runtime → image → checks → extensions.
+	 */
+	.sakura-admin[data-sakura-page="system-settings"] .system-env__column {
+		display: contents;
+	}
+
+	.sakura-admin[data-sakura-page="system-settings"] .system-env__group + .system-env__group {
+		padding-top: 0;
+		border-top: 0;
+	}
+
+	.sakura-admin[data-sakura-page="system-settings"] .system-env__notes {
+		grid-column: auto;
+	}
+
 	.sakura-admin[data-sakura-page="system-settings"] .table td:first-child {
 		width: auto;
 	}
@@ -226,77 +329,5 @@
 		display: inline;
 		margin-top: 0;
 		margin-inline-start: 0;
-	}
-
-	.sakura-admin[data-sakura-page="system-settings"] .table--checks,
-	.sakura-admin[data-sakura-page="system-settings"] .table--checks tbody {
-		display: block;
-	}
-
-	.sakura-admin[data-sakura-page="system-settings"] .table--checks thead {
-		display: none;
-	}
-
-	.sakura-admin[data-sakura-page="system-settings"] .table--checks tr {
-		display: grid;
-		grid-template-columns: 92px minmax(0, 1fr) auto;
-		align-items: baseline;
-		column-gap: 10px;
-		padding: 9px 0;
-		border-top: 1px solid var(--g-line-soft);
-	}
-
-	.sakura-admin[data-sakura-page="system-settings"] .table--checks tbody tr:first-child {
-		padding-top: 2px;
-		border-top: 0;
-	}
-
-	.sakura-admin[data-sakura-page="system-settings"] .table--checks td {
-		display: block;
-		padding: 0;
-		border: 0;
-		text-align: left;
-	}
-
-	.sakura-admin[data-sakura-page="system-settings"] .table--checks td::before {
-		display: none;
-	}
-
-	.sakura-admin[data-sakura-page="system-settings"] .table--checks td:first-child {
-		grid-column: 1;
-		grid-row: 1;
-		color: var(--g-muted);
-		font-size: 12.5px;
-	}
-
-	/* 值在前、说明紧跟其后并用中点分隔（窄屏把第 4 列藏起来，正文里那份
-	 * inline 副本显形），徽章贴在第 1 行的行尾。用 grid 而不是 flex：
-	 * flex 换行会把整格推到下一行，值就离开了 92px 的标签列。 */
-	.sakura-admin[data-sakura-page="system-settings"] .table--checks td:nth-child(3) {
-		grid-column: 2;
-		grid-row: 1;
-		min-width: 0;
-	}
-
-	.sakura-admin[data-sakura-page="system-settings"] .table--checks td:nth-child(4) {
-		display: none;
-	}
-
-	.sakura-admin[data-sakura-page="system-settings"] .table--checks .system-check-note--inline {
-		display: inline;
-		color: var(--g-muted);
-		font-size: 12.5px;
-	}
-
-	.sakura-admin[data-sakura-page="system-settings"] .table--checks .system-check-note--inline::before {
-		content: "·";
-		margin-inline: 5px;
-		color: var(--g-faint);
-	}
-
-	.sakura-admin[data-sakura-page="system-settings"] .table--checks td:nth-child(2) {
-		grid-column: 3;
-		grid-row: 1;
-		justify-self: end;
 	}
 }

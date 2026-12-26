@@ -427,7 +427,11 @@ export function Card( { card, titleProps, titleRef, actions, children, className
 				   with the title. */ }
 				{ actions ? <div className="card__actions">{ actions }</div> : null }
 			</header>
-			<div className="card__body"><ErrorBoundary>{ children }</ErrorBoundary></div>
+			<div className="card__body">
+				<ErrorBoundary scope={ `card:${ card.id || 'unknown' }` } resetKey={ card.id || '' }>
+					{ children }
+				</ErrorBoundary>
+			</div>
 		</section>
 	);
 }

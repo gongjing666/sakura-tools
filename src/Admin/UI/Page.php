@@ -13,6 +13,7 @@ use Sakura\ImageOptimizer\Admin\App_Manifest;
 use Sakura\ImageOptimizer\Admin\Appearance;
 use Sakura\ImageOptimizer\Admin\Layout;
 use Sakura\ImageOptimizer\Admin\Shell;
+use Sakura\ImageOptimizer\Support\Error_Logger;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -51,9 +52,27 @@ final class Page {
 		 * so the shell can read it before the content root is taken over.
 		 */
 		if ( '' !== $id && App_Manifest::enabled() ) {
-			echo '<script type="application/json" id="sakura-app-manifest">';
-			echo wp_json_encode( App_Manifest::manifest(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Encoded with JSON_HEX_TAG.
-			echo '</script>';
+			$manifest = wp_json_encode( App_Manifest::manifest(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+
+			if ( false === $manifest ) {
+				/*
+				 * Skip the script instead of printing an empty JSON node. The
+				 * page can still render through its own bootstrap, while the
+				 * exact encoding failure stays searchable in the PHP log.
+				 */
+				Error_Logger::exception(
+					'admin-page/manifest-encode',
+					new \RuntimeException( json_last_error_msg() ),
+					array(
+						'page'   => $id,
+						'script' => 'sakura-app-manifest',
+					)
+				);
+			} else {
+				echo '<script type="application/json" id="sakura-app-manifest">';
+				echo $manifest; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Encoded with JSON_HEX_TAG and verified non-false above.
+				echo '</script>';
+			}
 		}
 
 		$style = Appearance::inline_style();
@@ -635,11 +654,8 @@ final class Page {
 			'policy'     => 320,
 			'access'     => 220,
 			'history'    => 520,
-			'runtime'    => 320,
-			'engine'     => 320,
-			'checks'     => 320,
-			'extensions' => 320,
-			'layout'     => 380,
+			'environment' => 760,
+			'layout'      => 380,
 			'queue'      => 760,
 			'target'     => 300,
 			'scan'       => 560,

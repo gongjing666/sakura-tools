@@ -39,52 +39,16 @@ final class System_Payload {
 			wp_raise_memory_limit( 'admin' );
 		}
 
-		$page     = 'system-settings';
-		$report   = Environment_Report::collect();
-		$php      = $report['php'];
-		$wordpress = $report['wordpress'];
-		$engine   = $report['engine'];
-		$checks   = $report['checks'];
-		$summary  = $report['summary'];
-
-		$check_map = array();
-		foreach ( $checks as $check ) {
-			$check_map[ (string) $check['key'] ] = (string) $check['state'];
-		}
-
-		$labels = array(
-			'ok'   => __( '通过', 'sakura-imgopt' ),
-			'warn' => __( '建议', 'sakura-imgopt' ),
-			'fail' => __( '需要处理', 'sakura-imgopt' ),
-		);
-
-		$tones = array(
-			'ok'   => 'ok',
-			'warn' => 'warn',
-			'fail' => 'bad',
-		);
-
-		$tone_for = static function ( string $key ) use ( $check_map, $tones ): string {
-			$state = $check_map[ $key ] ?? 'warn';
-
-			return $tones[ $state ] ?? 'warn';
-		};
-
-		$label_for = static function ( string $key ) use ( $check_map, $labels ): string {
-			$state = $check_map[ $key ] ?? 'warn';
-
-			return $labels[ $state ] ?? $state;
-		};
+		$page    = 'system-settings';
+		$report  = Environment_Report::collect();
+		$php     = $report['php'];
+		$checks  = $report['checks'];
+		$summary = $report['summary'];
 
 		$total = count( $checks );
 		$score = (int) round(
 			( ( (int) $summary['pass'] + (int) $summary['warn'] * 0.5 ) / max( 1, $total ) ) * 100
 		);
-
-		$memory_bytes = (int) $php['memory_limit_bytes'];
-		$upload_bytes = (int) ( $php['upload_limit_bytes'] ?? 0 );
-		$memory_warn  = $memory_bytes >= 0 && $memory_bytes < 256 * 1024 * 1024;
-		$upload_warn  = $upload_bytes >= 0 && $upload_bytes < 32 * 1024 * 1024;
 
 		$layout = self::layout_section( $page );
 
@@ -140,68 +104,8 @@ final class System_Payload {
 			),
 			'cards'   => self::ordered(
 				array(
-					'runtime'    => array(
-						'id'          => 'runtime',
-						'shape'       => 'readout',
-						'kicker'      => 'Runtime',
-						'title'       => __( '服务器运行环境', 'sakura-imgopt' ),
-						'description' => __( 'PHP、Web 服务与 WordPress 的当前读数。', 'sakura-imgopt' ),
-						'placement'   => self::placement( $page, 'runtime' ),
-						'columns'     => array( __( '项目', 'sakura-imgopt' ), __( '当前值', 'sakura-imgopt' ) ),
-						'rows'        => self::runtime_rows( $php, $wordpress, $tone_for, $memory_warn, $upload_warn ),
-						'note'        => '',
-					),
-					'engine'     => array(
-						'id'          => 'engine',
-						'shape'       => 'readout',
-						'kicker'      => 'Image engine',
-						'title'       => __( '图像引擎', 'sakura-imgopt' ),
-						'description' => __( 'WordPress 当前可用的图像处理能力；Imagick 优先，GD 作为回退。', 'sakura-imgopt' ),
-						'placement'   => self::placement( $page, 'engine' ),
-						'columns'     => array( __( '项目', 'sakura-imgopt' ), __( '状态', 'sakura-imgopt' ) ),
-						'rows'        => self::engine_rows( $report, $engine, $label_for, $tone_for ),
-						'note'        => __( '支持格式来自当前图像编辑器；缺失 WebP / AVIF 时仍可处理常见格式，但无法输出对应格式。', 'sakura-imgopt' ),
-					),
-					'checks'     => array(
-						'id'          => 'checks',
-						'shape'       => 'readout',
-						'kicker'      => 'Checks',
-						'title'       => __( '环境检查', 'sakura-imgopt' ),
-						'description' => sprintf(
-							/* translators: 1: passed checks, 2: total checks. */
-							__( '按插件的实际依赖逐项核对：%1$d / %2$d 项通过。', 'sakura-imgopt' ),
-							(int) $summary['pass'],
-							$total
-						),
-						'placement'   => self::placement( $page, 'checks' ),
-						'columns'     => array(
-							__( '检查项', 'sakura-imgopt' ),
-							__( '状态', 'sakura-imgopt' ),
-							__( '当前值', 'sakura-imgopt' ),
-							__( '说明', 'sakura-imgopt' ),
-						),
-						'rows'        => self::check_rows( $checks, $labels, $tones ),
-						'note'        => '',
-					),
-					'extensions' => array(
-						'id'          => 'extensions',
-						'shape'       => 'readout',
-						'kicker'      => 'Extensions',
-						'title'       => __( 'PHP 扩展', 'sakura-imgopt' ),
-						'description' => __( '按加载状态标记；S3 上传依赖 cURL 与 OpenSSL。', 'sakura-imgopt' ),
-						'placement'   => self::placement( $page, 'extensions' ),
-						'items'       => array_map(
-							static function ( array $extension ): array {
-								return array(
-									'name'   => (string) $extension['name'],
-									'loaded' => (bool) $extension['loaded'],
-								);
-							},
-							(array) $report['extensions']
-						),
-						'note'        => __( '按当前 PHP 请求实际加载的扩展标记；已编译为共享模块但未在 php.ini 启用的扩展也会显示为未加载。图片处理依赖 Imagick 或 GD。', 'sakura-imgopt' ),
-					),
-					'layout'     => $layout,
+					'environment' => self::environment_card( $page, $report ),
+					'layout'      => $layout,
 				),
 				self::card_ids()
 			),
@@ -306,7 +210,90 @@ final class System_Payload {
 	 * @return array<int, string>
 	 */
 	public static function card_ids(): array {
-		return array( 'runtime', 'engine', 'checks', 'extensions', 'layout' );
+		return array( 'environment', 'layout' );
+	}
+
+	/**
+	 * One read-only card for the whole environment diagnosis.
+	 *
+	 * Runtime values, image capabilities and extension states each appear once.
+	 * The check list is deliberately reduced to actionable rows: a passing row
+	 * only repeated a value that its owning group already shows, while the KPI
+	 * band above the card still reports the complete pass / warn / fail totals.
+	 *
+	 * @param string               $page   Page id.
+	 * @param array<string, mixed> $report Full environment report.
+	 * @return array<string, mixed>
+	 */
+	private static function environment_card( string $page, array $report ): array {
+		$php       = (array) $report['php'];
+		$wordpress = (array) $report['wordpress'];
+		$engine    = (array) $report['engine'];
+		$checks    = (array) $report['checks'];
+		$total     = count( $checks );
+		$labels    = array(
+			'ok'   => __( '通过', 'sakura-imgopt' ),
+			'warn' => __( '建议', 'sakura-imgopt' ),
+			'fail' => __( '需要处理', 'sakura-imgopt' ),
+		);
+		$tones     = array(
+			'ok'   => 'ok',
+			'warn' => 'warn',
+			'fail' => 'bad',
+		);
+
+		$issues = array_values(
+			array_filter(
+				$checks,
+				static fn( array $check ): bool => 'ok' !== (string) $check['state']
+			)
+		);
+
+		return array(
+			'id'          => 'environment',
+			'shape'       => 'composite',
+			'kicker'      => 'Environment',
+			'title'       => __( '环境诊断', 'sakura-imgopt' ),
+			'description' => __( '服务器参数、图像能力与插件依赖合并核对；同一项只显示一次。', 'sakura-imgopt' ),
+			'placement'   => self::placement( $page, 'environment' ),
+			'groups'      => array(
+				'runtime'    => array(
+					'id'          => 'runtime',
+					'title'       => __( '运行参数', 'sakura-imgopt' ),
+					'description' => __( 'PHP、Web 服务与 WordPress 的当前读数。', 'sakura-imgopt' ),
+					'columns'     => array( __( '项目', 'sakura-imgopt' ), __( '当前值', 'sakura-imgopt' ) ),
+					'rows'        => self::runtime_rows( $php, $wordpress ),
+				),
+				'image'      => array(
+					'id'          => 'image',
+					'title'       => __( '图像能力', 'sakura-imgopt' ),
+					'description' => self::engine_description( $engine ),
+					'columns'     => array( __( '项目', 'sakura-imgopt' ), __( '状态', 'sakura-imgopt' ) ),
+					'rows'        => self::engine_rows( $engine ),
+				),
+				'checks'     => array(
+					'id'          => 'checks',
+					'title'       => __( '检查结果', 'sakura-imgopt' ),
+					'description' => __( '只列需要优化或处理的项目；已通过项不重复显示。', 'sakura-imgopt' ),
+					'rows'        => self::issue_rows( $issues, $labels, $tones ),
+					'empty'       => sprintf(
+						/* translators: %d: total number of checks. */
+						__( '全部 %d 项检查均已通过，当前无需处理。', 'sakura-imgopt' ),
+						$total
+					),
+				),
+				'extensions' => array(
+					'id'          => 'extensions',
+					'title'       => __( '其他扩展', 'sakura-imgopt' ),
+					'description' => __( '图像扩展已在「图像能力」中显示；S3 上传依赖 cURL 与 OpenSSL。', 'sakura-imgopt' ),
+					'items'       => self::extension_items( (array) $report['extensions'] ),
+				),
+			),
+			'notes'       => array(
+				__( '检查结果只列异常项；完整通过数见页头环境评分。', 'sakura-imgopt' ),
+				__( '扩展按当前 PHP 请求实际加载状态标记；已编译但未在 php.ini 启用的扩展也会显示为未加载。', 'sakura-imgopt' ),
+			),
+		);
 	}
 
 	/**
@@ -475,85 +462,66 @@ final class System_Payload {
 	/**
 	 * Runtime rows.
 	 *
-	 * @param array<string, mixed> $php         PHP report.
-	 * @param array<string, mixed> $wordpress   WordPress report.
-	 * @param callable             $tone_for    State tone resolver.
-	 * @param bool                 $memory_warn Whether memory deserves a hint.
-	 * @param bool                 $upload_warn Whether the upload limit deserves a hint.
+	 * @param array<string, mixed> $php       PHP report.
+	 * @param array<string, mixed> $wordpress WordPress report.
 	 * @return array<int, array<string, mixed>>
 	 */
-	private static function runtime_rows( array $php, array $wordpress, callable $tone_for, bool $memory_warn, bool $upload_warn ): array {
+	private static function runtime_rows( array $php, array $wordpress ): array {
 		$rows = array(
 			array(
-				'label'  => __( 'PHP 版本', 'sakura-imgopt' ),
-				'value'  => (string) $php['version'],
-				'muted'  => '',
-				'badges' => array(
-					array(
-						version_compare( (string) $php['version'], '8.2', '>=' ) ? __( '满足 8.2+', 'sakura-imgopt' ) : __( '低于 8.2', 'sakura-imgopt' ),
-						$tone_for( 'php' ),
-					),
-				),
+				'label' => __( 'PHP 版本', 'sakura-imgopt' ),
+				'value' => (string) $php['version'],
+				'muted' => '',
 			),
 			array(
-				'label'  => __( '运行方式', 'sakura-imgopt' ),
-				'value'  => (string) $php['sapi_label'],
-				'muted'  => (string) $php['sapi'],
-				'badges' => array(),
+				'label' => __( '运行方式', 'sakura-imgopt' ),
+				'value' => (string) $php['sapi_label'],
+				'muted' => (string) $php['sapi'],
 			),
 			array(
-				'label'  => __( 'Web 服务器', 'sakura-imgopt' ),
-				'value'  => '' !== (string) $php['server_software'] ? (string) $php['server_software'] : __( '未知', 'sakura-imgopt' ),
-				'muted'  => '',
-				'badges' => array(),
+				'label' => __( 'Web 服务器', 'sakura-imgopt' ),
+				'value' => '' !== (string) $php['server_software'] ? (string) $php['server_software'] : __( '未知', 'sakura-imgopt' ),
+				'muted' => '',
 			),
 			array(
-				'label'  => __( '内存上限', 'sakura-imgopt' ),
-				'value'  => self::limit( (string) $php['memory_limit'] ),
-				'muted'  => '',
-				'badges' => $memory_warn ? array( array( __( '建议 256M+', 'sakura-imgopt' ), 'warn' ) ) : array(),
+				'label' => __( '内存上限', 'sakura-imgopt' ),
+				'value' => self::limit( (string) $php['memory_limit'] ),
+				'muted' => '',
 			),
 			array(
-				'label'  => __( '最大执行时间', 'sakura-imgopt' ),
-				'value'  => self::seconds( (string) $php['max_execution_time'] ),
-				'muted'  => '',
-				'badges' => array(),
+				'label' => __( '最大执行时间', 'sakura-imgopt' ),
+				'value' => self::seconds( (string) $php['max_execution_time'] ),
+				'muted' => '',
 			),
 			array(
-				'label'  => __( '上传文件上限', 'sakura-imgopt' ),
-				'value'  => self::limit( (string) $php['upload_limit'] ),
-				'muted'  => '',
-				'badges' => $upload_warn ? array( array( __( '建议 32M+', 'sakura-imgopt' ), 'warn' ) ) : array(),
+				'label' => __( '上传文件上限', 'sakura-imgopt' ),
+				'value' => self::limit( (string) $php['upload_limit'] ),
+				'muted' => '',
 			),
 			array(
-				'label'  => __( 'POST 上限', 'sakura-imgopt' ),
-				'value'  => self::limit( (string) $php['post_limit'] ),
-				'muted'  => '',
-				'badges' => array(),
+				'label' => __( 'POST 上限', 'sakura-imgopt' ),
+				'value' => self::limit( (string) $php['post_limit'] ),
+				'muted' => '',
 			),
 			array(
-				'label'  => __( 'OPcache', 'sakura-imgopt' ),
-				'value'  => '',
-				'muted'  => '',
-				'badges' => array( array( (string) $php['opcache']['label'], $tone_for( 'opcache' ) ) ),
+				'label' => __( 'OPcache', 'sakura-imgopt' ),
+				'value' => (string) $php['opcache']['label'],
+				'muted' => '',
 			),
 			array(
-				'label'  => __( 'WordPress', 'sakura-imgopt' ),
-				'value'  => (string) $wordpress['version'],
-				'muted'  => (string) $wordpress['environment'],
-				'badges' => array(),
+				'label' => __( 'WordPress', 'sakura-imgopt' ),
+				'value' => (string) $wordpress['version'],
+				'muted' => (string) $wordpress['environment'],
 			),
 			array(
-				'label'  => __( '数据库', 'sakura-imgopt' ),
-				'value'  => '' !== (string) $wordpress['db_version'] ? (string) $wordpress['db_version'] : __( '未知', 'sakura-imgopt' ),
-				'muted'  => __( 'MySQL / MariaDB', 'sakura-imgopt' ),
-				'badges' => array(),
+				'label' => __( '数据库', 'sakura-imgopt' ),
+				'value' => '' !== (string) $wordpress['db_version'] ? (string) $wordpress['db_version'] : __( '未知', 'sakura-imgopt' ),
+				'muted' => __( 'MySQL / MariaDB', 'sakura-imgopt' ),
 			),
 			array(
-				'label'  => __( '时区', 'sakura-imgopt' ),
-				'value'  => '' !== (string) $wordpress['timezone'] ? (string) $wordpress['timezone'] : __( '未知', 'sakura-imgopt' ),
-				'muted'  => '',
-				'badges' => array(),
+				'label' => __( '时区', 'sakura-imgopt' ),
+				'value' => '' !== (string) $wordpress['timezone'] ? (string) $wordpress['timezone'] : __( '未知', 'sakura-imgopt' ),
+				'muted' => '',
 			),
 		);
 
@@ -563,25 +531,16 @@ final class System_Payload {
 	/**
 	 * Engine rows.
 	 *
-	 * @param array<string, mixed> $report   Full report.
-	 * @param array<string, mixed> $engine   Engine report.
-	 * @param callable             $label_for State label resolver.
-	 * @param callable             $tone_for  State tone resolver.
+	 * @param array<string, mixed> $engine Engine report.
 	 * @return array<int, array<string, mixed>>
 	 */
-	private static function engine_rows( array $report, array $engine, callable $label_for, callable $tone_for ): array {
+	private static function engine_rows( array $engine ): array {
 		$formats = array();
 		foreach ( (array) $engine['formats'] as $format => $supported ) {
 			$formats[] = array( (string) $format, $supported ? 'ok' : 'warn' );
 		}
 
 		return array(
-			array(
-				'label'  => __( '首选编辑器', 'sakura-imgopt' ),
-				'value'  => (string) $engine['primary'],
-				'muted'  => '',
-				'badges' => array( array( $label_for( 'engine' ), $tone_for( 'engine' ) ) ),
-			),
 			array(
 				'label'  => 'Imagick',
 				'value'  => '' !== (string) $engine['imagick'] ? (string) $engine['imagick'] : __( '未安装', 'sakura-imgopt' ),
@@ -605,18 +564,6 @@ final class System_Payload {
 				),
 			),
 			array(
-				'label'  => 'WebP',
-				'value'  => '',
-				'muted'  => '',
-				'badges' => array( array( ! empty( $report['formats']['webp'] ) ? __( '支持', 'sakura-imgopt' ) : __( '不支持', 'sakura-imgopt' ), $tone_for( 'webp' ) ) ),
-			),
-			array(
-				'label'  => 'AVIF',
-				'value'  => '',
-				'muted'  => '',
-				'badges' => array( array( ! empty( $report['formats']['avif'] ) ? __( '支持', 'sakura-imgopt' ) : __( '不支持', 'sakura-imgopt' ), $tone_for( 'avif' ) ) ),
-			),
-			array(
 				'label'  => __( '支持格式', 'sakura-imgopt' ),
 				'value'  => '',
 				'muted'  => '',
@@ -626,14 +573,32 @@ final class System_Payload {
 	}
 
 	/**
-	 * Check rows.
+	 * Describe which editor WordPress will use without repeating it as a row.
 	 *
-	 * @param array<int, array<string, mixed>> $checks    Checks.
+	 * @param array<string, mixed> $engine Engine report.
+	 * @return string
+	 */
+	private static function engine_description( array $engine ): string {
+		if ( '' !== (string) $engine['imagick'] ) {
+			return __( '当前首选 Imagick，GD 作为回退；格式按 WordPress 图像编辑器的实际能力标记。', 'sakura-imgopt' );
+		}
+
+		if ( '' !== (string) $engine['gd'] ) {
+			return __( '当前使用 GD；格式按 WordPress 图像编辑器的实际能力标记。', 'sakura-imgopt' );
+		}
+
+		return __( '未检测到可用的图像编辑器；图片处理能力当前不可用。', 'sakura-imgopt' );
+	}
+
+	/**
+	 * Actionable check rows only.
+	 *
+	 * @param array<int, array<string, mixed>> $checks    Non-passing checks.
 	 * @param array<string, string>            $labels    State labels.
 	 * @param array<string, string>            $tones     State tones.
 	 * @return array<int, array<string, mixed>>
 	 */
-	private static function check_rows( array $checks, array $labels, array $tones ): array {
+	private static function issue_rows( array $checks, array $labels, array $tones ): array {
 		$rows = array();
 
 		foreach ( $checks as $check ) {
@@ -643,12 +608,36 @@ final class System_Payload {
 				'label'      => (string) $check['label'],
 				'stateLabel' => $labels[ $state ] ?? $state,
 				'tone'       => $tones[ $state ] ?? 'warn',
-				'value'      => (string) $check['value'],
 				'note'       => (string) $check['note'],
 			);
 		}
 
 		return $rows;
+	}
+
+	/**
+	 * Extension badges that are not already covered by the image group.
+	 *
+	 * @param array<int, array<string, mixed>> $extensions Extension report.
+	 * @return array<int, array{name:string,loaded:bool}>
+	 */
+	private static function extension_items( array $extensions ): array {
+		$items = array();
+
+		foreach ( $extensions as $extension ) {
+			$name = (string) $extension['name'];
+
+			if ( in_array( $name, array( 'Imagick', 'GD' ), true ) ) {
+				continue;
+			}
+
+			$items[] = array(
+				'name'   => $name,
+				'loaded' => (bool) $extension['loaded'],
+			);
+		}
+
+		return $items;
 	}
 
 	/**

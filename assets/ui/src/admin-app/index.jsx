@@ -14,6 +14,7 @@ import { createRoot } from 'react-dom/client';
 
 import { PageContent } from './app.jsx';
 import ErrorBoundary from '../shared/error-boundary.jsx';
+import { createDiagnosticError, currentPage, logError } from '../shared/diagnostics.js';
 import { createRouter } from './router.js';
 import { createShell } from './shell.jsx';
 
@@ -31,14 +32,32 @@ function readBootstrap() {
 	 * bootstrap carries both a page head and a page description.
 	 */
 	for ( const node of nodes ) {
+		const id = node.id || '(script without id)';
+		const raw = node.textContent || '';
 		let data = null;
 
+		/*
+		 * Other plugins may print arbitrary JSON scripts. Only sakura bootstrap
+		 * nodes belong to this shell; parsing or reporting unrelated nodes would
+		 * create misleading diagnostics on a healthy page.
+		 */
+		if ( ! id.startsWith( 'sakura-' ) || 'sakura-app-manifest' === id ) {
+			continue;
+		}
+
 		try {
-			data = JSON.parse( node.textContent || '{}' );
+			if ( '' === raw ) {
+				throw new Error( 'the script node is empty' );
+			}
+
+			data = JSON.parse( raw );
 		} catch ( error ) {
 			// A broken payload must be loud in the console but must not take the
 			// rest of the admin down: the shell is still server-rendered.
-			window.console.error( 'sakura-tools: a bootstrap payload could not be parsed', error );
+			logError( 'bootstrap/parse', error, {
+				script: id,
+				bodyLength: raw.length,
+			} );
 
 			continue;
 		}
@@ -46,7 +65,30 @@ function readBootstrap() {
 		if ( data && data.page && data.head ) {
 			return data;
 		}
+
+		logError(
+			'bootstrap/shape',
+			createDiagnosticError( 'a sakura bootstrap node has no page/head pair', {
+				name: 'SakuraContractError',
+				code: 'invalid_payload',
+			} ),
+			{
+				script: id,
+				keys: data && 'object' === typeof data ? Object.keys( data ) : [],
+			}
+		);
 	}
+
+	logError(
+		'bootstrap/missing',
+		createDiagnosticError( 'no valid bootstrap payload was found', {
+			name: 'SakuraContractError',
+			code: 'missing_payload',
+		} ),
+		{
+			scripts: nodes.map( ( node ) => node.id || '(script without id)' ),
+		}
+	);
 
 	return null;
 }
@@ -55,11 +97,21 @@ function readBootstrap() {
  * Turn the boot marker into a readable failure note.
  *
  * @param {Element} mount Content root.
+ * @param {string} reason Stable failure reason.
  * @return {void}
  */
-function showFailure( mount ) {
+function showFailure( mount, reason ) {
 	const chip = mount.querySelector( '.sakura-boot' );
 	const line = mount.querySelector( '.sakura-boot__text' );
+
+	logError(
+		'bootstrap/failure',
+		createDiagnosticError( `the page cannot boot: ${ reason }`, {
+			name: 'SakuraBootError',
+			code: reason,
+		} ),
+		{ reason }
+	);
 
 	// The marker fades in late on purpose; a broken payload has to be
 	// readable right away.
@@ -91,16 +143,60 @@ function readManifest() {
 		return null;
 	}
 
+	const raw = node.textContent || '';
+
 	try {
-		return JSON.parse( node.textContent || '{}' );
+		if ( '' === raw ) {
+			throw new Error( 'the manifest node is empty' );
+		}
+
+		const manifest = JSON.parse( raw );
+		const required = [ 'enabled', 'page', 'endpoint', 'nonce', 'routes' ];
+		const missing = required.filter( ( key ) => undefined === manifest[ key ] );
+
+		if ( missing.length ) {
+			throw createDiagnosticError( `the manifest is missing: ${ missing.join( ', ' ) }`, {
+				name: 'SakuraContractError',
+				code: 'invalid_manifest',
+				details: { missing },
+			} );
+		}
+
+		return manifest;
 	} catch ( error ) {
-		window.console.error( 'sakura-tools: the shell manifest could not be parsed', error );
+		logError( 'manifest/parse', error, {
+			script: 'sakura-app-manifest',
+			bodyLength: raw.length,
+		} );
 
 		return null;
 	}
 }
 
 const app = readManifest();
+
+/*
+ * Browser defaults print an unhandled rejection or a global error without the
+ * page id or the operation that caused it. Keep one structured record per
+ * event; React boundaries still report their own render scope separately.
+ */
+if ( ! window.__sakuraDiagnosticsInstalled ) {
+	window.__sakuraDiagnosticsInstalled = true;
+
+	window.addEventListener( 'error', ( event ) => {
+		logError( 'window/error', event.error || new Error( event.message || 'unknown window error' ), {
+			source: event.filename || '',
+			line: event.lineno || 0,
+			column: event.colno || 0,
+		} );
+	} );
+
+	window.addEventListener( 'unhandledrejection', ( event ) => {
+		logError( 'window/unhandled-rejection', event.reason, {
+			page: currentPage(),
+		} );
+	} );
+}
 
 if ( ! mainEl ) {
 	// No content root on this render: leave the server frame alone.
@@ -121,9 +217,9 @@ if ( ! mainEl ) {
 		// (Page::render prints it), so the app is picked without the manifest.
 		const page = adminEl ? adminEl.getAttribute( 'data-sakura-page' ) || '' : '';
 
-		createRoot( mainEl ).render( <ErrorBoundary resetKey={ page }><PageContent page={ page } boot={ boot } /></ErrorBoundary> );
+		createRoot( mainEl ).render( <ErrorBoundary scope={ `page:${ page }` } resetKey={ page }><PageContent page={ page } boot={ boot } /></ErrorBoundary> );
 	} else {
-		showFailure( mainEl );
+		showFailure( mainEl, 'bootstrap-missing' );
 	}
 } else if ( ! boot ) {
 	window.__sakuraShellBooted = true;
@@ -133,7 +229,7 @@ if ( ! mainEl ) {
 	 * that ate the island). Boot the shell would read boot.chrome on null and
 	 * leave the skeleton spinning forever, so fail loudly instead.
 	 */
-	showFailure( mainEl );
+	showFailure( mainEl, 'manifest-enabled-without-bootstrap' );
 } else {
 	window.__sakuraShellBooted = true;
 
@@ -161,7 +257,7 @@ if ( ! mainEl ) {
 
 		// Keyed by page: a different page is a different app state, and the two
 		// apps keep their draft values in useState.
-		content.render( <ErrorBoundary resetKey={ page }><PageContent key={ page } page={ page } boot={ payload } /></ErrorBoundary> );
+		content.render( <ErrorBoundary scope={ `page:${ page }` } resetKey={ page }><PageContent key={ page } page={ page } boot={ payload } /></ErrorBoundary> );
 
 		/*
 		 * Never on the first paint. hydrateRoot() is asynchronous: re-rendering a

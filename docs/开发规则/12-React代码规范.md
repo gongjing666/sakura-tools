@@ -156,10 +156,16 @@ useEffect( () => {
 
 ## 8. 错误与加载态
 
+本页只管浏览器侧；全插件的日志格式、severity、记录边界与敏感信息边界以 [15-日志与诊断](15-日志与诊断.md) 为唯一出处。
+
 - **文案必须中文**，且说清「发生了什么、怎么办」：网络失败 → 「网络请求失败，服务器没有响应。」；非 2xx → 「服务器返回 %d，请稍后重试。」；服务端 `message` 优先。
 - 错误不吞：显示在卡片上方或页头下方，不要只 `console.error`。
 - 按钮挂起态**不许改宽度**（用 `BusyLabel`，两层文案叠在同一格取较宽者）；挂起期间不要 `disabled`（会丢掉 hover 与焦点），用 `aria-busy` + 提交里防重入。
 - 首帧失败时，骨架要被「失败提示」替换（`admin-app/index.jsx` 的 `showFailure()` 把 `.sakura-boot` 转失败色并改文案）。
+- **失败必须同时留下可检索的诊断记录**（2026-12-26）：用户文案可以短而泛，console 必须带 `page`、动作 / 卡片 scope、HTTP status、WP error code、服务端错误编号、原始 `cause` 与 stack。统一用 `shared/diagnostics.js` 的 `logError()`；不要在各页手写第二套 `console.error` 格式。
+- **禁止静默降级**：`.json().catch(() => null)`、把 fetch 异常替换成只有中文的新 Error、200 响应缺字段却用默认值继续、把 `undefined` 写进 CSS 变量，都属于吞错。解析失败要保留 parse error；网络失败要保留原始 cause；payload 缺字段要用 `contractError()` 报出精确路径；保存响应必须严格校验后才能显示成功。
+- **日志边界**：可以记录 endpoint pathname、`rest_route`、status、code、reference、字段名与布局值；禁止记录 nonce、cookie、完整请求体、完整响应体、凭据。错误边界要带 `page:<id>` / `card:<id>` scope 与 `componentStack`；壳导航要区分 timeout、主动 abort、fetch 失败与 apply 失败。
+- **全局兜底**：`admin-app/index.jsx` 统一监听 `error` / `unhandledrejection`，补上 page 与 source；事件处理器调用 async 函数时用 `void promise.catch(...)`，不能让 rejection 只留给浏览器默认输出。
 
 ## 9. 禁止清单
 

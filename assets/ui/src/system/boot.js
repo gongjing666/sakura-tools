@@ -7,6 +7,15 @@
  * is briefly unavailable.
  */
 
+import {
+	contractError,
+	createDiagnosticError,
+	httpError,
+	logError,
+	readJsonResponse,
+	safeEndpoint,
+} from '../shared/diagnostics.js';
+
 /*
  * 必须与 Appearance::DEFAULTS 和 tokens.css 逐项相等：applyCanvas() 用
  * 「等于默认值就 removeProperty」把令牌留在原位，一旦这里漂移，保存某个值之后
@@ -22,6 +31,80 @@ export const DEFAULTS = {
 	gapY: 20,
 };
 
+/**
+ * Validate the page contract before any hook or child component reads it.
+ *
+ * @param {Object} boot Page payload.
+ * @return {Object} The same payload.
+ */
+export function assertSystemBoot( boot ) {
+	if ( ! boot || 'object' !== typeof boot ) {
+		throw contractError( 'system-settings/bootstrap', 'boot' );
+	}
+
+	if ( ! Array.isArray( boot.cards ) ) {
+		throw contractError( 'system-settings/bootstrap', 'cards' );
+	}
+
+	const cards = Object.fromEntries( boot.cards.map( ( card ) => [ card && card.id, card ] ) );
+
+	if ( ! cards.environment || 'object' !== typeof cards.environment ) {
+		throw contractError( 'system-settings/bootstrap', 'cards.environment' );
+	}
+
+	if ( ! cards.layout || ! Array.isArray( cards.layout.fields ) ) {
+		throw contractError( 'system-settings/bootstrap', 'cards.layout.fields' );
+	}
+
+	if ( ! boot.data || ! Array.isArray( boot.data.kpis ) || ! boot.data.score ) {
+		throw contractError( 'system-settings/bootstrap', 'data.score|data.kpis' );
+	}
+
+	if ( ! boot.strings || 'object' !== typeof boot.strings ) {
+		throw contractError( 'system-settings/bootstrap', 'strings' );
+	}
+
+	if ( ! boot.rest || ! boot.rest.url || ! boot.rest.nonce ) {
+		throw contractError( 'system-settings/bootstrap', 'rest.url|rest.nonce' );
+	}
+
+	return boot;
+}
+
+/**
+ * Parse one integer field without accepting values that `Number()` silently
+ * coerces to zero (null, false, arrays and empty strings).
+ *
+ * @param {*}      value Candidate value.
+ * @param {string} path  Payload path for diagnostics.
+ * @param {Object} field Optional field descriptor carrying min / max.
+ * @return {number} Validated integer.
+ */
+function integerValue( value, path, field = {} ) {
+	const type = typeof value;
+	const text = 'string' === type ? value.trim() : '';
+
+	if ( 'number' !== type && ( 'string' !== type || ! /^-?\d+$/.test( text ) ) ) {
+		throw contractError( 'system-settings/layout', path, { type } );
+	}
+
+	const number = Number( value );
+
+	if ( ! Number.isInteger( number ) ) {
+		throw contractError( 'system-settings/layout', path, { type } );
+	}
+
+	if ( undefined !== field.min && number < Number( field.min ) ) {
+		throw contractError( 'system-settings/layout', path, { min: field.min } );
+	}
+
+	if ( undefined !== field.max && number > Number( field.max ) ) {
+		throw contractError( 'system-settings/layout', path, { max: field.max } );
+	}
+
+	return number;
+}
+
 
 /**
  * Flatten the layout fields into the shape the REST route and the canvas take.
@@ -30,9 +113,27 @@ export const DEFAULTS = {
  * @return {object} Draft values keyed by field key.
  */
 export function draftFromFields( fields ) {
+	if ( ! Array.isArray( fields ) ) {
+		throw contractError( 'system-settings/layout', 'cards.layout.fields' );
+	}
+
 	const draft = {};
 
-	fields.forEach( ( field ) => {
+	fields.forEach( ( field, index ) => {
+		if ( ! field || 'string' !== typeof field.key || '' === field.key ) {
+			throw contractError( 'system-settings/layout', `cards.layout.fields[${ index }].key` );
+		}
+
+		if ( undefined === field.value || null === field.value || 'object' === typeof field.value ) {
+			throw contractError( 'system-settings/layout', `cards.layout.fields[${ index }].value`, {
+				key: field.key,
+			} );
+		}
+
+		if ( 'number' === field.type ) {
+			integerValue( field.value, `cards.layout.fields[${ index }].value`, field );
+		}
+
 		draft[ field.key ] = String( field.value );
 	} );
 
@@ -43,19 +144,48 @@ export function draftFromFields( fields ) {
  * Normalise the layout half of a REST response.
  *
  * @param {object} layout Server values.
+ * @param {Array}  fields Layout field descriptors carrying the server ranges.
  * @return {object} Draft values.
  */
-export function normalizeLayout( layout ) {
-	const gaps = layout && layout.gaps ? layout.gaps : {};
-	const appearance = layout && layout.appearance ? layout.appearance : {};
+export function normalizeLayout( layout, fields = [] ) {
+	if ( ! layout || 'object' !== typeof layout ) {
+		throw contractError( 'system-settings/layout-response', 'layout' );
+	}
+
+	const gaps = layout.gaps;
+	const appearance = layout.appearance;
+
+	if ( ! gaps || 'object' !== typeof gaps ) {
+		throw contractError( 'system-settings/layout-response', 'layout.gaps' );
+	}
+
+	if ( ! appearance || 'object' !== typeof appearance ) {
+		throw contractError( 'system-settings/layout-response', 'layout.appearance' );
+	}
+
+	const numeric = {
+		gapX: [ gaps, 'layout.gaps.gapX' ],
+		gapY: [ gaps, 'layout.gaps.gapY' ],
+		page_width: [ appearance, 'layout.appearance.page_width' ],
+		border_width: [ appearance, 'layout.appearance.border_width' ],
+		radius: [ appearance, 'layout.appearance.radius' ],
+	};
+	const values = {};
+	const descriptors = Object.fromEntries(
+		fields.map( ( field ) => [ field.key, field ] )
+	);
+
+	for ( const [ key, [ owner, path ] ] of Object.entries( numeric ) ) {
+		values[ key ] = String( integerValue( owner[ key ], path, descriptors[ key ] || {} ) );
+	}
+
+	if ( ! [ 'default', 'none', 'soft', 'strong' ].includes( appearance.shadow ) ) {
+		throw contractError( 'system-settings/layout-response', 'layout.appearance.shadow' );
+	}
 
 	return {
-		gapX: String( gaps.gapX ?? 16 ),
-		gapY: String( gaps.gapY ?? 18 ),
-		page_width: String( appearance.page_width ?? DEFAULTS.page_width ),
-		border_width: String( appearance.border_width ?? DEFAULTS.border_width ),
-		radius: String( appearance.radius ?? DEFAULTS.radius ),
-		shadow: String( appearance.shadow ?? DEFAULTS.shadow ),
+		...values,
+		shadow: String( appearance.shadow ),
 	};
 }
 
@@ -70,6 +200,14 @@ export function applyCanvas( state ) {
 	const root = document.querySelector( '.sakura-admin' );
 
 	if ( ! root ) {
+		logError(
+			'system-settings/canvas',
+			createDiagnosticError( 'the .sakura-admin root is missing', {
+				name: 'SakuraContractError',
+				code: 'missing_root',
+			} )
+		);
+
 		return;
 	}
 
@@ -103,6 +241,17 @@ export function applyCanvas( state ) {
 		const out = px( value );
 
 		if ( undefined === out ) {
+			if ( undefined !== value && null !== value && '' !== value ) {
+				logError(
+					'system-settings/canvas',
+					createDiagnosticError( `invalid numeric canvas value for ${ name }`, {
+						name: 'SakuraContractError',
+						code: 'invalid_canvas_value',
+						details: { property: name, value: String( value ) },
+					} )
+				);
+			}
+
 			return;
 		}
 
@@ -116,6 +265,15 @@ export function applyCanvas( state ) {
 	setPx( '--g-radius-card', state.radius, `${ DEFAULTS.radius }px` );
 
 	if ( undefined === state.shadow ) {
+		logError(
+			'system-settings/canvas',
+			createDiagnosticError( 'the canvas shadow value is missing', {
+				name: 'SakuraContractError',
+				code: 'missing_canvas_value',
+				details: { property: '--g-shadow-card' },
+			} )
+		);
+
 		return;
 	}
 
@@ -157,17 +315,31 @@ export async function saveLayout( rest, draft ) {
 			} ),
 		} );
 	} catch ( error ) {
-		// fetch only rejects on a transport failure; its message ("Failed to fetch")
-		// is developer text, so say what actually happened in the operator's language.
-		throw new Error( '网络请求失败，服务器没有响应。' );
+		throw createDiagnosticError(
+			'[sakura-tools][system-settings/layout-save] request failed',
+			{
+				name: 'SakuraNetworkError',
+				code: 'network_error',
+				userMessage: '网络请求失败，服务器没有响应。',
+				cause: error,
+				details: {
+					endpoint: safeEndpoint( rest && rest.url ),
+				},
+			}
+		);
 	}
 
-	const payload = await response.json().catch( () => null );
+	const payload = await readJsonResponse( response, 'system-settings/layout-save' );
 
-	if ( ! response.ok || ! payload ) {
-		const message = payload && payload.message ? String( payload.message ) : '';
+	if ( ! response.ok ) {
+		throw httpError( 'system-settings/layout-save', response, payload );
+	}
 
-		throw new Error( message || `服务器返回 ${ response.status }，请稍后重试。` );
+	if ( ! payload || 'object' !== typeof payload ) {
+		throw contractError( 'system-settings/layout-save', 'response', {
+			endpoint: safeEndpoint( response.url ),
+			status: response.status,
+		} );
 	}
 
 	return payload;

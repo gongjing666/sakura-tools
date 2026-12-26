@@ -12,6 +12,8 @@ declare( strict_types=1 );
 
 namespace Sakura\ImageOptimizer\Admin;
 
+use RuntimeException;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -66,14 +68,75 @@ final class System_Layout_Settings {
 	/**
 	 * Persist a merged state and return what is now stored.
 	 *
+	 * `update_option()` returns false both for "unchanged" and for a failed
+	 * write, so its return value alone cannot prove persistence. Read the two
+	 * options back and compare the complete state instead; on a mismatch, roll
+	 * both options back to their previous values and fail loudly so the REST
+	 * route never reports a successful save for values that were not stored.
+	 *
 	 * @param array{gaps:array{gapX:int,gapY:int},appearance:array<string, int|string>} $state Merged state.
 	 * @return array{gaps:array{gapX:int,gapY:int},appearance:array<string, int|string>}
+	 * @throws RuntimeException When the stored state does not match the requested state.
 	 */
 	public static function save( array $state ): array {
-		update_option( Layout::GAPS_OPTION, $state['gaps'] );
-		update_option( Appearance::OPTION, $state['appearance'] );
+		$before = self::current();
+		$after  = null;
 
-		return self::current();
+		try {
+			update_option( Layout::GAPS_OPTION, $state['gaps'] );
+			update_option( Appearance::OPTION, $state['appearance'] );
+
+			$after = self::current();
+
+			if ( $after !== $state ) {
+				throw new RuntimeException( 'The stored layout state does not match the requested state.' );
+			}
+
+			return $after;
+		} catch ( \Throwable $error ) {
+			/*
+			 * A throwing option filter or a failed read-back can leave the first
+			 * option updated and the second one untouched. Every failure after
+			 * the writes began therefore attempts a complete rollback and records
+			 * whether the previous state was actually restored.
+			 */
+			$rollback = array(
+				'gaps'       => false,
+				'appearance' => false,
+				'errors'     => array(),
+			);
+
+			try {
+				$rollback['gaps'] = update_option( Layout::GAPS_OPTION, $before['gaps'] );
+			} catch ( \Throwable $rollback_error ) {
+				$rollback['errors'][] = get_class( $rollback_error ) . ': ' . $rollback_error->getMessage();
+			}
+
+			try {
+				$rollback['appearance'] = update_option( Appearance::OPTION, $before['appearance'] );
+			} catch ( \Throwable $rollback_error ) {
+				$rollback['errors'][] = get_class( $rollback_error ) . ': ' . $rollback_error->getMessage();
+			}
+
+			try {
+				$rollback['restored'] = self::current() === $before;
+			} catch ( \Throwable $rollback_error ) {
+				$rollback['restored'] = false;
+				$rollback['errors'][]  = get_class( $rollback_error ) . ': ' . $rollback_error->getMessage();
+			}
+
+			$message = sprintf(
+				'Layout options were not persisted. error=%s: %s expected=%s stored=%s rollback=%s',
+				get_class( $error ),
+				$error->getMessage(),
+				(string) wp_json_encode( $state ),
+				(string) wp_json_encode( $after ),
+				(string) wp_json_encode( $rollback )
+			);
+
+			// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Server-side diagnostic; never rendered or returned to the client.
+			throw new RuntimeException( $message, 0, $error );
+		}
 	}
 
 	/**

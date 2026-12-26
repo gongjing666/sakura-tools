@@ -1,6 +1,6 @@
 # sakura-tools · AI 工作指南
 
-给在这个仓库里改代码的 AI 会话与开发者。**本文件只放「必须先知道」和「该去哪儿读」；规则正文在 `docs/开发规则/`，两处冲突以那边为准。** 下文 `01`–`07`、`09`–`14` 指 `docs/开发规则/` 中对应编号的文档（08 已废弃）；动手前至少读 `01` §2–§4 与 `02` §0–§1。
+给在这个仓库里改代码的 AI 会话与开发者。**本文件只放「必须先知道」和「该去哪儿读」；规则正文在 `docs/开发规则/`，两处冲突以那边为准。** 下文 `01`–`07`、`09`–`15` 指 `docs/开发规则/` 中对应编号的文档（08 已废弃）；动手前至少读 `01` §2–§4 与 `02` §0–§1。
 
 本文件是按本仓库形态填写的成品（单插件仓库，非 monorepo，无 Makefile、无 submodule）；通用模板与参数说明见 [`docs/AGENTS模板.md`](docs/AGENTS模板.md)。
 
@@ -43,7 +43,7 @@ npm install             # React / esbuild 构建链（首次）
 npm run build           # 构建 assets/ui/dist/admin-app.js；产物必须提交
 npm run watch           # 开发期增量构建
 npm run fixture         # 改 Shell.php / shared/ui.jsx / Registry 标签后重生成 hydration 夹具
-composer test           # PHPUnit（当前 1257 tests / 6473 assertions / 5 skipped）
+composer test           # PHPUnit（当前 1288 tests / 6688 assertions / 5 skipped）
 composer phpstan        # level 5，必须 [OK] No errors
 composer lint:strict    # PHPCS，0 error / 0 warning
 composer lint:compat    # PHPCompatibility，8.2 语法下限 / 8.4 生产运行时
@@ -100,6 +100,7 @@ bin/build-plugin-zip.sh --version X.Y.Z --out dist   # 本地打包（dist/ 被�
 8. 颜色只用令牌，强调色只有 `--g-accent`（`#c7335b`）；视觉改动只写 `assets/ui/`。→ `03` §2
 9. 业务代码不直接 `get_option()`，走 `Settings_Repository`；表名走归属类的 `table()` / `table_name()`。→ `04` §2
 10. 后台视觉改动必须在 1440 与 390 两个宽度看过，并走完「保存一次 → 开一次弹窗 → 关一次弹窗」。→ `03` §10–§12
+11. 所有运行面（后台、REST、前端、AJAX、CLI、cron、worker）的意外失败，必须由最外层边界统一调用 `Support\Error_Logger` 记录一次，包含 `module/surface/operation`、安全上下文、原始异常与 stack，并返回可检索 reference；插件只定义日志语义，输出统一交给 PHP `error_log()` / WordPress / 服务器日志系统，不另建插件日志文件。预期业务失败、状态重试、审计事件和 debug 信息必须分流，禁止重复记录、刷屏和记录 nonce、cookie、凭据、完整请求体或响应体。→ `15`
 
 **发版与产物（同样违规即故障）**：
 
@@ -127,7 +128,7 @@ php -l <每个改动的 PHP>; node --check <每个改动的普通 JS>; git diff 
 
 | 关 | 红线 | 说明 |
 |---|---|---|
-| PHPUnit | 0 failure / 0 error | 基线 1257 / 6473 / 5 skipped；shim 里没有的 WP 函数先补桩 |
+| PHPUnit | 0 failure / 0 error | 基线 1288 / 6688 / 5 skipped；shim 里没有的 WP 函数先补桩 |
 | PHPStan | `[OK] No errors` | level 5；`reportUnmatchedIgnoredErrors` 让豁免失效时报错 |
 | PHPCS | 0 error / 0 warning | warning 也算失败；纯格式 sniff 已关，**不要重排对齐** |
 | PHPCompat | 0 error / 0 warning | 8.2 语法下限 / 8.4 生产运行时 |
@@ -173,6 +174,7 @@ php -l <每个改动的 PHP>; node --check <每个改动的普通 JS>; git diff 
 | 12 | `12-React代码规范.md` | React 19 写法、组件结构、状态、性能、禁止清单 |
 | 13 | `13-PHP代码规范.md` | 8.2–8.4 版本边界、弃用、兼容写法、自查 |
 | 14 | `14-后台页面契约.md` | payload 六键、REST 动作、弹窗、契约测试 |
+| 15 | `15-日志与诊断.md` | 全插件日志格式、记录边界、severity、敏感信息边界、模块领域字段 |
 
 > **08 已废弃**：OpenList 搬桶方案在 2026-11-18 决定不做，文档已删除，编号不复用；换桶见 `07` §6。
 

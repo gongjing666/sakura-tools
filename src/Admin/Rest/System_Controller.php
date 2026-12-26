@@ -16,6 +16,8 @@ namespace Sakura\ImageOptimizer\Admin\Rest;
 use Sakura\ImageOptimizer\Admin\App_Manifest;
 use Sakura\ImageOptimizer\Admin\System_Layout_Settings;
 use Sakura\ImageOptimizer\Admin\System_Payload;
+use Sakura\ImageOptimizer\Support\Error_Logger;
+use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
 
@@ -62,19 +64,44 @@ final class System_Controller {
 	/**
 	 * Read the whole island payload.
 	 *
-	 * @return WP_REST_Response
+	 * @return WP_REST_Response|WP_Error
 	 */
-	public static function read(): WP_REST_Response {
-		return rest_ensure_response( System_Payload::build() );
+	public static function read() {
+		try {
+			return rest_ensure_response( System_Payload::build() );
+		} catch ( \Throwable $error ) {
+			$reference = Error_Logger::exception(
+				'system-settings/rest-read',
+				$error,
+				array(
+					'route'  => self::NS . '/system',
+					'method' => 'GET',
+					'user'   => get_current_user_id(),
+				)
+			);
+
+			return new WP_Error(
+				'sakura_system_read_failed',
+				sprintf(
+					/* translators: %s: searchable error reference. */
+					__( '环境概览读取失败，请查看站点错误日志。错误编号：%s', 'sakura-imgopt' ),
+					$reference
+				),
+				array(
+					'status'    => 500,
+					'reference' => $reference,
+				)
+			);
+		}
 	}
 
 	/**
 	 * Merge the requested layout values onto the stored ones, clamp, save.
 	 *
 	 * @param WP_REST_Request $request Request.
-	 * @return WP_REST_Response
+	 * @return WP_REST_Response|WP_Error
 	 */
-	public static function save_layout( WP_REST_Request $request ): WP_REST_Response {
+	public static function save_layout( WP_REST_Request $request ) {
 		$input = array();
 
 		foreach ( array_keys( self::layout_args() ) as $key ) {
@@ -85,15 +112,41 @@ final class System_Controller {
 			}
 		}
 
-		$state = System_Layout_Settings::merge( $input, System_Layout_Settings::current() );
-		$state = System_Layout_Settings::save( $state );
+		try {
+			$state = System_Layout_Settings::merge( $input, System_Layout_Settings::current() );
+			$state = System_Layout_Settings::save( $state );
 
-		return rest_ensure_response(
-			array(
-				'layout' => $state,
-				'notice' => System_Payload::saved_notice(),
-			)
-		);
+			return rest_ensure_response(
+				array(
+					'layout' => $state,
+					'notice' => System_Payload::saved_notice(),
+				)
+			);
+		} catch ( \Throwable $error ) {
+			$reference = Error_Logger::exception(
+				'system-settings/rest-save',
+				$error,
+				array(
+					'route'  => self::NS . '/system/layout',
+					'method' => 'POST',
+					'user'   => get_current_user_id(),
+					'input'  => $input,
+				)
+			);
+
+			return new WP_Error(
+				'sakura_system_save_failed',
+				sprintf(
+					/* translators: %s: searchable error reference. */
+					__( '布局设置未保存，请查看站点错误日志。错误编号：%s', 'sakura-imgopt' ),
+					$reference
+				),
+				array(
+					'status'    => 500,
+					'reference' => $reference,
+				)
+			);
+		}
 	}
 
 	/**

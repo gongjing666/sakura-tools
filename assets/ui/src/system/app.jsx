@@ -12,21 +12,28 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import {
 	BusyLabel,
 	Card,
-	ChecksTable,
-	ExtensionGrid,
+	EnvironmentCard,
 	Field,
 	KpiBoard,
 	PageHead,
 	Prompt,
-	RuntimeTable,
 } from './components.jsx';
-import { applyCanvas, draftFromFields, normalizeLayout, saveLayout } from './boot.js';
+import {
+	applyCanvas,
+	assertSystemBoot,
+	draftFromFields,
+	normalizeLayout,
+	saveLayout,
+} from './boot.js';
+import { logError, safeEndpoint } from '../shared/diagnostics.js';
 
 function sameValues( left, right ) {
 	return Object.keys( left ).every( ( key ) => String( left[ key ] ) === String( right[ key ] ) );
 }
 
 export default function App( { boot } ) {
+	assertSystemBoot( boot );
+
 	const cards = Object.fromEntries( ( boot.cards || [] ).map( ( card ) => [ card.id, card ] ) );
 	// 布局设置卡与环境诊断卡同页；缺卡时给一个空壳，初始 state 与渲染都不必再判空。
 	const layoutCard = cards.layout || { fields: [], values: {}, note: '', save: '' };
@@ -61,7 +68,7 @@ export default function App( { boot } ) {
 
 		try {
 			const result = await saveLayout( boot.rest, draft );
-			const next = normalizeLayout( result.layout );
+			const next = normalizeLayout( result.layout, layoutCard.fields );
 
 			setSaved( next );
 			setDraft( next );
@@ -77,9 +84,15 @@ export default function App( { boot } ) {
 				button: boot.strings.dismiss,
 			} );
 		} catch ( error ) {
+			logError( 'system-settings/layout-save', error, {
+				endpoint: safeEndpoint( boot.rest.url ),
+				draft,
+			} );
 			setNotice( {
 				...boot.strings.failedNotice,
-				message: error && error.message ? String( error.message ) : boot.strings.failedNotice.message,
+				message: error && error.userMessage
+					? String( error.userMessage )
+					: boot.strings.failedNotice.message,
 				closeLabel: boot.strings.close,
 				closeIcon: boot.strings.closeIcon,
 				button: boot.strings.dismiss,
@@ -91,7 +104,11 @@ export default function App( { boot } ) {
 
 	const submit = ( event ) => {
 		event.preventDefault();
-		save();
+		save().catch( ( error ) => {
+			logError( 'system-settings/layout-save/unhandled', error, {
+				endpoint: safeEndpoint( boot.rest.url ),
+			} );
+		} );
 	};
 
 	return (
@@ -104,20 +121,8 @@ export default function App( { boot } ) {
 					) : null }
 
 					<div className="card-grid" data-sakura-layout="system-settings" data-sakura-group="main">
-						<Card card={ cards.runtime }>
-							<RuntimeTable card={ cards.runtime } />
-						</Card>
-
-						<Card card={ cards.engine }>
-							<RuntimeTable card={ cards.engine } />
-						</Card>
-
-						<Card card={ cards.checks }>
-							<ChecksTable card={ cards.checks } />
-						</Card>
-
-						<Card card={ cards.extensions }>
-							<ExtensionGrid card={ cards.extensions } />
+						<Card card={ cards.environment }>
+							<EnvironmentCard card={ cards.environment } />
 						</Card>
 
 						{ layoutCard.fields.length ? (

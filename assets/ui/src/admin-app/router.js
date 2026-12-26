@@ -13,6 +13,7 @@
  */
 
 import { fetchPage } from './transport.js';
+import { logError, safeEndpoint } from '../shared/diagnostics.js';
 
 /**
  * How long a page fetch may take before the shell gives up and reloads.
@@ -144,6 +145,12 @@ export function createRouter( options ) {
 				return;
 			}
 
+			logError( 'navigation/fetch', error, {
+				page,
+				endpoint: safeEndpoint( manifest.endpoint ),
+				timedOut,
+				fallback: 'document-navigation',
+			} );
 			onEnd();
 			// Anything unexpected (stale nonce, plugin updated mid-session,
 			// permission changed, a request that never answered) falls back to a
@@ -160,16 +167,42 @@ export function createRouter( options ) {
 			return;
 		}
 
-		current = page;
+		try {
+			current = page;
 
-		if ( push ) {
-			window.history.pushState( { sakuraPage: page, y: 0 }, '', url || routes[ page ].url );
+			if ( push ) {
+				window.history.pushState( { sakuraPage: page, y: 0 }, '', url || routes[ page ].url );
+			}
+
+			onPage( page, payload );
+
+			window.requestAnimationFrame( () => window.scrollTo( 0, y ) );
+			onEnd();
+		} catch ( error ) {
+			logError( 'navigation/apply', error, {
+				page,
+				endpoint: safeEndpoint( manifest.endpoint ),
+				fallback: 'document-navigation',
+			} );
+			onEnd();
+			onFail( url || ( routes[ page ] && routes[ page ].url ) || window.location.href );
 		}
+	}
 
-		onPage( page, payload );
-
-		window.requestAnimationFrame( () => window.scrollTo( 0, y ) );
-		onEnd();
+	/**
+	 * Run one navigation without leaving a rejected promise unhandled.
+	 *
+	 * @param {string} page Page id.
+	 * @param {Object} opts Navigation options.
+	 * @return {void}
+	 */
+	function run( page, opts ) {
+		open( page, opts ).catch( ( error ) => {
+			logError( 'navigation/unhandled', error, {
+				page,
+				endpoint: safeEndpoint( manifest.endpoint ),
+			} );
+		} );
 	}
 
 	document.addEventListener( 'click', ( event ) => {
@@ -191,14 +224,14 @@ export function createRouter( options ) {
 		}
 
 		event.preventDefault();
-		open( hit.page, { url: hit.url, push: true, y: 0 } );
+		run( hit.page, { url: hit.url, push: true, y: 0 } );
 	} );
 
 	window.addEventListener( 'popstate', ( event ) => {
 		const state = event.state;
 
 		if ( state && state.sakuraPage && known( state.sakuraPage ) ) {
-			open( state.sakuraPage, { push: false, y: state.y || 0 } );
+			run( state.sakuraPage, { push: false, y: state.y || 0 } );
 			return;
 		}
 

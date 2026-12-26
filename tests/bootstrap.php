@@ -281,6 +281,19 @@ if ( ! function_exists( 'get_option' ) ) {
 	 * @return mixed
 	 */
 	function get_option( $name, $default = false ) {
+		if ( isset( $GLOBALS['sakura_test_get_option_callback'] ) && is_callable( $GLOBALS['sakura_test_get_option_callback'] ) ) {
+			return ( $GLOBALS['sakura_test_get_option_callback'] )( $name, $default );
+		}
+
+		$failures = $GLOBALS['sakura_test_get_option_throws'] ?? array();
+
+		if ( isset( $failures[ $name ] ) && $failures[ $name ] > 0 ) {
+			--$failures[ $name ];
+			$GLOBALS['sakura_test_get_option_throws'] = $failures;
+
+			throw new RuntimeException( 'get_option failed for ' . $name );
+		}
+
 		return $GLOBALS['sakura_test_options'][ $name ] ?? $default;
 	}
 }
@@ -541,6 +554,24 @@ if ( ! function_exists( 'update_option' ) ) {
 	 * @return bool
 	 */
 	function update_option( $name, $value, $autoload = null ) {
+		$throws = $GLOBALS['sakura_test_update_option_throws'] ?? array();
+
+		if ( isset( $throws[ $name ] ) && $throws[ $name ] > 0 ) {
+			--$throws[ $name ];
+			$GLOBALS['sakura_test_update_option_throws'] = $throws;
+
+			throw new RuntimeException( 'update_option failed for ' . $name );
+		}
+
+		$failures = $GLOBALS['sakura_test_update_option_failures'] ?? array();
+
+		if ( isset( $failures[ $name ] ) && $failures[ $name ] > 0 ) {
+			--$failures[ $name ];
+			$GLOBALS['sakura_test_update_option_failures'] = $failures;
+
+			return false;
+		}
+
 		$GLOBALS['sakura_test_options'][ $name ] = $value;
 		return true;
 	}
@@ -1368,6 +1399,24 @@ if ( ! function_exists( 'get_bloginfo' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wp_image_editor_supports' ) ) {
+	/**
+	 * Minimal image-editor capability shim with a controlled failure switch.
+	 *
+	 * @param array<string,mixed> $args Capability arguments.
+	 * @return bool
+	 */
+	function wp_image_editor_supports( $args ) {
+		$mime = isset( $args['mime_type'] ) ? (string) $args['mime_type'] : '';
+
+		if ( in_array( $mime, (array) ( $GLOBALS['sakura_test_probe_throw_mimes'] ?? array() ), true ) ) {
+			throw new RuntimeException( 'image editor probe failed for ' . $mime );
+		}
+
+		return false;
+	}
+}
+
 if ( ! function_exists( 'rest_sanitize_boolean' ) ) {
 	/**
 	 * Minimal REST boolean sanitiser for route callback tests.
@@ -1654,6 +1703,10 @@ require_once dirname( __DIR__ ) . '/src/Sync/Checksums.php';
 if ( ! function_exists( 'do_action' ) ) {
 	function do_action( $hook_name, ...$args ) {
 		$GLOBALS['sakura_test_actions'][] = array( $hook_name, $args );
+
+		if ( isset( $GLOBALS['sakura_test_do_action_callback'] ) && is_callable( $GLOBALS['sakura_test_do_action_callback'] ) ) {
+			( $GLOBALS['sakura_test_do_action_callback'] )( $hook_name, ...$args );
+		}
 	}
 }
 

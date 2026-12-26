@@ -9,6 +9,8 @@ declare( strict_types=1 );
 
 namespace Sakura\ImageOptimizer\Admin;
 
+use Sakura\ImageOptimizer\Support\Error_Logger;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -21,11 +23,28 @@ defined( 'ABSPATH' ) || exit;
 final class Environment_Report {
 
 	/**
+	 * Probe failures collected during the current report.
+	 *
+	 * @var array<int, array{key:string,label:string,reference:string}>
+	 */
+	private static array $probe_errors = array();
+
+	/**
+	 * Memoised image-editor capability probes for the current report.
+	 *
+	 * @var array<string,bool>
+	 */
+	private static array $editor_support = array();
+
+	/**
 	 * Collect the current environment report.
 	 *
 	 * @return array<string, mixed>
 	 */
 	public static function collect(): array {
+		self::$probe_errors   = array();
+		self::$editor_support = array();
+
 		$memory_raw = (string) ini_get( 'memory_limit' );
 		$upload_raw = (string) ini_get( 'upload_max_filesize' );
 		$post_raw   = (string) ini_get( 'post_max_size' );
@@ -39,9 +58,9 @@ final class Environment_Report {
 		$webp       = self::editor_supports( 'image/webp' );
 		$avif       = self::editor_supports( 'image/avif' );
 		$opcache    = self::opcache_state();
-		$wp_version = function_exists( 'get_bloginfo' ) ? (string) get_bloginfo( 'version' ) : '';
+		$wp_version = self::wp_version();
 		$db_version = self::db_version();
-		$timezone   = function_exists( 'wp_timezone_string' ) ? (string) wp_timezone_string() : (string) get_option( 'timezone_string' );
+		$timezone   = self::timezone();
 
 		$formats = array(
 			'JPEG' => self::editor_supports( 'image/jpeg' ),
@@ -61,6 +80,26 @@ final class Environment_Report {
 			self::check( 'opcache', __( 'OPcache', 'sakura-imgopt' ), $opcache['enabled'] ? 'ok' : 'warn', $opcache['label'], __( '开启后 PHP 不必每次请求都重新编译。', 'sakura-imgopt' ) ),
 			self::check( 'curl', __( 'cURL', 'sakura-imgopt' ), extension_loaded( 'curl' ) ? 'ok' : 'warn', extension_loaded( 'curl' ) ? __( '已启用', 'sakura-imgopt' ) : __( '未启用', 'sakura-imgopt' ), __( 'S3 上传和远程检测会用到这里。', 'sakura-imgopt' ) ),
 		);
+
+		// Probe helpers append here through probe_failure(); PHPStan cannot see that side effect through the static call.
+		// @phpstan-ignore-next-line foreach.emptyArray
+		foreach ( self::$probe_errors as $failure ) {
+			$checks[] = self::check(
+				'probe-' . $failure['key'],
+				sprintf(
+					/* translators: %s: environment probe label. */
+					__( '%s 检测', 'sakura-imgopt' ),
+					$failure['label']
+				),
+				'fail',
+				sprintf(
+					/* translators: %s: searchable error reference. */
+					__( '检测失败（%s）', 'sakura-imgopt' ),
+					$failure['reference']
+				),
+				__( '检测过程发生异常，请按错误编号查看站点日志。', 'sakura-imgopt' )
+			);
+		}
 
 		$summary = self::summarize( $checks );
 
@@ -86,6 +125,16 @@ final class Environment_Report {
 		}
 		if ( 'cli' === PHP_SAPI ) {
 			$notes[] = __( '当前是 CLI 环境；Web 服务器（PHP-FPM）可能使用不同的 php.ini，请以后台页面显示为准。', 'sakura-imgopt' );
+		}
+		// Probe helpers append here through probe_failure(); PHPStan cannot see that side effect through the static call.
+		// @phpstan-ignore-next-line foreach.emptyArray
+		foreach ( self::$probe_errors as $failure ) {
+			$notes[] = sprintf(
+				/* translators: 1: environment probe label, 2: searchable error reference. */
+				__( '%1$s 检测失败，错误编号：%2$s。', 'sakura-imgopt' ),
+				$failure['label'],
+				$failure['reference']
+			);
 		}
 
 		return array(
@@ -123,6 +172,7 @@ final class Environment_Report {
 			'checks'     => $checks,
 			'summary'    => $summary,
 			'notes'      => $notes,
+			'probe_errors' => self::$probe_errors,
 		);
 	}
 
@@ -223,18 +273,24 @@ final class Environment_Report {
 	 * @return string Empty when unavailable.
 	 */
 	private static function imagick_version(): string {
-		if ( ! class_exists( 'Imagick' ) ) {
+		try {
+			if ( ! class_exists( 'Imagick' ) ) {
+				return '';
+			}
+
+			$version = \Imagick::getVersion();
+			$string  = isset( $version['versionString'] ) ? (string) $version['versionString'] : '';
+
+			if ( preg_match( '/ImageMagick\s+([0-9][0-9.\-]*)/i', $string, $matches ) ) {
+				return 'ImageMagick ' . $matches[1];
+			}
+
+			return $string;
+		} catch ( \Throwable $error ) {
+			self::probe_failure( 'imagick', 'Imagick', $error );
+
 			return '';
 		}
-
-		$version = \Imagick::getVersion();
-		$string  = isset( $version['versionString'] ) ? (string) $version['versionString'] : '';
-
-		if ( preg_match( '/ImageMagick\s+([0-9][0-9.\-]*)/i', $string, $matches ) ) {
-			return 'ImageMagick ' . $matches[1];
-		}
-
-		return $string;
 	}
 
 	/**
@@ -243,13 +299,19 @@ final class Environment_Report {
 	 * @return string Empty when unavailable.
 	 */
 	private static function gd_version(): string {
-		if ( ! function_exists( 'gd_info' ) ) {
+		try {
+			if ( ! function_exists( 'gd_info' ) ) {
+				return '';
+			}
+
+			$info = gd_info();
+
+			return isset( $info['GD Version'] ) ? (string) $info['GD Version'] : '';
+		} catch ( \Throwable $error ) {
+			self::probe_failure( 'gd', 'GD', $error );
+
 			return '';
 		}
-
-		$info = gd_info();
-
-		return isset( $info['GD Version'] ) ? (string) $info['GD Version'] : '';
 	}
 
 	/**
@@ -259,11 +321,20 @@ final class Environment_Report {
 	 * @return bool
 	 */
 	private static function editor_supports( string $mime ): bool {
-		if ( ! function_exists( 'wp_image_editor_supports' ) ) {
-			return false;
+		if ( array_key_exists( $mime, self::$editor_support ) ) {
+			return self::$editor_support[ $mime ];
 		}
 
-		return (bool) wp_image_editor_supports( array( 'mime_type' => $mime ) );
+		try {
+			self::$editor_support[ $mime ] = function_exists( 'wp_image_editor_supports' )
+				? (bool) wp_image_editor_supports( array( 'mime_type' => $mime ) )
+				: false;
+		} catch ( \Throwable $error ) {
+			self::probe_failure( 'editor-' . sanitize_key( str_replace( '/', '-', $mime ) ), $mime, $error );
+			self::$editor_support[ $mime ] = false;
+		}
+
+		return self::$editor_support[ $mime ];
 	}
 
 	/**
@@ -279,7 +350,36 @@ final class Environment_Report {
 			);
 		}
 
-		$status = @opcache_get_status( false ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- opcache.restrict_api may warn.
+		$warning = '';
+		$failure_recorded = false;
+		// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_set_error_handler -- Scoped warning capture for one read-only probe; restored in finally.
+		set_error_handler(
+			static function ( int $severity, string $message ) use ( &$warning ): bool {
+				unset( $severity );
+				$warning = $message;
+
+				return true;
+			}
+		);
+
+		try {
+			$status = opcache_get_status( false );
+		} catch ( \Throwable $error ) {
+			self::probe_failure( 'opcache', 'OPcache', $error );
+			$failure_recorded = true;
+			$status = null;
+		} finally {
+			restore_error_handler();
+		}
+
+		if ( '' !== $warning ) {
+			if ( is_array( $status ) ) {
+				self::probe_warning( 'opcache', 'OPcache', $warning );
+			} elseif ( ! $failure_recorded ) {
+				self::probe_failure( 'opcache', 'OPcache', new \RuntimeException( $warning ) );
+				$failure_recorded = true;
+			}
+		}
 
 		if ( ! is_array( $status ) ) {
 			return array(
@@ -302,13 +402,94 @@ final class Environment_Report {
 	 * @return string
 	 */
 	private static function db_version(): string {
-		global $wpdb;
+		try {
+			global $wpdb;
 
-		if ( ! is_object( $wpdb ) || ! method_exists( $wpdb, 'db_version' ) ) {
+			if ( ! is_object( $wpdb ) || ! method_exists( $wpdb, 'db_version' ) ) {
+				return '';
+			}
+
+			return (string) $wpdb->db_version();
+		} catch ( \Throwable $error ) {
+			self::probe_failure( 'database', __( '数据库', 'sakura-imgopt' ), $error );
+
 			return '';
 		}
+	}
 
-		return (string) $wpdb->db_version();
+	/**
+	 * WordPress version, isolated from third-party filters.
+	 *
+	 * @return string
+	 */
+	private static function wp_version(): string {
+		try {
+			return function_exists( 'get_bloginfo' ) ? (string) get_bloginfo( 'version' ) : '';
+		} catch ( \Throwable $error ) {
+			self::probe_failure( 'wp-version', 'WordPress', $error );
+
+			return '';
+		}
+	}
+
+	/**
+	 * Site timezone, isolated from option and timezone failures.
+	 *
+	 * @return string
+	 */
+	private static function timezone(): string {
+		try {
+			return function_exists( 'wp_timezone_string' ) ? (string) wp_timezone_string() : (string) get_option( 'timezone_string' );
+		} catch ( \Throwable $error ) {
+			self::probe_failure( 'timezone', __( '时区', 'sakura-imgopt' ), $error );
+
+			return '';
+		}
+	}
+
+	/**
+	 * Record one failed probe without aborting the diagnosis page.
+	 *
+	 * @param string      $key   Stable probe key.
+	 * @param string      $label Human probe label.
+	 * @param \Throwable  $error Failure.
+	 * @return void
+	 */
+	private static function probe_failure( string $key, string $label, \Throwable $error ): void {
+		$reference = Error_Logger::exception(
+			'system-settings/probe-' . $key,
+			$error,
+			array(
+				'probe' => $key,
+				'label' => $label,
+			)
+		);
+
+		self::$probe_errors[] = array(
+			'key'       => $key,
+			'label'     => $label,
+			'reference' => $reference,
+		);
+	}
+
+	/**
+	 * Log a non-fatal probe warning without turning a valid reading into a
+	 * failed environment check.
+	 *
+	 * @param string $key     Stable probe key.
+	 * @param string $label   Human probe label.
+	 * @param string $warning Warning text.
+	 * @return void
+	 */
+	private static function probe_warning( string $key, string $label, string $warning ): void {
+		Error_Logger::exception(
+			'system-settings/probe-warning-' . $key,
+			new \RuntimeException( $warning ),
+			array(
+				'probe' => $key,
+				'label' => $label,
+			)
+		);
 	}
 
 	/**

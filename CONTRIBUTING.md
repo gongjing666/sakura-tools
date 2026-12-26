@@ -19,7 +19,7 @@ Issue 模板会要求插件版本、WordPress / PHP 版本、Web 服务器、主
 
 | 你要做的事 | 读这个 |
 | --- | --- |
-| 第一次接触这个仓库 | `AGENTS.md`：骨架、装配顺序、十条铁律、验证命令 |
+| 第一次接触这个仓库 | `AGENTS.md`：骨架、装配顺序、十一条铁律、验证命令 |
 | 具体改一类功能 | [`docs/开发规则/00-索引.md`](docs/开发规则/00-索引.md)：按任务找文档 |
 
 `docs/开发规则/` 是规则正文（架构、新增功能、后台 UI、数据与存储、测试与质量、发布流程、S3 生命周期、删除与结算、违规处置、React / PHP 代码规范、页面契约等），篇目以 [00-索引](docs/开发规则/00-索引.md) 为准。历史归档已移除；需要追溯看 `DECISIONS.md`（为什么）与 git log（过程），不要照过期文档改代码。
@@ -37,7 +37,7 @@ composer install
 ## 3. 提交前必须跑的命令
 
 ```bash
-composer test          # PHPUnit，基线 1257 tests / 6473 assertions / 5 skipped
+composer test          # PHPUnit，基线 1288 tests / 6688 assertions / 5 skipped
 composer phpstan       # PHPStan level 5，必须 [OK] No errors
 composer lint:strict   # PHPCS，必须 0 error
 php -l <改过的每个 PHP 文件>   # 8.4 语法；8.2 下限靠 composer lint:compat

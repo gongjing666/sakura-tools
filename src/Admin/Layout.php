@@ -97,14 +97,11 @@ final class Layout {
 			),
 		),
 		'system-settings' => array(
-			// 环境概览：四张只读卡两两并排（2×2），布局设置卡整行收尾。
-			'order' => array( 'runtime', 'engine', 'checks', 'extensions', 'layout' ),
+			// 环境概览：四个只读分组融合成一张诊断卡，布局设置卡整行收尾。
+			'order' => array( 'environment', 'layout' ),
 			'cards' => array(
-				'runtime'    => array( 1, 1, 6 ),
-				'engine'     => array( 1, 7, 6 ),
-				'checks'     => array( 2, 1, 6 ),
-				'extensions' => array( 2, 7, 6 ),
-				'layout'     => array( 3, 1, 12 ),
+				'environment' => array( 1, 1, 12 ),
+				'layout'      => array( 2, 1, 12 ),
 			),
 		),
 		'image' => array(

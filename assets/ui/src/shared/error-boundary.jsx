@@ -7,6 +7,8 @@
  */
 import { Component } from 'react';
 
+import { logError } from './diagnostics.js';
+
 export default class ErrorBoundary extends Component {
 	constructor( props ) {
 		super( props );
@@ -19,7 +21,11 @@ export default class ErrorBoundary extends Component {
 	}
 
 	componentDidCatch( error, info ) {
-		window.console.error( 'sakura-tools: a card failed to render', error, info );
+		logError( `render/${ this.props.scope || 'unknown' }`, error, {
+			scope: this.props.scope || 'unknown',
+			resetKey: this.props.resetKey,
+			componentStack: info && info.componentStack ? info.componentStack : '',
+		} );
 	}
 
 	componentDidUpdate( previous ) {

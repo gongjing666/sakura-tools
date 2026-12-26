@@ -154,14 +154,14 @@ final class LayoutPlanTest extends TestCase {
 	}
 
 	/**
-	 * 环境概览：四张只读卡两两并排，布局设置卡整行收尾。
+	 * 环境概览：四个只读分组融合成一张整行诊断卡，布局设置卡整行收尾。
 	 *
-	 * 只读卡的内容是 rows（默认判成 table、必须整行），所以 payload 里显式
-	 * 声明 shape=readout 才会被 Layout::plan() 配成 2×2。
+	 * 诊断卡同时承载表格、异常列表与扩展徽标，payload 显式声明
+	 * shape=composite，Layout::plan() 必须让它整行，不能再按旧 2×2 配对。
 	 *
 	 * @return void
 	 */
-	public function test_system_overview_pairs_the_four_readouts_and_keeps_layout_full_width(): void {
+	public function test_system_overview_merges_the_readouts_and_keeps_layout_full_width(): void {
 		$payload = App_Manifest::payload( 'system-settings' );
 
 		self::assertIsArray( $payload );
@@ -171,10 +171,8 @@ final class LayoutPlanTest extends TestCase {
 			$placement[ (string) $card['id'] ] = array_map( 'intval', (array) $card['placement'] );
 		}
 
-		self::assertSame( array( 1, 1, 6 ), $placement['runtime'] );
-		self::assertSame( array( 1, 7, 6 ), $placement['engine'] );
-		self::assertSame( array( 2, 1, 6 ), $placement['checks'] );
-		self::assertSame( array( 2, 7, 6 ), $placement['extensions'] );
-		self::assertSame( array( 3, 1, 12 ), $placement['layout'] );
+		self::assertSame( array( 1, 1, 12 ), $placement['environment'] );
+		self::assertSame( array( 2, 1, 12 ), $placement['layout'] );
+		self::assertSame( array( 'environment', 'layout' ), array_keys( $placement ) );
 	}
 }

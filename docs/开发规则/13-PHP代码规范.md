@@ -255,12 +255,15 @@ public function keys( array $files ): array {
 
 ## 4. 错误与异常
 
+本页只管 PHP 写法；全插件的日志格式、severity、记录边界与敏感信息边界以 [15-日志与诊断](15-日志与诊断.md) 为唯一出处。
+
 ### 4.1 边界返回 WP_Error，内部抛异常
 
 - **WP 边界**（钩子回调、REST、AJAX、CLI 命令入口）返回 `WP_Error`（现有 217 处）或 `wp_send_json_error()`（现有 79 处）；不要把异常抛进 WP 核心。
 - **服务内部**抛异常（现有 51 处），由调用方决定转 `WP_Error`、重试还是中止。
 - 自定义异常：`final class Xxx_Error extends \RuntimeException`，放对应模块目录。现有三个：`src/S3/S3_Credential_Error.php:24`、`src/S3/Save_Refused.php:16`、`src/UserFiles/Services/Media_Move_Failure.php:21`。异常消息给开发者看（英文或中文均可），**用户可见文案在边界用 `__( '…', 'sakura-imgopt' )` 翻译**。
 - 异常要带上下文：对象 key、profile id、attachment id。不要 `throw new \RuntimeException( 'failed' )`。
+- 逃到最外层边界的异常由该边界调用一次 `Support\Error_Logger::exception()`；已恢复 / 降级的异常调用 `Error_Logger::recovered()`。服务内层不要为了「留痕」重复记录。
 
 ### 4.2 捕获
 
@@ -274,7 +277,7 @@ public function keys( array $files ): array {
 - `trigger_error()`：8.4 起传 `E_USER_ERROR` 已弃用。要提醒开发者用 `_doing_it_wrong()`，要中止请求用 `wp_die()`。
 - `die()` / `exit()`：只允许 `uninstall.php`、`fast-search.php` 的直访守卫。8.4 起 `exit` 更像函数（可当 callable、受 strict_types 影响），不要把它传来传去。
 - `@` 抑制：只允许文件系统探针，且必须 `set_error_handler()` 后还原（现有 4 处 set_error_handler）。PHPCS 已关掉 `NoSilencedErrors`，所以评审要看理由。
-- `error_log()` 刷生产日志：调试用 Query Monitor（[01-架构与装配](01-架构与装配.md) §2）；持久错误交给 WP 的 `debug.log`。
+- **业务代码禁止直接调用 `error_log()`**：统一通过 `Support\Error_Logger` 输出。只有 `Error_Logger` 内部允许调用 `error_log()`，最终落点由 PHP / WordPress / 服务器日志系统决定；`WP_DEBUG_LOG` 不是错误记录开关。`S3\Log::write()` 是保留的 debug / 兼容通道，不是生产错误入口。
 - 不要自己 `echo` 错误页：后台用 `wp_die()`，前台返回 `WP_Error` / HTTP 状态。
 
 ### 4.4 失败要可观测
@@ -282,6 +285,7 @@ public function keys( array $files ): array {
 - 队列 / worker 的失败写状态表（[09-删除与结算](09-删除与结算.md) 的 `active → deleting → purged`、同步中心状态），不要只写日志。
 - 重试要有上限与退避；异常不要吞掉重试计数。
 - 计数 / 指标写进现有 Metrics（[07-S3存储生命周期](07-S3存储生命周期.md) 的上传指标），不要新起一套。
+- 状态表 / outbox / 审计表是权威记录；日志只在状态转换或最外层失败时补充，不在每次重试 tick 重复写。
 
 ## 5. 与 WordPress / 本仓库的交叉点
 
@@ -387,7 +391,7 @@ grep -rnE '\b(fputcsv|fgetcsv|str_getcsv)[[:space:]]*\(' src includes
 - [ ] 8.4 弃用为 0：没有隐式 nullable；`fputcsv/fgetcsv/str_getcsv` 显式传 `$escape`；没有 `E_STRICT`；`composer lint:compat` 0 error / 0 warning。
 - [ ] 新文件有 `declare( strict_types=1 );`、namespace、类 docblock、`ABSPATH` 守卫；类名 = 文件名。
 - [ ] 参数 / 返回值都有类型，数组有 shape docblock；没有新增 `ignoreErrors`。
-- [ ] 没有新增 `exit` / `die` / `@` / `trigger_error()` / `error_log()`；`catch` 不为空，异常带上下文。
+- [ ] 没有新增 `exit` / `die` / `@` / `trigger_error()` / 直接 `error_log()`；`catch` 不为空，异常带上下文；意外失败只在最外层边界记录一次（[15-日志与诊断](15-日志与诊断.md)）。
 - [ ] 新 API 若属 8.3+：有 `function_exists` / `method_exists` 守卫、回落、注释、测试（§2.2）。
 - [ ] 8.4 行为变化影响面已核对（`round()`、`strtolower()`、`unserialize()` 等，见 §1.4）。
 - [ ] WP 交叉点：`wp_unslash` + sanitize、nonce / capability、`prepare()` 占位符数量、i18n、`time()/gmdate()`、序列化白名单（§5）。

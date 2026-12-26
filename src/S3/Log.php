@@ -1,6 +1,6 @@
 <?php
 /**
- * S3 debug logger.
+ * Legacy S3 debug / compatibility channel.
  *
  * @package Sakura_Image_Optimizer
  */
@@ -12,12 +12,18 @@ namespace Sakura\ImageOptimizer\S3;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Emits an S3 log line only when WP_DEBUG is enabled.
+ * Emits one line to the legacy `sakura_imgopt_s3_log` hook only while
+ * WP_DEBUG is enabled.
+ *
+ * This is not the plugin's production error logger. Unexpected exceptions and
+ * handled failures use `Support\Error_Logger` so every module shares one
+ * reference, severity, context and output contract. Keep this class only for
+ * existing S3 debug listeners and verbose diagnostics.
  */
 final class Log {
 
 	/**
-	 * Write one sanitized log line.
+	 * Write one sanitized debug line to the legacy S3 hook.
 	 *
 	 * @param string $message Message.
 	 * @return void

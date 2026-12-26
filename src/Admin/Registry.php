@@ -9,6 +9,8 @@ declare( strict_types=1 );
 
 namespace Sakura\ImageOptimizer\Admin;
 
+use Sakura\ImageOptimizer\Support\Error_Logger;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -313,7 +315,7 @@ final class Registry {
 			? (string) $tab_gate['caps']
 			: ( isset( $module_gate['caps'] ) ? (string) $module_gate['caps'] : $module_caps );
 		$capable     = self::tab_can( $module, $tab );
-		$state       = self::resolve_gate( $module_gate, $tab_gate );
+		$state       = self::resolve_gate( $module_gate, $tab_gate, $module, $tab );
 
 		return array(
 			'enabled' => $state['enabled'],
@@ -333,14 +335,16 @@ final class Registry {
 	 *
 	 * @param array<string,mixed> $module_gate Module level gate definition.
 	 * @param array<string,mixed> $tab_gate    Tab level gate definition.
+	 * @param string              $module      Module id, for diagnostics.
+	 * @param string              $tab         Tab id, for diagnostics.
 	 * @return array{enabled:bool,note:string,code:string}
 	 */
-	private static function resolve_gate( array $module_gate, array $tab_gate ): array {
+	private static function resolve_gate( array $module_gate, array $tab_gate, string $module = '', string $tab = '' ): array {
 		$enabled = true;
 		$note    = '';
 		$code    = '';
 
-		foreach ( array( $module_gate, $tab_gate ) as $gate ) {
+		foreach ( array( 'module' => $module_gate, 'tab' => $tab_gate ) as $layer => $gate ) {
 			if ( ! isset( $gate['when'] ) || ! is_callable( $gate['when'] ) ) {
 				continue;
 			}
@@ -348,6 +352,15 @@ final class Registry {
 			try {
 				$enabled = (bool) call_user_func( $gate['when'] );
 			} catch ( \Throwable $e ) {
+				Error_Logger::exception(
+					'admin-route/gate-when',
+					$e,
+					array(
+						'module' => $module,
+						'tab'    => $tab,
+						'layer'  => $layer,
+					)
+				);
 				$enabled = false;
 			}
 
@@ -356,11 +369,20 @@ final class Registry {
 			}
 
 			if ( isset( $gate['note'] ) && is_callable( $gate['note'] ) ) {
-				try {
-					$note = (string) call_user_func( $gate['note'] );
-				} catch ( \Throwable $e ) {
-					$note = '';
-				}
+			try {
+				$note = (string) call_user_func( $gate['note'] );
+			} catch ( \Throwable $e ) {
+				Error_Logger::exception(
+					'admin-route/gate-note',
+					$e,
+					array(
+						'module' => $module,
+						'tab'    => $tab,
+						'layer'  => $layer,
+					)
+				);
+				$note = '';
+			}
 			}
 
 			$code = isset( $gate['code'] ) ? (string) $gate['code'] : '';

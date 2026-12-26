@@ -95,9 +95,9 @@ final class LayoutTest extends TestCase {
 	public function test_system_island_keeps_the_declared_card_order(): void {
 		require_once dirname( __DIR__ ) . '/src/Admin/System_Payload.php';
 
-		// 2026-12-10：布局设置卡并回环境概览页，五张卡同一页。
+		// 2026-12-25：四个只读分组融合成一张环境诊断卡，布局设置卡仍在同页。
 		$this->assertSame(
-			array( 'runtime', 'engine', 'checks', 'extensions', 'layout' ),
+			array( 'environment', 'layout' ),
 			Layout::PAGES['system-settings']['order']
 		);
 

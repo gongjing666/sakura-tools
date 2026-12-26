@@ -26,6 +26,7 @@ import StorageApp from '../storage/app.jsx';
 import SyncApp from '../sync/app.jsx';
 import SystemApp from '../system/app.jsx';
 import ZibllApp from '../zibll/app.jsx';
+import { contractError } from '../shared/diagnostics.js';
 
 /**
  * Page id → app. Keyed by route id so a new tab is one line, and so a route
@@ -67,7 +68,10 @@ export function PageContent( { page, boot } ) {
 	const App = APPS[ page ] || null;
 
 	if ( ! App ) {
-		return null;
+		throw contractError( 'admin-app/page-content', `APPS[${ page }]`, {
+			page,
+			registered: Object.keys( APPS ),
+		} );
 	}
 
 	return <App boot={ boot } />;

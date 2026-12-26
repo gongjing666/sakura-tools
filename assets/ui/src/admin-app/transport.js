@@ -6,6 +6,14 @@
  * cannot disagree about a value.
  */
 
+import {
+	contractError,
+	createDiagnosticError,
+	httpError,
+	readJsonResponse,
+	safeEndpoint,
+} from '../shared/diagnostics.js';
+
 /**
  * Read one page.
  *
@@ -62,15 +70,33 @@ export async function fetchPage( manifest, page, signal ) {
 			throw error;
 		}
 
-		throw new Error( '网络请求失败，服务器没有响应。' );
+		throw createDiagnosticError(
+			`[sakura-tools][navigation/fetch] request failed for page ${ page }`,
+			{
+				name: 'SakuraNetworkError',
+				code: 'network_error',
+				userMessage: '网络请求失败，服务器没有响应。',
+				cause: error,
+				details: {
+					page,
+					endpoint: safeEndpoint( url ),
+				},
+			}
+		);
 	}
 
-	const payload = await response.json().catch( () => null );
+	const payload = await readJsonResponse( response, `navigation/${ page }` );
 
-	if ( ! response.ok || ! payload || ! payload.head ) {
-		const message = payload && payload.message ? String( payload.message ) : '';
+	if ( ! response.ok ) {
+		throw httpError( `navigation/${ page }`, response, payload );
+	}
 
-		throw new Error( message || '服务器返回 ' + response.status + '，请稍后重试。' );
+	if ( ! payload || ! payload.page || ! payload.head ) {
+		throw contractError( `navigation/${ page }`, 'page|head', {
+			endpoint: safeEndpoint( url ),
+			status: response.status,
+			keys: payload && 'object' === typeof payload ? Object.keys( payload ) : [],
+		} );
 	}
 
 	return payload;
